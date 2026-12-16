@@ -181,17 +181,19 @@ def get(url: str) -> str:
     return body
 
 
-def page(uri: str) -> dict | None:
-    """A Gospel Library page's data, in the shape the Church's retired page API gave (issue #21): the talk or chapter (the
-    <article> naming the page) or, for a listing, the page's <main> as content.body; the <title> and the page's structured
-    data as meta. None if it's gone (404) or has no text. Other errors stop the run, to retry later."""
+def page(uri: str, listing: bool = False) -> dict | None:
+    """A Gospel Library page's data, in the shape the Church's retired page API gave (issue #21): the <article> naming the
+    page, or for a listing with none, its <main>, as content.body; the <title> and structured data as meta. None if it's
+    gone (404) or has no text. Other errors stop the run, to retry later."""
     try:
         text = get(f"{CHURCH}/study{uri}?lang=eng")
     except urllib.error.HTTPError as e:
         if e.code in (404, 410):
             return None
         raise
-    body = re.search(rf'<article\b[^>]*\bdata-uri="{re.escape(uri)}".*?</article>', text, re.S) or re.search(r"<main\b.*</main>", text, re.S)
+    body = re.search(rf'<article\b[^>]*\bdata-uri="{re.escape(uri)}".*?</article>', text, re.S)
+    if not body and listing:  # never for a talk: its <main> holds menus and related links, which reread() would save over its text
+        body = re.search(r"<main\b.*</main>", text, re.S)
     if not body:
         print(f"  ! skipped a page with no text: {uri}", file=sys.stderr)
         return None
@@ -618,7 +620,7 @@ def conference_tocs(seen: set[str]):
             key = f"{toc}?everyone" if everyone else toc  # its own key, so tables read for the roster alone get read again
             if key in seen:
                 continue
-            data = page(toc)
+            data = page(toc, listing=True)
             if not data:
                 continue  # a conference not held yet
             for uri, inner in re.findall(r'<a href="/study(/general-conference/\d{4}/\d{2}/[^"?#]+)[^>]*>(.*?)</a>', data["content"]["body"], re.S):
@@ -633,7 +635,7 @@ def broadcasts(seen: set[str]):
     for event in walk(BROADCASTS_ROOT):
         if not event.startswith("/broadcasts/") or event in seen:
             continue
-        data = page(event)
+        data = page(event, listing=True)
         if not data:
             yield event, None  # single-talk events that only redirect on the website
             continue
@@ -641,7 +643,7 @@ def broadcasts(seen: set[str]):
         for talk in talks:
             if talk not in seen:
                 yield talk, record(talk, "Church broadcast")
-        yield event, None if talks else record(event, "Church broadcast", data)
+        yield event, None if talks else record(event, "Church broadcast")  # read again as a talk, without the <main> fallback
 
 
 def magazine_articles(body: str):
@@ -663,7 +665,7 @@ def magazines(seen: set[str]):
             # Before 2021 the Liahona was an international edition that reprinted the Ensign and New Era.
             if not m or issue in seen or (m[1] == "liahona" and int(m[2]) < 2021):
                 continue
-            data = page(issue)
+            data = page(issue, listing=True)
             if not data:
                 continue
             for uri in magazine_articles(data["content"]["body"]):

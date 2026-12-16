@@ -61,6 +61,10 @@ except urllib.error.HTTPError:
     pass
 fetch.get = fake_site({"/odd": "<html><title>Odd</title><body>No main content</body></html>"})
 assert page("/odd") is None  # a page with no text is skipped
+# A talk without an <article> naming it is skipped rather than read from <main>; only a listing falls back to <main>.
+fetch.get = fake_site({"/moved": '<html><main><nav>Menu</nav><article data-uri="/other"><p id="p1">Related</p></article></main></html>'})
+assert page("/moved") is None
+assert page("/moved", listing=True)["content"]["body"].startswith("<main>")
 
 # The Church retired its page API in December 2026 (issue #21): a talk is read from its web page, trimmed here from
 # "Divine Helps for Mortality". The talk is the <article> naming the page; footnotes are <li data-full-marker> in its footer,
@@ -286,7 +290,7 @@ tocs = {
                                                         'eden-horizontal-tiles-body__meta--primary">Dallin H. Oaks</span></div></a>'}},
 }
 real_page = fetch.page
-fetch.page = tocs.get
+fetch.page = lambda uri, listing=False: tocs.get(uri)
 found = list(fetch.conference_tocs({"/general-conference/2026/10", "/general-conference/2026/10/12oaks"}))
 fetch.page = real_page
 assert [uri for uri, _ in found] == ["/general-conference/2019/04/13oaks", "/general-conference/2019/04", "/general-conference/2020/10", "/general-conference/2026/10/16hathaway", "/general-conference/2026/10?everyone"], found

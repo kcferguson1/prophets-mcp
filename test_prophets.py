@@ -71,9 +71,9 @@ assert page("/moved", listing=True)["content"]["body"].startswith("<main>")
 # while a numbered list in the talk itself stays text.
 oaks = "/general-conference/2025/04/47oaks"
 fetch.get = fake_site({oaks: (
-    '<html><head><title>Divine Helps for Mortality</title><script type="application/ld+json">'
-    '{"@type":"Article","mainEntity":{"author":{"@type":"Person","name":"Dallin H. Oaks","url":"/church/leader/dallin-h-oaks"}}}</script></head>'
-    '<body><main><nav><a href="/study/general-conference/2025/04?lang=eng">April 2025</a></nav>'
+    '<html><body><svg role="img"><title>Close</title></svg><title>Divine Helps for Mortality</title><script type="application/ld+json">'
+    '{"@type":"Article","mainEntity":{"author":{"@type":"Person","name":"Dallin H. Oaks","url":"/church/leader/dallin-h-oaks"}}}</script>'
+    '<main><nav><a href="/study/general-conference/2025/04?lang=eng">April 2025</a></nav>'
     f'<article class="global-template-mobile_lesson" data-uri="{oaks}" lang="en"><header>'
     '<p class="author-name" data-aid="1" id="p_ufX5O">By President Dallin H. Oaks</p><p class="author-role" id="p_qwspT">First Counselor in the First Presidency</p>'
     '<p class="kicker" data-aid="2" id="p_qEJcB">Our Heavenly Father’s plan provides helps to guide us through our mortal journeys.</p></header>'

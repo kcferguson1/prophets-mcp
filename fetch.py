@@ -197,7 +197,7 @@ def page(uri: str, listing: bool = False) -> dict | None:
     if not body:
         print(f"  ! skipped a page with no text: {uri}", file=sys.stderr)
         return None
-    title = re.search(r"<title>(.*?)</title>", text, re.S)
+    title = re.search(r"<title>(.*?)</title>", re.sub(r"<svg\b.*?</svg>", "", text, flags=re.S), re.S)  # an icon's <title> ("Close") can come first
     data = re.search(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', text, re.S)
     return {"meta": {"title": html.unescape(title[1]).strip() if title else "", "structuredData": data[1] if data else "{}"},
             "content": {"body": body[0]}}

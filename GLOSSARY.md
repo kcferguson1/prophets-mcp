@@ -62,6 +62,12 @@ _Avoid_: Hit, snippet, excerpt
 Finding paragraphs and verses by what they say rather than the words they use, blended with word search so a question asked in other words still finds them. Quoted phrases and citation searches use words alone.
 _Avoid_: Semantic search, vector search, AI search
 
+### Answers
+
+**Gospel question**:
+A question about the teachings, scriptures, history, leaders or practices of The Church of Jesus Christ of Latter-day Saints. It is answered only from the collection's talks and the standard works, every claim quoted and cited; when the collection holds nothing on it, the answer says so. Questions about other faiths are not gospel questions here.
+_Avoid_: Religious question (wider than the collection can answer), gospel topic (a Gospel Topics page)
+
 ### Scriptures
 
 **Standard works**:

@@ -436,9 +436,41 @@ assert server.GOSPEL.startswith("Use these tools for every gospel question") and
 assert search_passages(ranked, "covenant", None).endswith(server.HOW_TO_ANSWER)
 assert not search_passages(ranked, "zzzunfound", None).endswith(server.HOW_TO_ANSWER)  # nothing found: no note
 assert "Paul V. Johnson" not in server.HOW_TO_ANSWER  # a placeholder, never a real speaker beside the results
+
+# related (#47): parallels in other talks by meaning; never the same talk, one per talk, the closest of each kind of
+# source first, then the closest; weak matches left out; a sources filter.
+import numpy as np
+def meaning(cos):  # a unit vector at a known closeness to the first axis, stored the way fetch stores meanings
+    v = np.zeros(fetch.DIMENSIONS, dtype=np.float32)
+    v[0], v[1] = cos, (1 - cos * cos) ** 0.5
+    return fetch.compact(v).tobytes()
+rel = connect(":memory:")
+for title, speaker, name, source, text, cos in [
+    ("A", "dallin-h-oaks", "Dallin H. Oaks", "General Conference", "Repentance is a joyful daily turning toward the Savior.", 1.0),
+    ("A", "dallin-h-oaks", "Dallin H. Oaks", "General Conference", "Each day we can turn again toward the Savior with joy.", 1.0),
+    ("B", "kevin-j-hathaway", "Kevin J. Hathaway", "General Conference", "Turning to Christ each day brings a quiet and lasting joy.", 0.95),
+    ("B", "kevin-j-hathaway", "Kevin J. Hathaway", "General Conference", "Daily repentance draws us closer to the Savior and His joy.", 0.96),
+    ("C", "church", "The Church of Jesus Christ of Latter-day Saints", "Saints", "The young prophet knelt and asked forgiveness, and he felt joy.", 0.80),
+    ("D", "neil-l-andersen", "Neil L. Andersen", "General Conference", "Repentance is not a punishment but a daily path to joy.", 0.99),
+    ("E", "church", "The Church of Jesus Christ of Latter-day Saints", "Ensign", "The harvest that autumn was larger than any year before it.", 0.50),
+]:
+    rel.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (title, text, speaker, name, source, "2024-10", f"https://www.churchofjesuschrist.org/study/t/{title}?lang=eng", None))
+    rel.execute("INSERT INTO meanings VALUES ('passages', last_insert_rowid(), ?)", (meaning(cos),))
+server._meanings.clear()  # cached by table and count, not by connection
+found = lambda out: re.findall(r'## \d+\. .+?, "(\w)" ¶(\d+)', out)
+assert found(server.related_passages(rel, "t/A", 1)) == [("D", "1"), ("B", "2"), ("C", "1")], server.related_passages(rel, "t/A", 1)
+assert found(server.related_passages(rel, "t/A", 1, limit=2)) == [("D", "1"), ("C", "1")]  # Saints before a second conference talk
+assert found(server.related_passages(rel, "t/A", 1, sources=["Saints"])) == [("C", "1")]
+assert server.related_passages(rel, "t/A", 1).endswith(server.HOW_TO_ANSWER)
+assert server.related_passages(rel, "t/A", 9) == "This talk has 2 paragraphs: ask for ¶1 to ¶2."
+assert server.related_passages(rel, "t/Z", 1).startswith("No talk with the ID t/Z.")
+assert server.related_passages(rel, "t/A", 1, sources=["Conference"]).startswith("Unknown source: Conference.")
+server._meanings.clear()
 # The answer shape: a literal credit-line example, exact words only, month-and-year dates.
 assert "\n> — **Paul V. Johnson**, *Be Perfected in Him*, General Conference, October 2022 · [Source](" in server.ANSWER
-assert "never paraphrase" in server.ANSWER and "month and year" in server.ANSWER and "not your search" in server.ANSWER
+assert "every quote exact" in server.ANSWER and "month and year" in server.ANSWER and "your own words" in server.ANSWER
+assert "related" in server.ANSWER and "get_talk" in server.ANSWER and "whose words they are" in server.ANSWER  # #47
+assert "related" in server.HOW_TO_ANSWER and "own words" in server.HOW_TO_ANSWER
 assert "Race and the Priesthood" in essays_only and "General Conference" not in essays_only, essays_only
 # Leaders who have died are marked wherever a name shows, so living voices can come first; a joint talk marks only them.
 nelson = "https://www.churchofjesuschrist.org/study/general-conference/2024/10/57nelson?lang=eng"

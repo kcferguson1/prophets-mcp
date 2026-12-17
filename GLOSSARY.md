@@ -65,8 +65,16 @@ _Avoid_: Semantic search, vector search, AI search
 ### Answers
 
 **Gospel question**:
-A question about the teachings, scriptures, history, leaders or practices of The Church of Jesus Christ of Latter-day Saints. It is answered only from the collection's talks and the standard works, every claim quoted and cited; when the collection holds nothing on it, the answer says so. Questions about other faiths are not gospel questions here.
+A question about the teachings, scriptures, history, leaders or practices of The Church of Jesus Christ of Latter-day Saints. It is answered only from the collection's talks and the standard works, drawing on several kinds of source where they speak to it; every claim is cited, whether quoted or put in the answer's own words, and nothing comes from outside the collection. When the collection holds nothing on it, the answer says so. Questions about other faiths are not gospel questions here.
 _Avoid_: Religious question (wider than the collection can answer), gospel topic (a Gospel Topics page)
+
+**Story**:
+An account of real people and events told in a talk or a chapter of Saints, often across several paragraphs; retold briefly in an answer, with its key line quoted.
+_Avoid_: Anecdote, example, illustration
+
+**Related passage**:
+A passage from a different talk that says much the same thing in other words, found by what it means rather than the words it shares; the way to draw parallels across speakers, sources and decades.
+_Avoid_: Similar passage, match, duplicate
 
 ### Scriptures
 

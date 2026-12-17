@@ -64,17 +64,18 @@ GOSPEL = (
 # placeholder instead, so no real speaker is ever listed beside the results).
 CREDIT = "> — **Paul V. Johnson**, *Be Perfected in Him*, General Conference, October 2022 · [Source](https://www.churchofjesuschrist.org/…)"
 ANSWER = (
-    "Answer a gospel question in this exact shape, in Markdown. First, two or three sentences answering the question from "
-    "the quotes below: describe the teaching, not your search, and when you say who spoke, use the level each result's "
-    "heading names. Then a **Quotes** heading and three to five block quotes, in the order search returns them (the First "
-    "Presidency and the Quorum of the Twelve first, then other Church leaders, then BYU faculty and staff and Church "
-    "publications). Every quote is the speaker's exact words as returned; never paraphrase there. Under each quote put one "
-    "credit line exactly like this example:\n\n"
-    "> His grace is sufficient for you.\n>\n"
-    f"{CREDIT}\n\n"
-    "Write dates as month and year (2011-07-12 is July 2011), keep any \"(died …)\" the result shows, and leave out callings. "
-    "Then a **Scriptures** heading quoting each verse the quotes rest on, exactly as get_verses returns it, with its reference "
-    "and Source link. Give more quotes only when asked."
+    "Answer a gospel question with insight, not a list. Let the question shape the answer: a why question might open with "
+    "a story, a what-did-leaders-teach question with voices across the decades, a verse question with how talks have used "
+    "it. Draw on several kinds of source where they speak to it: scripture, the First Presidency and the Quorum of the "
+    "Twelve, other Church leaders, Saints, Gospel Topics essays and BYU speeches. Make connections with related (parallels "
+    "to a passage in other talks, sources and decades), cites (talks resting on the same verse) and the sources filter. "
+    "For a story, read around its paragraph with get_talk, retell it in three to five sentences and quote its key line. "
+    "Write connections and insights in your own words, each linked to the passages it rests on. About 300 to 600 words "
+    "unless asked for more. Always: nothing from outside these tools, and say so when they don't cover the question; every "
+    "claim linked to its source; every quote exact, as a block quote with its credit line under it, exactly like this "
+    f"example:\n\n> His grace is sufficient for you.\n>\n{CREDIT}\n\nwith dates as month and year (2011-07-12 is July "
+    "2011) and no callings; verse text quoted from get_verses; and when Saints or an essay quotes someone, say whose words "
+    "they are."
 )
 NO_SCRIPTURES = "The scriptures haven't been downloaded yet. They arrive with the next full update (uv run fetch.py)."
 
@@ -105,11 +106,12 @@ MAX_TERMS = 64  # distinct words a search uses; FTS5's cost grows faster than th
 
 # The answer shape again, under every result list: clients weigh what tools return far above server instructions (#45).
 HOW_TO_ANSWER = (
-    "\n\n---\n\nHow to answer a gospel question with these: a two- or three-sentence summary of the teaching (not the search); "
-    "then a **Quotes** heading with three to five of the passages above, in this order, each in its exact words as a block "
-    "quote with its credit line under it, shaped exactly like:\n>\n> — **Name**, *Title*, Source, Month Year · [Source](link)\n\n"
-    "Dates as month and year (2021-09-14 is September 2021). Then a "
-    "**Scriptures** heading: call get_verses for each verse you list and quote its text, reference and Source link."
+    "\n\n---\n\nHow to answer a gospel question with these: let the question shape the answer and connect sources. related "
+    "finds parallels to any passage above in other talks, sources and decades; for a story, read around its ¶ with get_talk, "
+    "retell it briefly and quote its key line. Insights in your own words are welcome if each links to its passage; nothing "
+    "from outside these tools. Every quote exact, as a block quote with its credit line under it, shaped exactly like:\n>\n"
+    "> — **Name**, *Title*, Source, Month Year · [Source](link)\n\nDates as month and year (2021-09-14 is September 2021). "
+    "Quote verses from get_verses. When Saints or an essay quotes someone, say whose words they are."
 )
 
 
@@ -472,16 +474,9 @@ def search_passages(
         numbers = paragraph_numbers(con, {url for *_, url, _, _ in passages})
     notes = footnotes(con, {url for *_, url, _, _ in passages}) if passages else {}
     out = []
-    for rowid, slug, name, title, source, date, url, anchor, text in passages:
-        n = numbers[rowid]
-        link = anchored(url, anchor)  # Church links jump to the paragraph
-        entry = f'## {len(out) + 1}. {named(name)}, "{title}" ¶{n}\n{LEVELS[level(slug)]} · {source}, {date}\nTalk ID: {talk_id(url)}\nSource: {link}'
-        if cite:
-            entry += "\n" + cites_line(book, chapter, found[url, n])
-        entry += f"\n\n{text}"
-        if notes.get((url, n)):
-            entry += "\n\nFootnotes:\n" + "\n".join(f"{m}. {clipped(t, n)}" for m, t in notes[url, n])
-        out.append(entry)
+    for row in passages:
+        n = numbers[row[0]]
+        out.append(passage_entry(len(out) + 1, row, n, notes, cites_line(book, chapter, found[row[6], n]) if cite else ""))
     results = "\n\n---\n\n".join(out)
     if not cite:
         return results + HOW_TO_ANSWER if results else f'Nothing matched "{echoed(query)}". Try other words, or call list_talks.'
@@ -497,6 +492,73 @@ def search_passages(
         + (f" Narrow with {narrow} to see the rest." if more else "")
     )
     return "\n".join([*progress, total]) + "\n\n" + results + HOW_TO_ANSWER
+
+
+def passage_entry(i: int, row: tuple, n: int, notes: dict, extra: str = "") -> str:
+    """One result as search and related show it: heading, level, Talk ID, link, an optional extra line, text, footnotes.
+    row is (rowid, speaker, name, title, source, date, url, anchor, text); n is its ¶ number."""
+    _, slug, name, title, source, date, url, anchor, text = row
+    entry = f'## {i}. {named(name)}, "{title}" ¶{n}\n{LEVELS[level(slug)]} · {source}, {date}\nTalk ID: {talk_id(url)}\nSource: {anchored(url, anchor)}'
+    entry += (f"\n{extra}" if extra else "") + f"\n\n{text}"
+    if notes.get((url, n)):
+        entry += "\n\nFootnotes:\n" + "\n".join(f"{m}. {clipped(t, n)}" for m, t in notes[url, n])
+    return entry
+
+
+def related_passages(con: sqlite3.Connection, talk: str, paragraph: int, limit: int = 6, sources: list[str] | None = None) -> str:
+    """Passages from other talks closest in meaning to one paragraph (#47): at most one per talk, the closest of each
+    kind of source first so parallels span sources, shown closest first. Uses the stored meanings, not the model."""
+    filters = talk_filters(con, None, sources, None, None)
+    if isinstance(filters, str):
+        return filters
+    tid = talk_id(talk)
+    url = talk_link(tid)
+    numbers = paragraph_numbers(con, {url})
+    if not numbers:
+        return f"No talk with the ID {tid}. Use a Talk ID from search, list_talks or whats_new."
+    at = sorted(r for r, m in numbers.items() if m == paragraph)  # a joint talk's copies share numbers; take the first
+    if not at:
+        return f"This talk has {max(numbers.values())} paragraphs: ask for ¶1 to ¶{max(numbers.values())}."
+    ids, vectors = meanings(con, "passages")
+    where = np.nonzero(ids == at[0])[0] if len(ids) else []
+    if not len(where):
+        return "Meanings aren't ready yet (the next update fills them in), so parallels can't be found now. Try search instead."
+    q = vectors[where[0]].astype(np.float32) / 127
+    # A float copy of a slice at a time, as closest() does; / 127 again undoes the stored vectors' scale.
+    scores = np.concatenate([vectors[i:i + 8192].astype(np.float32) @ q for i in range(0, len(vectors), 8192)]) / 127
+    scores[np.isin(ids, list(numbers))] = -1  # never the same talk
+    if filters[0]:
+        allowed = [r for (r,) in con.execute(f"SELECT rowid FROM passages WHERE {' AND '.join(filters[0])}", filters[1])]
+        scores[~np.isin(ids, allowed)] = -1
+    order = [i for i in np.argsort(-scores)[:400] if scores[i] >= MIN_MEANING]
+    score = {int(ids[i]): float(scores[i]) for i in order}
+    best = list(score)
+    rows = {r[0]: r for r in con.execute(
+        f"SELECT rowid, speaker, name, title, source, date, url, anchor, text FROM passages WHERE rowid IN ({','.join('?' * len(best))})", best
+    )} if best else {}
+    candidates, talks_seen, texts = [], set(), set()
+    for r in best:  # closest first; one per talk, no repeats, no fragments
+        row = rows[r]
+        if row[6] in talks_seen or row[8] in texts or len(row[8].split()) < MIN_WORDS:
+            continue
+        talks_seen.add(row[6])
+        texts.add(row[8])
+        candidates.append(row)
+    chosen, kinds = [], set()
+    for row in candidates:  # the closest of each kind of source first, so parallels span sources
+        if row[4] not in kinds and len(chosen) < limit:
+            chosen.append(row)
+            kinds.add(row[4])
+    chosen += [row for row in candidates if row not in chosen][:limit - len(chosen)]
+    chosen.sort(key=lambda row: -score[row[0]])
+    origin = con.execute("SELECT title, name FROM passages WHERE rowid = ?", (at[0],)).fetchone()
+    if not chosen:
+        return f'No passage in another talk is close in meaning to ¶{paragraph} of "{origin[0]}". Try search with its key words.'
+    numbers = paragraph_numbers(con, {row[6] for row in chosen})
+    notes = footnotes(con, {row[6] for row in chosen})
+    head = (f'{len(chosen)} passage{"" if len(chosen) == 1 else "s"} from other talks closest in meaning to ¶{paragraph} of '
+            f'"{origin[0]}" ({named(origin[1])}), closest first.')
+    return head + "\n\n" + "\n\n---\n\n".join(passage_entry(i, row, numbers[row[0]], notes) for i, row in enumerate(chosen, 1)) + HOW_TO_ANSWER
 
 
 def anchored(url: str, anchor: str | None) -> str:
@@ -745,6 +807,10 @@ def main():
         @mcp.tool(description=f"Use for any gospel question, before answering. Search {coverage}. Results come highest authority first. Optionally limit to speakers: a list of slugs from list_speakers. {FILTERS} {CITE}")
         def search(query: str = "", speakers: list[str] | None = None, limit: int = 8, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None, cites: str | None = None) -> str:
             return search_passages(con, query, speakers, max(1, min(limit, 20)), sources, from_date, to_date, cites)
+
+        @mcp.tool(description="Use to draw parallels for a gospel question. Given one passage (its Talk ID and ¶ number from search or get_talk), find up to 6 passages from other talks that say much the same thing in other words, across speakers, sources and decades: at most one per talk, the closest of each kind of source included, closest first. Optional sources narrows them, e.g. [\"Saints\"] for the history behind a teaching.")
+        def related(talk: str, paragraph: int, limit: int = 6, sources: list[str] | None = None) -> str:
+            return related_passages(con, talk, paragraph, max(1, min(limit, 12)), sources)
 
         @mcp.tool(description=f"List every speaker with the slug to pass to search and how many talks each has: the leaders whose talks are all collected, with their callings; the other General Conference speakers since {EVERYONE_SINCE}; speakers of popular BYU speeches; and the Church itself, for its Gospel Topics essays and Saints.")
         def list_speakers() -> str:

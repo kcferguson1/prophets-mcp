@@ -369,6 +369,11 @@ assert roster_and_others.endswith("\n\nOther General Conference speakers since A
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Race and the Priesthood", "The Church disavows the theories advanced in the past about race and priesthood.", "church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "2013-12", "https://www.churchofjesuschrist.org/study/manual/gospel-topics-essays/race-and-the-priesthood?lang=eng", "p1"))
 with_church = server.speaker_list(con)
 assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned Gospel Topics essays):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
+# A speaker collected only for a popular BYU speech (issue #27) gets a section of their own, before the Church's.
+con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Wrestling with Comparisons", "Comparison steals the joy the Savior offers each of us.", "j-b-haws", "J.B. Haws", "BYU Speeches", "2019-05-07", "https://speeches.byu.edu/talks/j-b-haws/wrestling-with-comparisons/", "p1"))
+with_popular = server.speaker_list(con)
+assert ("(slug: kevin-j-hathaway): 1 talk\n\nSpeakers of popular BYU speeches (that speech only):\n- J.B. Haws (slug: j-b-haws): 1 speech\n\n"
+        "The Church itself") in with_popular, with_popular[-400:]
 essays_only = search_passages(con, "race priesthood", None, sources=["gospel topics essays"])
 assert "Race and the Priesthood" in essays_only and "General Conference" not in essays_only, essays_only
 # Leaders who have died are marked wherever a name shows, so living voices can come first; a joint talk marks only them.
@@ -505,6 +510,13 @@ fetch.get = byu_site
 real_speech = fetch.speech
 fetch.speech = lambda url: {"title": {"rendered": "His Grace Is Sufficient"}, "date": "2011-07-12T00:00:00", "content": {"rendered": "<p>Grace.</p>"}}
 hits = list(fetch.byu("bradley-r-wilcox", set()))
+# Popular BYU speeches (issue #27): a fixed list, each saved once under the speaker's BYU slug and the name BYU shows.
+real_popular = fetch.POPULAR_BYU
+fetch.POPULAR_BYU = {"j-b-haws/wrestling-with-comparisons": "J.B. Haws", "neal-a-maxwell/patience": "Neal A. Maxwell"}
+saved_already = {"https://speeches.byu.edu/talks/neal-a-maxwell/patience/"}
+popular = list(fetch.popular_byu(saved_already))
+fetch.POPULAR_BYU = real_popular
+assert [(slug, name, hit[3]) for slug, name, hit in popular] == [("j-b-haws", "J.B. Haws", "https://speeches.byu.edu/talks/j-b-haws/wrestling-with-comparisons/")], popular
 fetch.get, fetch.speech = real_get, real_speech
 assert asked == ["https://speeches.byu.edu/speakers/brad-wilcox/"], asked
 assert [h[3] for h in hits] == ["https://speeches.byu.edu/talks/brad-wilcox/his-grace-is-sufficient/"], hits

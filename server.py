@@ -534,14 +534,20 @@ def speaker_list(con: sqlite3.Connection) -> str:
         f"- {name}, {CALLINGS[slug]} (slug: {slug}): " + (f"{counts[slug]} talks and articles" if counts.get(slug) else "no talks yet")
         for slug, name in SPEAKERS.items()
     ]
-    others = sorted((speaker_name(con, slug), slug, n) for slug, n in counts.items() if slug not in SPEAKERS and slug != CHURCH_SLUG)
+    conference = fetch.conference_speakers(con)
+    off = sorted((speaker_name(con, slug), slug, n) for slug, n in counts.items() if slug not in SPEAKERS and slug != CHURCH_SLUG)
+    others = [o for o in off if o[1] in conference]
+    popular = [o for o in off if o[1] not in conference]  # there only for a popular BYU speech
     church = [f"- {speaker_name(con, CHURCH_SLUG)} (slug: {CHURCH_SLUG}): {counts[CHURCH_SLUG]} Gospel Topics essay{'' if counts[CHURCH_SLUG] == 1 else 's'}"] if counts.get(CHURCH_SLUG) else []
-    if not others and not church:
+    if not off and not church:
         return "\n".join(roster)
     lines = ["Leaders whose talks are all collected:", *roster]
     if others:
         lines += ["", f"Other General Conference speakers since {EVERYONE_SINCE} (their conference talks and BYU speeches):"]
         lines += [f"- {name} (slug: {slug}): {n} talk{'' if n == 1 else 's'}" for name, slug, n in others]
+    if popular:
+        lines += ["", "Speakers of popular BYU speeches (that speech only):"]
+        lines += [f"- {name} (slug: {slug}): {n} speech{'' if n == 1 else 'es'}" for name, slug, n in popular]
     if church:
         lines += ["", "The Church itself (its unsigned Gospel Topics essays):", *church]
     return "\n".join(lines)
@@ -639,7 +645,7 @@ def main():
     else:
         coverage = (f"talks by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since 2021, and the Relief Society, "
                     f"Young Women and Primary general presidencies, plus every General Conference talk since {EVERYONE_SINCE} and those "
-                    f"speakers' BYU speeches, and the Church's Gospel Topics essays")
+                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, and the Church's Gospel Topics essays")
         mcp = MCPServer("The Prophets", instructions=f"Searches {coverage}. {CITE} {scripture_note}")
 
         @mcp.tool(description=f"Search {coverage}. Optionally limit to speakers: a list of slugs from list_speakers. {FILTERS} {CITE}")

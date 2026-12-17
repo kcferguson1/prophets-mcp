@@ -7,11 +7,11 @@ Cited search over the words of Church leaders and over the standard works, so ev
 ### Talks
 
 **Talk**:
-One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, or a BYU speech.
+One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, or a Gospel Topics essay.
 _Avoid_: Article, speech, document (except when naming that specific kind)
 
 **Speaker**:
-A Church leader a talk is credited to, whether it was spoken or written.
+A Church leader a talk is credited to, whether it was spoken or written; or the Church itself, for a talk it published unsigned, such as a Gospel Topics essay.
 _Avoid_: Author, leader
 
 **Roster**:
@@ -22,12 +22,16 @@ _Avoid_: Speaker list, core speakers
 Anyone credited with a General Conference talk from April 2021 on. Their BYU speeches from any year are collected too; their other talks are not, unless they are on the roster.
 _Avoid_: General Authority, everyone
 
+**Gospel Topics essay**:
+One of the Church's unsigned essays on questions of doctrine and history, such as Race and the Priesthood, credited to the Church itself and dated by when it was first published.
+_Avoid_: Gospel topic (a shorter, separate kind of page), article
+
 **Joint talk**:
 A talk credited to more than one speaker, shown with everyone's names and never pinned on one of them.
 _Avoid_: Co-authored talk, panel
 
 **Source**:
-Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, or For the Strength of Youth.
+Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, or Gospel Topics Essays.
 _Avoid_: Publication, venue, type
 
 **Talk ID**:

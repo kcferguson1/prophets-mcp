@@ -111,6 +111,28 @@ VOLUMES = {
 }
 MAGAZINE_ROOTS = ("/magazines/liahona", "/magazines/for-the-strength-of-youth", "/magazines/ensign-19712020")
 BROADCASTS_ROOT = "/videos-and-images/broadcasts-and-devotionals"
+ESSAYS_ROOT = "/manual/gospel-topics-essays"
+CHURCH_SLUG, CHURCH_NAME = "church", "The Church of Jesus Christ of Latter-day Saints"  # the essays are the Church's, unsigned
+# When each Gospel Topics essay was first published; their pages carry only a 2016-01-01 placeholder (issue #25).
+NEWSROOM_2014 = "newsroom.churchofjesuschrist.org/article/church-provides-context-gospel-topics-pages"
+NEWSROOM_2015 = "newsroom.churchofjesuschrist.org/article/new-church-essays-women-priesthood-mother-in-heaven"
+ESSAY_DATES = {
+    "christians": "2013-11",  # NEWSROOM_2014: November 20, 2013
+    "first-vision-accounts": "2013-11",  # NEWSROOM_2014: November 20, 2013
+    "race-and-the-priesthood": "2013-12",  # NEWSROOM_2014: December 6, 2013
+    "plural-marriage-and-families-in-early-utah": "2013-12",  # NEWSROOM_2014: December 16, 2013
+    "book-of-mormon-translation": "2013-12",  # NEWSROOM_2014: December 30, 2013
+    "book-of-mormon-and-dna-studies": "2014-01",  # NEWSROOM_2014: January 31, 2014
+    "becoming-like-god": "2014-02",  # NEWSROOM_2014: February 24, 2014
+    "peace-and-violence-among-19th-century-latter-day-saints": "2014-05",  # NEWSROOM_2014: May 13, 2014
+    "translation-and-historicity-of-the-book-of-abraham": "2014-07",  # NEWSROOM_2014: July 8, 2014
+    "plural-marriage-in-kirtland-and-nauvoo": "2014-10",  # NEWSROOM_2014: October 22, 2014
+    "the-manifesto-and-the-end-of-plural-marriage": "2014-10",  # NEWSROOM_2014: October 22, 2014
+    # No Church announcement: the series overview, first captured by the Wayback Machine on 29 Oct 2014.
+    "plural-marriage-in-the-church-of-jesus-christ-of-latter-day-saints": "2014-10",
+    "joseph-smiths-teachings-about-priesthood-temple-and-women": "2015-10",  # NEWSROOM_2015: 23 October 2015
+    "mother-in-heaven": "2015-10",  # NEWSROOM_2015: 23 October 2015
+}
 # Magazine columns whose table-of-contents byline is a label, not a name, though our speakers write them.
 HIDDEN_AUTHOR_LABELS = ("Covenant Women", "Answers from an Apostle", "First Presidency Message")
 MIN_WORDS = 100  # shorter pages are video-only stubs, posters or quote cards
@@ -661,6 +683,31 @@ def magazine_articles(body: str):
             yield uri
 
 
+def essays(seen: set[str]):
+    """The Gospel Topics essays, credited to the Church. Yields (uri to mark seen, record or None)."""
+    index = get(f"{CHURCH}/study{ESSAYS_ROOT}?lang=eng")
+    main = re.search(r"<main\b.*</main>", index, re.S)
+    undated = []
+    # Read from the index's own links: walk() would take each essay, under the index's path, for a sub-listing.
+    for uri in dict.fromkeys(re.findall(rf'href="/study({re.escape(ESSAYS_ROOT)}/[^"?#]+)', main[0] if main else "")):
+        slug = uri.rsplit("/", 1)[1]
+        if uri in seen or slug == "essays":  # the introduction to the essays, not one of them
+            continue
+        if slug not in ESSAY_DATES:  # never guess a date; not marked seen, so the next run tries again
+            undated.append(uri)
+            continue
+        data = page(uri)
+        if not data:
+            continue
+        # The citation lines above each essay ("Mother in Heaven," Gospel Topics Essays) aren't its text.
+        body = re.sub(r'<p class="(?:short-)?reference"[^>]*>.*?</p>', "", data["content"]["body"], flags=re.S)
+        talk = read_talk(body)
+        yield uri, ([CHURCH_SLUG], CHURCH_NAME, "Gospel Topics Essays", data["meta"]["title"], ESSAY_DATES[slug],
+                    f"{CHURCH}/study{uri}?lang=eng", talk)
+    if undated:  # after the rest are saved; fails the run so it's noticed
+        raise ValueError(f"add the first-publication month of {', '.join(undated)} to ESSAY_DATES")
+
+
 def magazines(seen: set[str]):
     """Liahona (2021 on), Ensign, New Era and For the Strength of Youth. Yields (uri to mark seen, record or None)."""
     for root in MAGAZINE_ROOTS:
@@ -873,7 +920,7 @@ def main():
         seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
         saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
         seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}
-        for source in (conference_tocs, broadcasts, magazines):
+        for source in (conference_tocs, broadcasts, magazines, essays):
             print(source.__name__.capitalize())
             try:
                 for uri, hit in source(seen):

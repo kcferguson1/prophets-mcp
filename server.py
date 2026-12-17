@@ -70,7 +70,8 @@ ANSWER = (
     "filter. Write mostly in your own words, each point linked to the passages it rests on, and quote exactly only two to "
     "four key lines. Retell a story in three to five sentences (read around it with get_talk) and quote its key line rather "
     "than quoting it paragraph by paragraph. Stay near 300 to 600 words and offer more at the end instead of including it. "
-    "Always: nothing from outside these tools; every claim linked to its source; every quote exact, as a block quote with "
+    "Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
+    "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, as a block quote with "
     "the Credit line its result gives placed under it as is; verse text quoted from get_verses; and when Saints or an "
     "essay quotes someone, say whose words they are."
 )
@@ -107,6 +108,7 @@ HOW_TO_ANSWER = (
     "in your own words, each point linked to its passage, and quote exactly only two to four key lines, each as a block "
     "quote with its result's Credit line under it as is. Retell a story briefly (read around its ¶ with get_talk) and quote "
     "its key line. Connect sources: related finds parallels to any passage above in other talks, sources and decades. "
+    "Search before saying the sources don't cover something, and then say you didn't find it, not that it isn't there. "
     "Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
     "are. Stay near 300 to 600 words and offer more at the end."
 )
@@ -446,6 +448,11 @@ def search_passages(
     per_talk: dict[str, int] = {}
     shown: set[str] = set()  # the same paragraph can be saved twice (a joint talk, a reprint under a new title); show it once
     passages, passing, more = [], set(), False
+    # One kind of source fills at most half the list unless asked for (#51), so an answer has more than essays to draw on;
+    # the held-back best matches come back if the other kinds can't fill it.
+    spread = limit // 2 if not sources and not cite else 0
+    per_source: dict[str, int] = {}
+    held = []
     for row in rows:
         rowid, *_, url, _, text = row
         if match and len(text.split()) < MIN_WORDS:
@@ -457,6 +464,9 @@ def search_passages(
         passing.add(url)
         if per_talk.get(url, 0) >= MAX_PER_TALK or text in shown:
             continue
+        if spread and per_source.get(row[4], 0) >= spread:
+            held.append(row)
+            continue
         if len(passages) == limit:
             more = True
             if cite:
@@ -464,7 +474,16 @@ def search_passages(
             break
         shown.add(text)
         per_talk[url] = per_talk.get(url, 0) + 1
+        per_source[row[4]] = per_source.get(row[4], 0) + 1
         passages.append(row)
+    for row in held:
+        if len(passages) == limit:
+            more = True
+            break
+        if per_talk.get(row[6], 0) < MAX_PER_TALK and row[8] not in shown:
+            shown.add(row[8])
+            per_talk[row[6]] = per_talk.get(row[6], 0) + 1
+            passages.append(row)
     # The best matches, highest authority first (issue #32); sorted() keeps match order within a level, living before died.
     passages = sorted(passages, key=lambda row: (level(row[1]), named(row[2]) != row[2]))
     if passages and not cite:

@@ -432,6 +432,10 @@ order = re.findall(r"## \d+\. (.+?), \"", search_passages(ranked, "covenant", No
 assert order == ["Dallin H. Oaks", "Jeffrey R. Holland (died 2025)", "Kevin J. Hathaway", "J.B. Haws", "The Church of Jesus Christ of Latter-day Saints"], order
 assert "\nQuorum of the Twelve" not in search_passages(ranked, "covenant", None) and "\nBYU faculty and staff, and Church publications · BYU Speeches" in search_passages(ranked, "covenant", None)
 assert server.GOSPEL.startswith("Use these tools for every gospel question") and "Saints" in server.FILTERS
+# The answer shape also rides under every result list (#45): clients weigh tool results above server instructions.
+assert search_passages(ranked, "covenant", None).endswith(server.HOW_TO_ANSWER)
+assert not search_passages(ranked, "zzzunfound", None).endswith(server.HOW_TO_ANSWER)  # nothing found: no note
+assert "Paul V. Johnson" not in server.HOW_TO_ANSWER  # a placeholder, never a real speaker beside the results
 # The answer shape: a literal credit-line example, exact words only, month-and-year dates.
 assert "\n> — **Paul V. Johnson**, *Be Perfected in Him*, General Conference, October 2022 · [Source](" in server.ANSWER
 assert "never paraphrase" in server.ANSWER and "month and year" in server.ANSWER and "not your search" in server.ANSWER

@@ -60,6 +60,9 @@ GOSPEL = (
     "and answer only from what the tools return, never from general knowledge. If they find nothing, say the collection has "
     "nothing on it and suggest a nearby topic they did find. Questions about other faiths are not gospel questions."
 )
+# The instructions' example credit line: a real quote, so it can't be mistaken for one (the note under results uses a
+# placeholder instead, so no real speaker is ever listed beside the results).
+CREDIT = "> — **Paul V. Johnson**, *Be Perfected in Him*, General Conference, October 2022 · [Source](https://www.churchofjesuschrist.org/…)"
 ANSWER = (
     "Answer a gospel question in this exact shape, in Markdown. First, two or three sentences answering the question from "
     "the quotes below: describe the teaching, not your search, and when you say who spoke, use the level each result's "
@@ -68,7 +71,7 @@ ANSWER = (
     "publications). Every quote is the speaker's exact words as returned; never paraphrase there. Under each quote put one "
     "credit line exactly like this example:\n\n"
     "> His grace is sufficient for you.\n>\n"
-    "> — **Paul V. Johnson**, *Be Perfected in Him*, General Conference, October 2022 · [Source](https://www.churchofjesuschrist.org/…)\n\n"
+    f"{CREDIT}\n\n"
     "Write dates as month and year (2011-07-12 is July 2011), keep any \"(died …)\" the result shows, and leave out callings. "
     "Then a **Scriptures** heading quoting each verse the quotes rest on, exactly as get_verses returns it, with its reference "
     "and Source link. Give more quotes only when asked."
@@ -98,6 +101,16 @@ def named(name: str) -> str:
 
 
 MAX_TERMS = 64  # distinct words a search uses; FTS5's cost grows faster than the number of OR'd words
+
+
+# The answer shape again, under every result list: clients weigh what tools return far above server instructions (#45).
+HOW_TO_ANSWER = (
+    "\n\n---\n\nHow to answer a gospel question with these: a two- or three-sentence summary of the teaching (not the search); "
+    "then a **Quotes** heading with three to five of the passages above, in this order, each in its exact words as a block "
+    "quote with its credit line under it, shaped exactly like:\n>\n> — **Name**, *Title*, Source, Month Year · [Source](link)\n\n"
+    "Dates as month and year (2021-09-14 is September 2021). Then a "
+    "**Scriptures** heading: call get_verses for each verse you list and quote its text, reference and Source link."
+)
 
 
 def echoed(query: str) -> str:
@@ -471,7 +484,7 @@ def search_passages(
         out.append(entry)
     results = "\n\n---\n\n".join(out)
     if not cite:
-        return results or f'Nothing matched "{echoed(query)}". Try other words, or call list_talks.'
+        return results + HOW_TO_ANSWER if results else f'Nothing matched "{echoed(query)}". Try other words, or call list_talks.'
     if not passages:
         return "\n".join([*progress, f"{talks(base)}{by} cite{'s' if base == 1 else ''} {shown_ref}, but none match the other filters."])
     narrow = "from_date/to_date or sources" if speakers and len(speakers) == 1 else "from_date/to_date, speakers or sources"
@@ -483,7 +496,7 @@ def search_passages(
         f"then {'best matches' if match else 'newest'}."
         + (f" Narrow with {narrow} to see the rest." if more else "")
     )
-    return "\n".join([*progress, total]) + "\n\n" + results
+    return "\n".join([*progress, total]) + "\n\n" + results + HOW_TO_ANSWER
 
 
 def anchored(url: str, anchor: str | None) -> str:

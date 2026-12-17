@@ -35,15 +35,17 @@ assert again is not None, "a crashed update must not leave the lock held"
 again.close()
 
 # Only "not found" means a page is gone; a server error stops the run so it's retried, instead of skipping the page forever.
-def fake_api(error=None, data=None):
-    def api(kind, uri):
-        if error:
-            raise urllib.error.HTTPError(uri, error, "test", None, None)
-        return data
-    return api
+def fake_site(pages=None, error=404):
+    """A stand-in for fetch.get: Gospel Library pages by uri; any other page answers with the error."""
+    def get(url):
+        uri = url.split("/study", 1)[-1].split("?")[0]
+        if pages and uri in pages:
+            return pages[uri]
+        raise urllib.error.HTTPError(url, error, "test", None, None)
+    return get
 
-real_api = fetch.api
-fetch.api = fake_api(404)
+real_get = fetch.get
+fetch.get = fake_site()
 assert page("/gone") is None
 assert list(walk("/magazines/x/2020", top=False)) == []  # a missing sub-listing is skipped
 try:
@@ -51,15 +53,61 @@ try:
     raise AssertionError("a missing top listing must stop the run")
 except urllib.error.HTTPError:
     pass
-fetch.api = fake_api(503)
+fetch.get = fake_site(error=503)
 try:
     page("/busy")
     raise AssertionError("a server error must stop the run")
 except urllib.error.HTTPError:
     pass
-fetch.api = fake_api(data={"meta": {}})
+fetch.get = fake_site({"/odd": "<html><title>Odd</title><body>No main content</body></html>"})
 assert page("/odd") is None  # a page with no text is skipped
-fetch.api = real_api
+# A talk without an <article> naming it is skipped rather than read from <main>; only a listing falls back to <main>.
+fetch.get = fake_site({"/moved": '<html><main><nav>Menu</nav><article data-uri="/other"><p id="p1">Related</p></article></main></html>'})
+assert page("/moved") is None
+assert page("/moved", listing=True)["content"]["body"].startswith("<main>")
+# The live pages drop the space between two footnoted words (D&C 19:6); page() puts it back.
+dc19 = "/scriptures/dc-testament/dc/19"
+fetch.get = fake_site({dc19: f'<main><article data-uri="{dc19}"><p class="verse" id="p6">6 but it is written '
+    '<a class="study-note-ref" href="#note6_b"><sup class="marker" data-value="b"></sup><em>endless</em></a><em></em>'
+    '<a class="study-note-ref" href="#note6_c"><sup class="marker" data-value="c"></sup><em>torment</em></a><em>.</em></p></article></main>'})
+assert paragraphs(page(dc19)["content"]["body"]) == [("p6", "6 but it is written endless torment.")], paragraphs(page(dc19)["content"]["body"])
+
+# The Church retired its page API in December 2026 (issue #21): a talk is read from its web page, trimmed here from
+# "Divine Helps for Mortality". The talk is the <article> naming the page; footnotes are <li data-full-marker> in its footer,
+# while a numbered list in the talk itself stays text.
+oaks = "/general-conference/2025/04/47oaks"
+fetch.get = fake_site({oaks: (
+    '<html><body><svg role="img"><title>Close</title></svg><title>Divine Helps for Mortality</title><script type="application/ld+json">'
+    '{"@type":"Article","mainEntity":{"author":{"@type":"Person","name":"Dallin H. Oaks","url":"/church/leader/dallin-h-oaks"}}}</script>'
+    '<main><nav><a href="/study/general-conference/2025/04?lang=eng">April 2025</a></nav>'
+    f'<article class="global-template-mobile_lesson" data-uri="{oaks}" lang="en"><header>'
+    '<p class="author-name" data-aid="1" id="p_ufX5O">By President Dallin H. Oaks</p><p class="author-role" id="p_qwspT">First Counselor in the First Presidency</p>'
+    '<p class="kicker" data-aid="2" id="p_qEJcB">Our Heavenly Father’s plan provides helps to guide us through our mortal journeys.</p></header>'
+    '<div class="body-block"><section><p data-aid="3" id="p_fNQkg">There we existed as spirit children of God.'
+    '<a class="note-ref" href="#note1"><sup class="marker" data-value="1" aria-label="1"></sup></a></p>'
+    '<ol><li data-full-marker="1."><p id="p_list1">A numbered point of the talk.</p></li></ol></section></div>'
+    '<footer class="oXBNMG_wrapper inlineFootnotes"><ul class="oXBNMG_footnotes"><li data-full-marker="1."><p data-aid="4" id="p_wB2gh">See '
+    '<a class="scripture-ref" href="/study/scriptures/pgp/abr/3?lang=eng&amp;id=p22#p22">Abraham 3:22</a>.</p></li></ul></footer>'
+    '</article><article class="tile"><p id="p_rel">Related reading</p></article></main></body></html>')})
+data = page(oaks)
+assert data["meta"]["title"] == "Divine Helps for Mortality", data["meta"]
+assert credits(data) == (["dallin-h-oaks"], "Dallin H. Oaks"), credits(data)
+reading = fetch.read_talk(data["content"]["body"])
+assert reading.paras == [("p_qEJcB", "Our Heavenly Father’s plan provides helps to guide us through our mortal journeys."),
+                         ("p_fNQkg", "There we existed as spirit children of God."), ("p_list1", "A numbered point of the talk.")], reading.paras
+assert reading.notes == [(2, 1, "See Abraham 3:22.")], reading.notes
+assert (2, 1, "/study/scriptures/pgp/abr/3?lang=eng&id=p22#p22") in reading.links, reading.links
+
+# Listings are read from the page too: a link under the listing is a sub-listing to follow, a link above it is the
+# breadcrumb trail, and anything else is an item.
+fetch.get = fake_site({
+    "/magazines/liahona": '<html><main><nav><a href="/study/magazines?lang=eng">Magazines</a></nav>'
+                          '<a href="/study/magazines/liahona/2025?lang=eng">2025</a><a href="/study/liahona/2026/01?lang=eng">January</a></main></html>',
+    "/magazines/liahona/2025": '<html><main><a href="/study/magazines/liahona?lang=eng">Liahona</a>'
+                               '<a href="/study/liahona/2025/11?lang=eng">November</a><a href="/study/liahona/2025/11?lang=eng">November</a></main></html>',
+})
+assert list(walk("/magazines/liahona")) == ["/liahona/2025/11", "/liahona/2026/01"], list(walk("/magazines/liahona"))
+fetch.get = real_get
 assert record("/liahona/2025/01/odd", "Liahona", {"meta": {}, "content": {"body": "<p>x</p>"}}) is None  # no title: skipped, no crash
 
 # Pages from the last two months may still change, so they're checked again; older ones aren't.
@@ -107,6 +155,14 @@ toc = (
     '<li><a href="/study/ftsoy/2024/04/09-healing"><p class="primaryMeta">Youth Voices</p></a></li>'
 )
 assert list(magazine_articles(toc)) == ["/ftsoy/2024/12/12-the-christ-child", "/liahona/2025/01/05-all-are-needed"], list(magazine_articles(toc))
+# Since December 2026 each entry is a tile: an <article> sits between the <li> and its link, the name in a "meta--primary" span.
+tile = lambda attrs, uri, name: (f'<li{attrs}> <article class="eden-horizontal-tiles list-tile"><div class="eden-horizontal-tiles__children">'
+    f'<a href="/study{uri}?lang=eng"><div class="eden-horizontal-tiles-body"><div class="eden-horizontal-tiles-body__meta-wrapper">'
+    f'<span class="eden-text eden-horizontal-tiles-body__meta eden-horizontal-tiles-body__meta--primary">{name}</span></div></div></a></div></article> </li>')
+tiles = tile(' data-content-type="article"', "/liahona/2026/01/10-uchtdorf", "Dieter F. Uchtdorf") + \
+    tile(' data-content-type="general-conference-talk"', "/liahona/2025/11/16uchtdorf", "Dieter F. Uchtdorf") + \
+    tile(' data-content-type="article"', "/liahona/2026/01/11-someone", "Some One")
+assert list(magazine_articles(tiles)) == ["/liahona/2026/01/10-uchtdorf"], list(magazine_articles(tiles))
 
 con = connect(":memory:")
 oaks = ("dallin-h-oaks", "Dallin H. Oaks", "General Conference", "2025-10", "https://x/a?lang=eng")
@@ -235,13 +291,16 @@ tocs = {
                                                         '<a href="/study/general-conference/2026/10/12oaks"><p class="primaryMeta">Dallin H. Oaks</p></a>'}},
     "/general-conference/2026/10/16hathaway": hathaway,
     "/general-conference/2020/10": {"content": {"body": '<a href="/study/general-conference/2020/10/15someone"><p class="primaryMeta">Some One</p></a>'}},
+    # The tile layout since December 2026: the name in a "meta--primary" span.
+    "/general-conference/2019/04": {"content": {"body": '<a href="/study/general-conference/2019/04/13oaks?lang=eng"><div><span class="eden-text '
+                                                        'eden-horizontal-tiles-body__meta--primary">Dallin H. Oaks</span></div></a>'}},
 }
 real_page = fetch.page
-fetch.page = tocs.get
+fetch.page = lambda uri, listing=False: tocs.get(uri)
 found = list(fetch.conference_tocs({"/general-conference/2026/10", "/general-conference/2026/10/12oaks"}))
 fetch.page = real_page
-assert [uri for uri, _ in found] == ["/general-conference/2020/10", "/general-conference/2026/10/16hathaway", "/general-conference/2026/10?everyone"], found
-assert found[1][1][:5] == (["kevin-j-hathaway"], "Kevin J. Hathaway", "General Conference", "Steady", "2026-10"), found[1][1][:5]
+assert [uri for uri, _ in found] == ["/general-conference/2019/04/13oaks", "/general-conference/2019/04", "/general-conference/2020/10", "/general-conference/2026/10/16hathaway", "/general-conference/2026/10?everyone"], found
+assert found[3][1][:5] == (["kevin-j-hathaway"], "Kevin J. Hathaway", "General Conference", "Steady", "2026-10"), found[3][1][:5]
 
 # A magazine's reprint of a conference talk is skipped; a broadcast with the same title, or a much later article, is not.
 assert reprint(con, "dallin-h-oaks", "Liahona", "Talk A", "2025-11")
@@ -294,16 +353,26 @@ assert "No full update has finished yet." in new  # the test index has never fin
 chapter = {"meta": {"title": "1\xa0Nephi 3"}, "content": {"body":
     '<p id="study_summary1">Nephi and his brethren return.</p><p class="verse" id="p1">1 And it came to pass.</p>'
     '<p class="verse" id="p7">7 I will go and do the things which the Lord hath commanded.</p><p id="p8">Nephi.</p><p id="closing1">The End</p>'}}
-fetch.api = lambda kind, uri: {"toc": {"entries": ["/scriptures/bofm/1-ne/3"]}} if kind == "dynamic" else chapter
+def scripture_site(chapters):
+    """Every volume's listing page links its chapters; each chapter's page holds its <article>."""
+    def get(url):
+        uri = url.split("/study", 1)[1].split("?")[0]
+        if uri in chapters:
+            return f'<html><title>{chapters[uri]["meta"]["title"]}</title><main><article data-uri="{uri}">{chapters[uri]["content"]["body"]}</article></main></html>'
+        if uri.count("/") == 2:  # /scriptures/<volume>
+            return "<main>" + "".join(f'<a href="/study{c}?lang=eng">{c}</a>' for c in chapters) + "</main>"
+        raise urllib.error.HTTPError(url, 404, "test", None, None)
+    return get
+fetch.get = scripture_site({"/scriptures/bofm/1-ne/3": chapter})
 url = "https://www.churchofjesuschrist.org/study/scriptures/bofm/1-ne/3?lang=eng"
 assert list(fetch.scriptures(set())) == [("/scriptures/bofm/1-ne/3", [
     ("1 Nephi 3:1", "And it came to pass.", "Book of Mormon", "1 Nephi", 3, 1, url, "p1"),
     ("1 Nephi 3:7", "I will go and do the things which the Lord hath commanded.", "Book of Mormon", "1 Nephi", 3, 7, url, "p7")])]
 assert list(fetch.scriptures({"/scriptures/bofm/1-ne/3"})) == []  # a saved chapter isn't fetched again
 declaration = {"meta": {"title": "Official Declaration 2"}, "content": {"body": '<p id="p1">To Whom It May Concern:</p><p id="p2">We have watched.</p>'}}
-fetch.api = lambda kind, uri: {"toc": ["/scriptures/dc-testament/od/2"]} if kind == "dynamic" else declaration
+fetch.get = scripture_site({"/scriptures/dc-testament/od/2": declaration})
 assert [row[0] for _, rows in fetch.scriptures(set()) for row in rows] == ["Official Declaration 2:1", "Official Declaration 2:2"]  # nothing numbered: all kept
-fetch.api = real_api
+fetch.get = real_get
 
 con.execute(f"PRAGMA user_version = {fetch.VERSION}")  # citations built (none cite these verses)
 assert "haven't been downloaded" in lookup_verses(con, "Moroni 10:4") and "haven't been downloaded" in search_verses(con, "faith", None)
@@ -519,15 +588,15 @@ for row in [("Ask", "Old reading of the talk.", "dallin-h-oaks", "Both", "Genera
             ("Y", "Old BYU text.", "dallin-h-oaks", "Dallin H. Oaks", "BYU Speeches", "2015-01-01", speech_url, None)]:
     up.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", row)
 up.execute("INSERT INTO added (url, speaker, name, source, date, title) VALUES (?, 'dallin-h-oaks', 'Both', 'General Conference', '2022-04', 'Ask')", (uchtdorf,))
-def site_api(kind, uri):
-    if uri == "/general-conference/2022/04/57x":
-        return {"meta": {}, "content": {"body": church}}
-    raise urllib.error.HTTPError(uri, 404, "test", None, None)
 def site_get(url):
     if "wp-json" in url:
         return json.dumps([{"link": speech_url, "date": "2015-01-01", "title": {"rendered": "Y"}, "content": {"rendered": byu_text}}])
+    if url == uchtdorf:
+        return f'<html><main><article data-uri="/general-conference/2022/04/57x">{church}</article></main></html>'
+    if url.startswith(fetch.CHURCH):
+        raise urllib.error.HTTPError(url, 404, "test", None, None)
     return notes_page(url)
-fetch.api, fetch.get, notes_page = site_api, site_get, busy
+fetch.get, notes_page = site_get, busy
 real_embed, fetch.embed = fetch.embed, fake_embed
 fetch.fill_meanings(up)  # so the re-read below must drop replaced rows' meanings, even when SQLite reuses a row id
 assert fetch.reread(up) is False  # the BYU notes request failed: its text is saved, the talk left for next time
@@ -546,7 +615,7 @@ notes_page = lambda url: f"<div id=is-notes-body hidden>{panel}</div>"
 assert fetch.reread(up) is True and up.execute("PRAGMA user_version").fetchone()[0] == fetch.VERSION
 assert up.execute("SELECT number, text FROM footnotes WHERE url = ?", (speech_url,)).fetchall() == [(2, "Matthew 10:39; quoted in Marion G. Romney.")]
 assert "Citation data" not in recent_additions(up, None)
-fetch.api, fetch.get, fetch.embed = real_api, real_get, real_embed
+fetch.get, fetch.embed = real_get, real_embed
 
 # A database upgraded before the footnote columns were renamed from "note" gets them renamed, rows and all.
 old_db = os.path.join(tempfile.mkdtemp(), "old.db")

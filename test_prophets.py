@@ -282,7 +282,7 @@ for n, text in enumerate(["Brothers and sisters, welcome.", "The prodigal son ca
                           "Come home, ye who are weary, for the Father runs to meet every returning child."], 1):
     con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Come Home", text, "clark-g-gilbert", "Clark G. Gilbert", "General Conference", "2026-04", home, f"p{n}"))
 passage = search_passages(con, "weary returning child", ["clark-g-gilbert"])
-assert passage.startswith('## 1. Clark G. Gilbert, "Come Home" ¶3\nGeneral Conference, 2026-04\nTalk ID: general-conference/2026/04/15gilbert\nSource: '), passage
+assert passage.startswith('## 1. Clark G. Gilbert, "Come Home" ¶3\nFirst Presidency and Quorum of the Twelve · General Conference, 2026-04\nTalk ID: general-conference/2026/04/15gilbert\nSource: '), passage
 # Quoted phrases match the same words in the same order, ignoring capitals, punctuation and quote or apostrophe style.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("His Hand", "We have seen the Lord’s hand in the lives of His children, day after day.", "patrick-kearon", "Patrick Kearon", "General Conference", "2024-10", "https://www.churchofjesuschrist.org/study/general-conference/2024/10/hand?lang=eng", "p1"))
 weary = search_passages(con, '"ye who are weary"', None)
@@ -415,6 +415,23 @@ assert ("(slug: kevin-j-hathaway): 1 talk\n\nSpeakers of popular BYU speeches (t
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Saints, Volume 1, Chapter 1: “Ask in Faith”", "In 1815, the island of Sumbawa was lush and green with recent rain.", "church", "The Church of Jesus Christ of Latter-day Saints", "Saints", "2018-09", "https://www.churchofjesuschrist.org/study/history/saints-v1/01-ask-in-faith?lang=eng", "p_a"))
 assert server.speaker_list(con).endswith("(slug: church): 1 Gospel Topics essay and 1 Saints chapter"), server.speaker_list(con)[-200:]
 essays_only = search_passages(con, "race priesthood", None, sources=["gospel topics essays"])
+
+# Issue #32: results come highest authority first: the First Presidency and the Twelve (living, then died), other Church
+# leaders, then BYU faculty and staff and the Church's publications; within a level, best match first.
+assert [server.level(s) for s in ("dallin-h-oaks", "jeffrey-r-holland", "camille-n-johnson", "kevin-j-hathaway", "neal-a-maxwell", "j-b-haws", "kalani-sitake", "church")] == [0, 0, 1, 1, 1, 2, 2, 2]
+ranked = connect(":memory:")
+for speaker, name, source, text in [
+    ("j-b-haws", "J.B. Haws", "BYU Speeches", "Covenant covenant covenant: every covenant we make binds us to the Savior in love."),  # the best word match
+    ("church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "A covenant is a sacred agreement between God and His children on the earth."),
+    ("kevin-j-hathaway", "Kevin J. Hathaway", "General Conference", "Keeping each covenant covenant lets steady faith grow through every season of life."),
+    ("jeffrey-r-holland", "Jeffrey R. Holland", "General Conference", "Our covenant with Him is the anchor that holds when the storms of life rage."),
+    ("dallin-h-oaks", "Dallin H. Oaks", "General Conference", "The covenant path leads home to our Heavenly Father and to all He promises us."),
+]:
+    ranked.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("T", text, speaker, name, source, "2025-10", f"https://x/{speaker}", "p1"))
+order = re.findall(r"## \d+\. (.+?), \"", search_passages(ranked, "covenant", None))
+assert order == ["Dallin H. Oaks", "Jeffrey R. Holland (died 2025)", "Kevin J. Hathaway", "J.B. Haws", "The Church of Jesus Christ of Latter-day Saints"], order
+assert "\nQuorum of the Twelve" not in search_passages(ranked, "covenant", None) and "\nBYU faculty and staff, and Church publications · BYU Speeches" in search_passages(ranked, "covenant", None)
+assert server.GOSPEL.startswith("Use these tools for every gospel question") and "Saints" in server.FILTERS
 assert "Race and the Priesthood" in essays_only and "General Conference" not in essays_only, essays_only
 # Leaders who have died are marked wherever a name shows, so living voices can come first; a joint talk marks only them.
 nelson = "https://www.churchofjesuschrist.org/study/general-conference/2024/10/57nelson?lang=eng"
@@ -552,7 +569,7 @@ fetch.speech = lambda url: {"title": {"rendered": "His Grace Is Sufficient"}, "d
 hits = list(fetch.byu("bradley-r-wilcox", set()))
 # Popular BYU speeches (issue #27): a fixed list, each saved once under the speaker's BYU slug and the name BYU shows.
 real_popular = fetch.POPULAR_BYU
-fetch.POPULAR_BYU = {"j-b-haws/wrestling-with-comparisons": "J.B. Haws", "neal-a-maxwell/patience": "Neal A. Maxwell"}
+fetch.POPULAR_BYU = {"j-b-haws/wrestling-with-comparisons": ("J.B. Haws", "faculty"), "neal-a-maxwell/patience": ("Neal A. Maxwell", "leader")}
 saved_already = {"https://speeches.byu.edu/talks/neal-a-maxwell/patience/"}
 popular = list(fetch.popular_byu(saved_already))
 fetch.POPULAR_BYU = real_popular

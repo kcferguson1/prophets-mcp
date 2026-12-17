@@ -36,26 +36,27 @@ BYU = "https://speeches.byu.edu"
 # Speakers whose BYU Speeches page uses another slug than the Church's; add one when a BYU speech is found missing.
 BYU_SLUGS = {"bradley-r-wilcox": "brad-wilcox"}
 # Popular BYU speeches (issue #27): BYU Speeches' 50 most viewed in December 2026, by a Church leader or BYU faculty or
-# staff, that no other rule collects. A fixed list, with the name BYU shows, since its speech records carry no speaker.
+# staff, that no other rule collects. A fixed list, with the name BYU shows, since its speech records carry no speaker,
+# and whether the speaker is a Church leader or BYU faculty or staff, from the roles on BYU's pages (issue #27).
 POPULAR_BYU = {
-    "lawrence-e-corbridge/stand-for-ever": "Lawrence E. Corbridge",
-    "lynn-g-robbins/be-100-percent-responsible": "Lynn G. Robbins",
-    "j-b-haws/wrestling-with-comparisons": "J.B. Haws",
-    "anthony-sweat/we-need-an-endowment": "Anthony Sweat",
-    "kalani-sitake/discovering-gods-plan-for-you": "Kalani Sitake",
-    "stephen-e-robinson/believing-christ-practical-approach-atonement": "Stephen E. Robinson",
-    "tad-r-callister/our-identity-and-our-destiny": "Tad R. Callister",
-    "lynn-g-robbins/avoid": "Lynn G. Robbins",
-    "hugh-b-brown/god-gardener": "Hugh B. Brown",
-    "j-ty-hopkins/lessons-on-endurance": "J. Ty Hopkins",
-    "bradley-p-owens/let-us-run-with-patience-the-race-that-is-set-before-us": "Bradley P. Owens",
-    "jenet-j-erickson/designed-for-covenant-relationships": "Jenet J. Erickson",
-    "jeffrey-s-bednar/to-those-enduring-trials-with-no-end": "Jeffrey S. Bednar",
-    "jason-s-carroll/as-i-have-loved-you": "Jason S. Carroll",
-    "shima-baughman/giving-all-our-heart-to-christ": "Shima Baughman",
-    "neal-a-maxwell/small-moment": "Neal A. Maxwell",
-    "neal-a-maxwell/patience": "Neal A. Maxwell",
-    "tad-r-callister/book-mormon-man-made-god-given": "Tad R. Callister",
+    "lawrence-e-corbridge/stand-for-ever": ("Lawrence E. Corbridge", "leader"),
+    "lynn-g-robbins/be-100-percent-responsible": ("Lynn G. Robbins", "leader"),
+    "j-b-haws/wrestling-with-comparisons": ("J.B. Haws", "faculty"),
+    "anthony-sweat/we-need-an-endowment": ("Anthony Sweat", "faculty"),
+    "kalani-sitake/discovering-gods-plan-for-you": ("Kalani Sitake", "faculty"),
+    "stephen-e-robinson/believing-christ-practical-approach-atonement": ("Stephen E. Robinson", "faculty"),
+    "tad-r-callister/our-identity-and-our-destiny": ("Tad R. Callister", "leader"),
+    "lynn-g-robbins/avoid": ("Lynn G. Robbins", "leader"),
+    "hugh-b-brown/god-gardener": ("Hugh B. Brown", "leader"),
+    "j-ty-hopkins/lessons-on-endurance": ("J. Ty Hopkins", "faculty"),
+    "bradley-p-owens/let-us-run-with-patience-the-race-that-is-set-before-us": ("Bradley P. Owens", "faculty"),
+    "jenet-j-erickson/designed-for-covenant-relationships": ("Jenet J. Erickson", "faculty"),
+    "jeffrey-s-bednar/to-those-enduring-trials-with-no-end": ("Jeffrey S. Bednar", "faculty"),
+    "jason-s-carroll/as-i-have-loved-you": ("Jason S. Carroll", "faculty"),
+    "shima-baughman/giving-all-our-heart-to-christ": ("Shima Baughman", "faculty"),
+    "neal-a-maxwell/small-moment": ("Neal A. Maxwell", "leader"),
+    "neal-a-maxwell/patience": ("Neal A. Maxwell", "leader"),
+    "tad-r-callister/book-mormon-man-made-god-given": ("Tad R. Callister", "leader"),
 }
 
 # Roster as of March 2026 (Church News). Update when callings change.
@@ -122,6 +123,9 @@ CALLINGS = {
     "nina-m-garfield": "First Counselor in the Primary General Presidency",
     "theresa-a-collins": "Second Counselor in the Primary General Presidency",
 }
+
+# The First Presidency and the Quorum of the Twelve, living or died since 2021: the first level of authority in search results.
+APOSTLES = frozenset(s for s, c in CALLINGS.items() if re.search(r"First Presidency|Twelve|President of the Church", c))
 
 # Counselors read these as procedure; they're lists of names, not teaching.
 SKIP_TITLES = re.compile(r"sustaining of|auditing department|statistical report|solemn assembly|\bexcerpts\b", re.I)
@@ -623,7 +627,7 @@ def byu_record(url: str):
 
 def popular_byu(done: set[str]):
     """(speaker slug, name, record) for each popular BYU speech not saved yet."""
-    for path, name in POPULAR_BYU.items():
+    for path, (name, _) in POPULAR_BYU.items():
         url = f"{BYU}/talks/{path}/"
         if url not in done and (hit := byu_record(url)):
             yield path.split("/")[0], name, hit

@@ -19,7 +19,7 @@ import numpy as np
 from mcp.server.mcpserver import MCPServer
 
 import fetch
-from fetch import BYU, CALLINGS, CHECKED, CHURCH, CHURCH_SLUG, DB, DIMENSIONS, EVERYONE_FROM, MAGAZINES, SPEAKERS, VERSION, VOLUMES, book_key, connect, hold_lock
+from fetch import APOSTLES, BYU, CALLINGS, CHECKED, CHURCH, CHURCH_SLUG, DB, POPULAR_BYU, DIMENSIONS, EVERYONE_FROM, MAGAZINES, SPEAKERS, VERSION, VOLUMES, book_key, connect, hold_lock
 
 MAX_LISTED = 250  # per list_talks call, so a broad list can't flood the context; no speaker has this many yet
 MAX_PER_TALK = 2  # so one long talk can't fill every result slot
@@ -52,11 +52,36 @@ CITE = (
 )
 FOOTNOTE_WORDS = 60  # per footnote in search results; get_talk shows them whole
 QUOTE_VERSES = "Quote verses exactly as returned and cite each with its reference and Source link."
+# Issue #32: Claude picks tools from these words, so they say when to use the server, not only what it holds.
+GOSPEL = (
+    "Use these tools for every gospel question: anything about the teachings, scriptures, history, leaders or practices of "
+    "The Church of Jesus Christ of Latter-day Saints, even when the user doesn't name this server. Search before answering, "
+    "and answer only from what the tools return, never from general knowledge. If they find nothing, say the collection has "
+    "nothing on it and suggest a nearby topic they did find. Questions about other faiths are not gospel questions."
+)
+ANSWER = (
+    "Answer a gospel question in this shape. First, two or three sentences summing up what the quotes say, each point backed "
+    "by a quote below. Then three to five quotes as block quotes, in the order search returns them (it puts the First "
+    "Presidency and the Quorum of the Twelve first, then other Church leaders, then BYU faculty and staff and Church "
+    "publications), each followed by a credit line: the speaker's name in bold, the title in italics, the source, the month "
+    "and year, and the Source link, keeping any \"(died …)\" the result shows and leaving out callings. Then a Scriptures "
+    "section quoting any verses with their reference and Source link. Give more quotes only when asked."
+)
 NO_SCRIPTURES = "The scriptures haven't been downloaded yet. They arrive with the next full update (uv run fetch.py)."
 
 
 EVERYONE_SINCE = datetime.strptime(EVERYONE_FROM, "%Y-%m").strftime("%B %Y")  # "April 2021"
 DIED = {SPEAKERS[s]: m[1] for s, c in CALLINGS.items() if (m := re.search(r"\(died (\d{4})\)", c))}  # name -> year
+
+
+LEVELS = ("First Presidency and Quorum of the Twelve", "Other Church leaders", "BYU faculty and staff, and Church publications")
+FACULTY = {path.split("/")[0] for path, (_, kind) in POPULAR_BYU.items() if kind == "faculty"}
+
+
+def level(slug: str) -> int:
+    """A speaker's level of authority in search results: 0 the First Presidency and the Twelve, 1 other Church leaders
+    (general officers, conference speakers, popular-speech leaders), 2 BYU faculty and staff, and the Church's publications."""
+    return 0 if slug in APOSTLES else 2 if slug in FACULTY or slug == CHURCH_SLUG else 1
 
 
 def named(name: str) -> str:
@@ -377,7 +402,7 @@ def search_passages(
     params += filters[1]
     order = "bm25(passages, 1.0, 1.0)" if match else "date DESC, rowid"  # cites with no words: newest first, in reading order
     rows = con.execute(
-        f"""SELECT rowid, name, title, source, date, url, anchor, text FROM passages WHERE {' AND '.join(where)}
+        f"""SELECT rowid, speaker, name, title, source, date, url, anchor, text FROM passages WHERE {' AND '.join(where)}
            ORDER BY {order} LIMIT ?""",  # heavier title weight let any paragraph of a matching talk win
         # A quoted phrase or cites reads candidates until enough pass its check (-1: no limit), since the rest can
         # outnumber them; plain searches stop at a fixed pool.
@@ -385,7 +410,7 @@ def search_passages(
     )
     if not exact and not cite:  # a quoted phrase or cites asks for exact words or verses, which meaning would only blur
         sense = closest(con, "passages", query, filters[0], filters[1], limit * POOL)
-        rows = blend(con, "passages", "name, title, source, date, url, anchor, text", rows.fetchall(), sense)
+        rows = blend(con, "passages", "speaker, name, title, source, date, url, anchor, text", rows.fetchall(), sense)
     numbers = paragraph_numbers(con, set(cited)) if cite else {}
     per_talk: dict[str, int] = {}
     shown: set[str] = set()  # the same paragraph can be saved twice (a joint talk, a reprint under a new title); show it once
@@ -409,14 +434,16 @@ def search_passages(
         shown.add(text)
         per_talk[url] = per_talk.get(url, 0) + 1
         passages.append(row)
+    # The best matches, highest authority first (issue #32); sorted() keeps match order within a level, living before died.
+    passages = sorted(passages, key=lambda row: (level(row[1]), named(row[2]) != row[2]))
     if passages and not cite:
         numbers = paragraph_numbers(con, {url for *_, url, _, _ in passages})
     notes = footnotes(con, {url for *_, url, _, _ in passages}) if passages else {}
     out = []
-    for rowid, name, title, source, date, url, anchor, text in passages:
+    for rowid, slug, name, title, source, date, url, anchor, text in passages:
         n = numbers[rowid]
         link = f"{url}&id={anchor}#{anchor}" if anchor else url  # conference links jump to the paragraph
-        entry = f'## {len(out) + 1}. {named(name)}, "{title}" ¶{n}\n{source}, {date}\nTalk ID: {talk_id(url)}\nSource: {link}'
+        entry = f'## {len(out) + 1}. {named(name)}, "{title}" ¶{n}\n{LEVELS[level(slug)]} · {source}, {date}\nTalk ID: {talk_id(url)}\nSource: {link}'
         if cite:
             entry += "\n" + cites_line(book, chapter, found[url, n])
         entry += f"\n\n{text}"
@@ -649,17 +676,17 @@ def main():
         coverage = (f"talks by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since 2021, and the Relief Society, "
                     f"Young Women and Primary general presidencies, plus every General Conference talk since {EVERYONE_SINCE} and those "
                     f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, and the four volumes of Saints, the Church's history")
-        mcp = MCPServer("The Prophets", instructions=f"Searches {coverage}. {CITE} {scripture_note}")
+        mcp = MCPServer("The Prophets", instructions=f"{GOSPEL} {ANSWER} It searches {coverage}. {CITE} {scripture_note}")
 
-        @mcp.tool(description=f"Search {coverage}. Optionally limit to speakers: a list of slugs from list_speakers. {FILTERS} {CITE}")
+        @mcp.tool(description=f"Use for any gospel question, before answering. Search {coverage}. Results come highest authority first. Optionally limit to speakers: a list of slugs from list_speakers. {FILTERS} {CITE}")
         def search(query: str = "", speakers: list[str] | None = None, limit: int = 8, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None, cites: str | None = None) -> str:
             return search_passages(con, query, speakers, max(1, min(limit, 20)), sources, from_date, to_date, cites)
 
-        @mcp.tool(description=f"List every speaker with the slug to pass to search and how many talks each has: the leaders whose talks are all collected, with their callings, then the other General Conference speakers since {EVERYONE_SINCE}.")
+        @mcp.tool(description=f"List every speaker with the slug to pass to search and how many talks each has: the leaders whose talks are all collected, with their callings; the other General Conference speakers since {EVERYONE_SINCE}; speakers of popular BYU speeches; and the Church itself, for its Gospel Topics essays and Saints.")
         def list_speakers() -> str:
             return speaker_list(con)
 
-        @mcp.tool(description="List talks and speeches, newest first, each with its talk ID for get_talk: one speaker's (a slug from list_speakers), or everyone's in a date range, such as a General Conference (from_date and to_date 2026-10, sources General Conference), listed in the order given. Optional sources narrow it. At most 250 at a time.")
+        @mcp.tool(description="Use for a gospel question about one speaker's talks or one conference. List talks and speeches, newest first, each with its talk ID for get_talk: one speaker's (a slug from list_speakers), or everyone's in a date range, such as a General Conference (from_date and to_date 2026-10, sources General Conference), listed in the order given. Optional sources narrow it. At most 250 at a time.")
         def list_talks(speaker: str | None = None, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None) -> str:
             return list_sources(con, speaker, sources, from_date, to_date)
 
@@ -667,11 +694,11 @@ def main():
         def whats_new(days: int = 30, speaker: str | None = None) -> str:
             return recent_additions(con, speaker, max(1, min(days, 365)))
 
-    @mcp.tool(description=f"Read a talk's full text as numbered paragraphs (¶1, ¶2…). Pass a Talk ID from search, list_talks or whats_new, or the talk's Source link. Optionally pass start and end paragraph numbers. Long talks come in parts of about {WORDS_PER_CALL:,} words; follow the note at the end to read on. {CITE}")
+    @mcp.tool(description=f"Use to read around a quote for a gospel question. Read a talk's full text as numbered paragraphs (¶1, ¶2…). Pass a Talk ID from search, list_talks or whats_new, or the talk's Source link. Optionally pass start and end paragraph numbers. Long talks come in parts of about {WORDS_PER_CALL:,} words; follow the note at the end to read on. {CITE}")
     def get_talk(talk: str, start: int | None = None, end: int | None = None) -> str:
         return talk_text(con, talk, start, end, speaker)
 
-    @mcp.tool(description=f"Search the standard works (Old Testament, New Testament, Book of Mormon, Doctrine and Covenants, Pearl of Great Price) for verses about a topic. Optionally limit to one volume: ot, nt, bofm, dc-testament or pgp. {QUOTE_VERSES}")
+    @mcp.tool(description=f"Use for any gospel question that scripture speaks to. Search the standard works (Old Testament, New Testament, Book of Mormon, Doctrine and Covenants, Pearl of Great Price) for verses about a topic. Optionally limit to one volume: ot, nt, bofm, dc-testament or pgp. {QUOTE_VERSES}")
     def search_scriptures(query: str, volume: str | None = None, limit: int = 8) -> str:
         return search_verses(con, query, volume, max(1, min(limit, 20)))
 

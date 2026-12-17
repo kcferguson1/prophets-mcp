@@ -260,7 +260,7 @@ assert search_passages(con, "joy", ["dallin-h-oakes"]).startswith("Unknown speak
 byu_only = search_passages(con, "repentance joy", None, sources=["byu speeches"])
 assert "BYU Speeches" in byu_only and "General Conference" not in byu_only, byu_only
 assert search_passages(con, "joy", None, sources=["Conference"]) == (
-    "Unknown source: Conference. Sources: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints.")
+    "Unknown source: Conference. Sources: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook.")
 # Date ranges are inclusive and work on both stored forms (Oaks: 2025-10, Eyring: 1990-01-01).
 def speakers_found(**dates):
     found = search_passages(con, "repentance joy", ["dallin-h-oaks", "henry-b-eyring"], **dates)
@@ -406,7 +406,7 @@ assert roster_and_others.endswith("\n\nOther General Conference speakers since A
 # The Church's own essays: a section of their own at the end, and a source of their own.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Race and the Priesthood", "The Church disavows the theories advanced in the past about race and priesthood.", "church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "2013-12", "https://www.churchofjesuschrist.org/study/manual/gospel-topics-essays/race-and-the-priesthood?lang=eng", "p1"))
 with_church = server.speaker_list(con)
-assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned publications: Gospel Topics essays and Saints):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
+assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned publications: Gospel Topics essays, Saints and the General Handbook):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
 # A speaker collected only for a popular BYU speech (issue #27) gets a section of their own, before the Church's.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Wrestling with Comparisons", "Comparison steals the joy the Savior offers each of us.", "j-b-haws", "J.B. Haws", "BYU Speeches", "2019-05-07", "https://speeches.byu.edu/talks/j-b-haws/wrestling-with-comparisons/", "p1"))
 with_popular = server.speaker_list(con)
@@ -418,7 +418,7 @@ essays_only = search_passages(con, "race priesthood", None, sources=["gospel top
 
 # Issue #32: results come highest authority first: the First Presidency and the Twelve (living, then died), other Church
 # leaders, then BYU faculty and staff and the Church's publications; within a level, best match first.
-assert [server.level(s) for s in ("dallin-h-oaks", "jeffrey-r-holland", "camille-n-johnson", "kevin-j-hathaway", "neal-a-maxwell", "j-b-haws", "kalani-sitake", "church")] == [0, 0, 1, 1, 1, 2, 2, 2]
+assert [server.level(s) for s in ("dallin-h-oaks", "jeffrey-r-holland", "camille-n-johnson", "kevin-j-hathaway", "lynn-g-robbins", "j-b-haws", "kalani-sitake", "church")] == [0, 0, 1, 1, 1, 2, 2, 2]
 ranked = connect(":memory:")
 for speaker, name, source, text in [
     ("j-b-haws", "J.B. Haws", "BYU Speeches", "Covenant covenant covenant: every covenant we make binds us to the Savior in love."),  # the best word match
@@ -1046,9 +1046,77 @@ assert guarded.get("/").status_code == 401
 assert guarded.get("/", headers={"Authorization": "Bearer nope"}).status_code == 401
 assert guarded.get("/", headers={"Authorization": "Bearer key-two"}).text == "tools"
 
+# Apostles back to 2000 (#55). Speaker pages link with ?lang=eng now; a talk before a speaker's start isn't fetched.
+asked = []
+def speaker_site(url):
+    asked.append(url)
+    if "/speakers/gordon-b-hinckley" in url:
+        return ('<a href="/study/general-conference/1999/10/old-talk?lang=eng">old</a>'
+                '<a href="/study/general-conference/2005/04/new-talk?lang=eng">new</a>')
+    uri = url.split("/study", 1)[1].split("?")[0]
+    if uri == "/general-conference/2005/04/new-talk":
+        return f'<html><title>New Talk</title><main><article data-uri="{uri}"><p id="p1">A talk given in April 2005 about faith and courage.</p></article></main></html>'
+    raise urllib.error.HTTPError(url, 404, "test", None, None)
+fetch.get = speaker_site
+assert [h[3] for h in fetch.conference("gordon-b-hinckley", set())] == [f"{fetch.CHURCH}/study/general-conference/2005/04/new-talk?lang=eng"]
+assert not any("1999/10" in u for u in asked), asked  # never fetched
+fetch.get = real_get
+# A magazine or conference-table record before a roster start date isn't saved; after it, it is.
+sr = connect(":memory:")
+reading = fetch.Reading([("p1", "Faith is a principle of action and of power in our lives.")])
+fetch.save_record(sr, (["gordon-b-hinckley"], "Gordon B. Hinckley", "Ensign", "Old", "1995-04", "https://x/old", reading))
+fetch.save_record(sr, (["gordon-b-hinckley"], "Gordon B. Hinckley", "Ensign", "New", "2005-04", "https://x/new", reading))
+assert [t for (t,) in sr.execute("SELECT DISTINCT title FROM passages")] == ["New"]
+# The one-time rescan forgets listings from 2000 on (conference, magazines, broadcasts), nothing else, once.
+rs = connect(":memory:")
+rs.executemany("INSERT INTO seen VALUES (?)", [(u,) for u in ["/ensign/1995/04", "/ensign/2005/04", "/ensign/2005/04/an-article", "/general-conference/2010/04",
+    "/general-conference/2010/04?everyone", "/broadcasts/devotional/2006/03", "/new-era/1999/12", "/scriptures/bofm/moro/10", "/manual/gospel-topics-essays/christians",
+    "/history/saints-v1/01-ask-in-faith"]])
+fetch.rescan_listings(rs)
+assert sorted(u for (u,) in rs.execute("SELECT uri FROM seen")) == sorted(["/ensign/1995/04", "/new-era/1999/12", "/scriptures/bofm/moro/10",
+    "/manual/gospel-topics-essays/christians", "/history/saints-v1/01-ask-in-faith", fetch.RESCAN])
+rs.execute("INSERT INTO seen VALUES ('/ensign/2006/01')")
+fetch.rescan_listings(rs)  # once only
+assert rs.execute("SELECT 1 FROM seen WHERE uri = '/ensign/2006/01'").fetchone()
+
+# The General Handbook (#55): chapters saved, kept when unchanged, replaced when changed, never by an empty reading.
+gh_pages = {}
+def handbook_site(url):
+    uri = url.split("/study", 1)[1].split("?")[0]
+    if uri in gh_pages:
+        return gh_pages[uri]
+    raise urllib.error.HTTPError(url, 404, "test", None, None)
+def chapter(uri, title, text):
+    body = f'<p id="p_a">{text}</p>' if text else ""
+    return (f'<html><title>{title}</title><main><article data-uri="{uri}"><p class="reference" id="reference1">“{title},” <cite>General Handbook</cite></p>'
+            f'<p class="short-reference" id="short_reference1">“{title},” General Handbook</p>{body}</article></main></html>')
+hb = "/manual/general-handbook"
+gh_pages.update({
+    hb: ('<html><main>' + "".join(f'<a href="/study{hb}/{c}?lang=eng">{c}</a>' for c in ("summary-of-recent-updates", "0-introductory-overview", "7")) + "</main></html>"),
+    f"{hb}/0-introductory-overview": chapter(f"{hb}/0-introductory-overview", "0. Introductory Overview", "The Lord taught that every man should learn his duty."),
+    f"{hb}/7": chapter(f"{hb}/7", "7. Bishopric", "The bishop presides over the ward and its members."),
+    f"{hb}/summary-of-recent-updates": chapter(f"{hb}/summary-of-recent-updates", "Summary of Recent Updates", "Chapter 7 was updated this month with new wording."),
+})
+fetch.get = handbook_site
+hc = connect(":memory:")
+assert fetch.update_handbook(hc) == 2
+assert sorted(t for (t,) in hc.execute("SELECT DISTINCT title FROM passages")) == ["General Handbook, 0. Introductory Overview", "General Handbook, 7. Bishopric"]
+assert hc.execute("SELECT DISTINCT source, speaker FROM passages").fetchall() == [("General Handbook", "church")]
+assert fetch.update_handbook(hc) == 0  # unchanged: nothing replaced
+gh_pages[f"{hb}/7"] = chapter(f"{hb}/7", "7. Bishopric", "The bishop presides over the ward, its members and its councils.")
+assert fetch.update_handbook(hc) == 1
+assert [t for (t,) in hc.execute(f"SELECT text FROM passages WHERE url = '{fetch.CHURCH}/study{hb}/7?lang=eng'")] == ["The bishop presides over the ward, its members and its councils."]
+assert hc.execute("SELECT title FROM added ORDER BY rowid DESC LIMIT 1").fetchone()[0] == "General Handbook, 7. Bishopric (updated)"
+gh_pages[f"{hb}/7"] = chapter(f"{hb}/7", "7. Bishopric", "")  # an empty reading
+assert fetch.update_handbook(hc) == 0 and hc.execute(f"SELECT COUNT(*) FROM passages WHERE url = '{fetch.CHURCH}/study{hb}/7?lang=eng'").fetchone()[0] == 1
+fetch.get = real_get
+
 # 11: the update loop. A failing source leaves the week unchecked, so the next start tries again; a listing it read
 # that isn't recent is remembered.
-fakes = dict(scriptures=lambda seen: iter(()), conference=lambda slug, done: iter(()), byu=lambda slug, done: iter(()),
+old_speech = "https://speeches.byu.edu/talks/gordon-b-hinckley/an-old-speech/"
+fakes = dict(scriptures=lambda seen: iter(()), conference=lambda slug, done: iter(()),
+             byu=lambda slug, done: iter([("BYU Speeches", "An Old Speech", "1995-01-10", old_speech, fetch.Reading([("p1", "A speech given long before 2000 about faith.")]))] if slug == "gordon-b-hinckley" and old_speech not in done else []),
+             update_handbook=lambda con: 0,
              conference_tocs=lambda seen: iter([("/general-conference/2020/04", None)]), magazines=lambda seen: iter(()),
              essays=lambda seen: iter(()), saints=lambda seen: iter(()), popular_byu=lambda done: iter(()),
              reread=lambda con: True, meanings_step=lambda con: None)
@@ -1064,6 +1132,7 @@ fetch.main()
 assert not fetch.CHECKED.exists(), "a failed source must not mark the week checked"
 with closing(connect()) as mc:
     assert mc.execute("SELECT 1 FROM seen WHERE uri = '/general-conference/2020/04'").fetchone()
+    assert mc.execute("SELECT 1 FROM seen WHERE uri = ?", (old_speech,)).fetchone() and not mc.execute("SELECT 1 FROM passages WHERE url = ?", (old_speech,)).fetchone()
 fetch.broadcasts = lambda seen: iter(())
 fetch.main()
 assert fetch.CHECKED.exists(), "a clean full run marks the week checked"

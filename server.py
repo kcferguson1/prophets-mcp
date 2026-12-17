@@ -35,7 +35,7 @@ FILLER = set(
     "me my not of on or our she should so than that the their them then there these they this to was we were what when "
     "where which who why will with would you your".split()
 )
-SOURCES = ("General Conference", "BYU Speeches", "Church broadcast", *MAGAZINES.values(), "Gospel Topics Essays", "Saints")  # the names fetch.py stores
+SOURCES = ("General Conference", "BYU Speeches", "Church broadcast", *MAGAZINES.values(), "Gospel Topics Essays", "Saints", "General Handbook")  # the names fetch.py stores
 SOURCE_NAMES = {s.lower(): s for s in SOURCES}
 FILTERS = (
     'Put a phrase in double quotes to match those exact words in order ("faith in Jesus Christ"). '
@@ -704,7 +704,7 @@ def speaker_list(con: sqlite3.Connection) -> str:
     off = sorted((names[slug], slug, n) for slug, n in counts.items() if slug not in SPEAKERS and slug != CHURCH_SLUG)
     others = [o for o in off if o[1] in conference]
     popular = [o for o in off if o[1] not in conference]  # there only for a popular BYU speech
-    kinds = {"Gospel Topics Essays": "Gospel Topics essay", "Saints": "Saints chapter"}  # the Church's own publications
+    kinds = {"Gospel Topics Essays": "Gospel Topics essay", "Saints": "Saints chapter", "General Handbook": "General Handbook chapter"}  # the Church's own publications
     published = con.execute("SELECT source, COUNT(DISTINCT url) FROM passages WHERE speaker = ? GROUP BY source ORDER BY source", (CHURCH_SLUG,))
     works = " and ".join(f"{n} {kinds.get(src, src)}{'' if n == 1 else 's'}" for src, n in published)
     church = [f"- {names.get(CHURCH_SLUG)} (slug: {CHURCH_SLUG}): {works}"] if counts.get(CHURCH_SLUG) else []
@@ -718,7 +718,7 @@ def speaker_list(con: sqlite3.Connection) -> str:
         lines += ["", "Speakers of popular BYU speeches (that speech only):"]
         lines += [f"- {name} (slug: {slug}): {n} speech{'' if n == 1 else 'es'}" for name, slug, n in popular]
     if church:
-        lines += ["", "The Church itself (its unsigned publications: Gospel Topics essays and Saints):", *church]
+        lines += ["", "The Church itself (its unsigned publications: Gospel Topics essays, Saints and the General Handbook):", *church]
     return "\n".join(lines)
 
 
@@ -834,9 +834,9 @@ def main():
             return recent_additions(con, speaker, max(1, min(days, 365)))
 
     else:
-        coverage = (f"talks by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since 2021, and the Relief Society, "
+        coverage = (f"talks by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since 2021 (and, from 2000 on, those who served since 2000), and the Relief Society, "
                     f"Young Women and Primary general presidencies, plus every General Conference talk since {EVERYONE_SINCE} and those "
-                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, and the four volumes of Saints, the Church's history")
+                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, the four volumes of Saints, the Church's history, and the General Handbook")
         mcp = MCPServer("The Prophets", instructions=f"{GOSPEL} {ANSWER} It searches {coverage}. {CITE} {scripture_note}")
 
         @mcp.tool(description=f"Use for any gospel question, before answering. Search {coverage}. Results come highest authority first. Optionally limit to speakers: a list of slugs from list_speakers. {FILTERS} {CITE}")

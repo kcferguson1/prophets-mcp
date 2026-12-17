@@ -4,7 +4,7 @@
 
 **The words of the prophets, apostles and general officers of The Church of Jesus Christ of Latter-day Saints (LDS), exactly as they spoke them, in an MCP server.**
 
-Every talk, devotional, magazine article and BYU speech by the First Presidency, the Quorum of the Twelve, and the Relief Society, Young Women and Primary general presidencies, plus every General Conference talk since April 2021, whoever gave it, and those speakers' BYU speeches, and the Church's own Gospel Topics essays. The standard works come with it, verse by verse, along with every talk's footnotes and the scriptures it cites.<br>
+Every talk, devotional, magazine article and BYU speech by the First Presidency, the Quorum of the Twelve, and the Relief Society, Young Women and Primary general presidencies, plus every General Conference talk since April 2021, whoever gave it, and those speakers' BYU speeches, the Church's own Gospel Topics essays, and the most-viewed BYU speeches by other Church leaders and BYU faculty. The standard works come with it, verse by verse, along with every talk's footnotes and the scriptures it cites.<br>
 Add it to Claude, Cursor or Codex. Every answer quotes its source exactly and links to it.
 
 [Highlights](#highlights) · [Use it](#use-it-in-a-few-minutes) · [How it works](#how-it-works) · [FAQ](#faq) · [Speakers](#prophets-and-apostles) · [Scriptures](#scriptures) · [Content](#content)
@@ -207,7 +207,7 @@ MCP (Model Context Protocol) is a standard way for an AI app to use outside tool
 Claude learned from a huge amount of text, but it doesn't remember talks word for word, and it can mix up who said what. With this server, Claude reads the actual paragraph and gives you the link, so you can check every quote yourself.
 
 **Whose talks are in it?**
-Every talk, devotional, magazine article and BYU speech by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. That group is called the roster. On top of that, every General Conference talk since April 2021 is included, whoever gave it, so Seventies and other speakers are there too for recent conferences, along with their BYU speeches. The Church's 14 Gospel Topics essays are included as well, credited to the Church itself.
+Every talk, devotional, magazine article and BYU speech by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. That group is called the roster. On top of that, every General Conference talk since April 2021 is included, whoever gave it, so Seventies and other speakers are there too for recent conferences, along with their BYU speeches. The Church's 14 Gospel Topics essays are included as well, credited to the Church itself. Also included are 18 of BYU's 50 most-viewed speeches, by Church leaders and BYU faculty that no other rule collects, each under its own speaker.
 
 **Why aren't older talks by Seventies included?**
 The project started with the prophets and apostles, and older conferences are kept to that group. From April 2021 on, whole conferences are included so you can ask about a conference's themes. The starting point is one setting in the code, so it can move earlier later.
@@ -294,6 +294,10 @@ Presidencies as listed on the Church's leadership pages in October 2026. The Pri
 ## Every General Conference speaker since April 2021
 
 From the April 2021 conference on, every talk is collected, not just the roster's: General Authority Seventies, the Presiding Bishopric, the Young Men and Sunday School general presidencies, and anyone else who spoke. That adds 162 speakers and 195 talks. `list_speakers` lists them after the roster, each with the slug to search by, and `list_talks` with a conference's month lists its talks in order. Their BYU speeches from any year are collected too. Their other talks outside General Conference, and their conference talks before April 2021, aren't.
+
+## Popular BYU speeches
+
+BYU Speeches' 50 most-viewed speeches as of December 2026, when given by a Church leader or by someone on BYU's faculty or staff. Most are by the roster or conference speakers and are collected anyway; the other 18, by speakers such as Tad R. Callister, Neal A. Maxwell and J.B. Haws, are collected for that speech alone, and `list_speakers` lists those speakers in a section of their own. The list is fixed: a speech that climbs into the most viewed later isn't added.
 
 ## Gospel Topics essays
 

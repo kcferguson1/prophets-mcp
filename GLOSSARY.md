@@ -11,7 +11,7 @@ One complete piece by one or more speakers: a General Conference talk, a devotio
 _Avoid_: Article, speech, document (except when naming that specific kind)
 
 **Speaker**:
-A Church leader a talk is credited to, whether it was spoken or written; or the Church itself, for a talk it published unsigned, such as a Gospel Topics essay.
+A Church leader a talk is credited to, whether it was spoken or written; the Church itself, for a talk it published unsigned, such as a Gospel Topics essay; or, for a popular BYU speech, the BYU faculty or staff member who gave it, for that speech alone.
 _Avoid_: Author, leader
 
 **Roster**:
@@ -25,6 +25,10 @@ _Avoid_: General Authority, everyone
 **Gospel Topics essay**:
 One of the Church's unsigned essays on questions of doctrine and history, such as Race and the Priesthood, credited to the Church itself and dated by when it was first published.
 _Avoid_: Gospel topic (a shorter, separate kind of page), article
+
+**Popular BYU speech**:
+One of the 50 speeches BYU Speeches listed as most viewed in December 2026, given by a Church leader or by someone on BYU's faculty or staff; guests from outside BYU are left out. The list is fixed: a speech that later climbs into the most viewed is not added.
+_Avoid_: Top speech, trending speech, most viewed (BYU's live ranking, which changes)
 
 **Joint talk**:
 A talk credited to more than one speaker, shown with everyone's names and never pinned on one of them.

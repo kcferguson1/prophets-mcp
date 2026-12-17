@@ -35,6 +35,28 @@ CHURCH = "https://www.churchofjesuschrist.org"
 BYU = "https://speeches.byu.edu"
 # Speakers whose BYU Speeches page uses another slug than the Church's; add one when a BYU speech is found missing.
 BYU_SLUGS = {"bradley-r-wilcox": "brad-wilcox"}
+# Popular BYU speeches (issue #27): BYU Speeches' 50 most viewed in December 2026, by a Church leader or BYU faculty or
+# staff, that no other rule collects. A fixed list, with the name BYU shows, since its speech records carry no speaker.
+POPULAR_BYU = {
+    "lawrence-e-corbridge/stand-for-ever": "Lawrence E. Corbridge",
+    "lynn-g-robbins/be-100-percent-responsible": "Lynn G. Robbins",
+    "j-b-haws/wrestling-with-comparisons": "J.B. Haws",
+    "anthony-sweat/we-need-an-endowment": "Anthony Sweat",
+    "kalani-sitake/discovering-gods-plan-for-you": "Kalani Sitake",
+    "stephen-e-robinson/believing-christ-practical-approach-atonement": "Stephen E. Robinson",
+    "tad-r-callister/our-identity-and-our-destiny": "Tad R. Callister",
+    "lynn-g-robbins/avoid": "Lynn G. Robbins",
+    "hugh-b-brown/god-gardener": "Hugh B. Brown",
+    "j-ty-hopkins/lessons-on-endurance": "J. Ty Hopkins",
+    "bradley-p-owens/let-us-run-with-patience-the-race-that-is-set-before-us": "Bradley P. Owens",
+    "jenet-j-erickson/designed-for-covenant-relationships": "Jenet J. Erickson",
+    "jeffrey-s-bednar/to-those-enduring-trials-with-no-end": "Jeffrey S. Bednar",
+    "jason-s-carroll/as-i-have-loved-you": "Jason S. Carroll",
+    "shima-baughman/giving-all-our-heart-to-christ": "Shima Baughman",
+    "neal-a-maxwell/small-moment": "Neal A. Maxwell",
+    "neal-a-maxwell/patience": "Neal A. Maxwell",
+    "tad-r-callister/book-mormon-man-made-god-given": "Tad R. Callister",
+}
 
 # Roster as of March 2026 (Church News). Update when callings change.
 SPEAKERS = {
@@ -578,14 +600,26 @@ def byu(slug: str, done: set[str]):
     listing = get(f"{BYU}/speakers/{slug}/")
     for talk in sorted(set(re.findall(rf'href="{BYU}/talks/{slug}/([^/"?]+)/', listing))):
         url = f"{BYU}/talks/{slug}/{talk}/"
-        if url in done:
-            continue
-        hit = speech(url)
-        if not hit:
-            print(f"  ! no API record for {url}", file=sys.stderr)
-            continue
-        title = html.unescape(html.unescape(hit["title"]["rendered"]))  # some titles are escaped twice ("D&amp;amp;C")
-        yield "BYU Speeches", title, hit["date"][:10], url, byu_talk(url, hit["content"]["rendered"])
+        if url not in done and (hit := byu_record(url)):
+            yield hit
+
+
+def byu_record(url: str):
+    """(source, title, date, url, Reading) for one BYU speech, or None if the API has no record of it."""
+    hit = speech(url)
+    if not hit:
+        print(f"  ! no API record for {url}", file=sys.stderr)
+        return None
+    title = html.unescape(html.unescape(hit["title"]["rendered"]))  # some titles are escaped twice ("D&amp;amp;C")
+    return "BYU Speeches", title, hit["date"][:10], url, byu_talk(url, hit["content"]["rendered"])
+
+
+def popular_byu(done: set[str]):
+    """(speaker slug, name, record) for each popular BYU speech not saved yet."""
+    for path, name in POPULAR_BYU.items():
+        url = f"{BYU}/talks/{path}/"
+        if url not in done and (hit := byu_record(url)):
+            yield path.split("/")[0], name, hit
 
 
 def walk(uri: str, top: bool = True):
@@ -949,6 +983,14 @@ def main():
             except Exception as e:  # network or page-layout error; rerunning resumes where it stopped
                 print(f"  ! BYU Speeches for {name} stopped: {e}", file=sys.stderr)
                 failed = True
+        print("Popular BYU speeches")  # after the others, so a speech another rule collects is saved under that rule
+        try:
+            for slug, name, hit in popular_byu({url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}):
+                save(con, slug, *hit, shown=name)
+                con.commit()
+        except Exception as e:  # network or page-layout error; rerunning resumes where it stopped
+            print(f"  ! popular BYU speeches stopped: {e}", file=sys.stderr)
+            failed = True
         try:
             failed |= not reread(con)
         except Exception as e:  # a database or page-layout error; rerunning resumes where it stopped

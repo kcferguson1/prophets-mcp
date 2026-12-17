@@ -19,7 +19,7 @@ import numpy as np
 from mcp.server.mcpserver import MCPServer
 
 import fetch
-from fetch import BYU, CALLINGS, CHECKED, CHURCH, DB, DIMENSIONS, EVERYONE_FROM, MAGAZINES, SPEAKERS, VERSION, VOLUMES, book_key, connect, hold_lock
+from fetch import BYU, CALLINGS, CHECKED, CHURCH, CHURCH_SLUG, DB, DIMENSIONS, EVERYONE_FROM, MAGAZINES, SPEAKERS, VERSION, VOLUMES, book_key, connect, hold_lock
 
 MAX_LISTED = 250  # per list_talks call, so a broad list can't flood the context; no speaker has this many yet
 MAX_PER_TALK = 2  # so one long talk can't fill every result slot
@@ -34,7 +34,7 @@ FILLER = set(
     "me my not of on or our she should so than that the their them then there these they this to was we were what when "
     "where which who why will with would you your".split()
 )
-SOURCES = ("General Conference", "BYU Speeches", "Church broadcast", *MAGAZINES.values())  # the names fetch.py stores
+SOURCES = ("General Conference", "BYU Speeches", "Church broadcast", *MAGAZINES.values(), "Gospel Topics Essays")  # the names fetch.py stores
 SOURCE_NAMES = {s.lower(): s for s in SOURCES}
 FILTERS = (
     'Put a phrase in double quotes to match those exact words in order ("faith in Jesus Christ"). '
@@ -534,13 +534,17 @@ def speaker_list(con: sqlite3.Connection) -> str:
         f"- {name}, {CALLINGS[slug]} (slug: {slug}): " + (f"{counts[slug]} talks and articles" if counts.get(slug) else "no talks yet")
         for slug, name in SPEAKERS.items()
     ]
-    others = sorted((speaker_name(con, slug), slug, n) for slug, n in counts.items() if slug not in SPEAKERS)
-    if not others:
+    others = sorted((speaker_name(con, slug), slug, n) for slug, n in counts.items() if slug not in SPEAKERS and slug != CHURCH_SLUG)
+    church = [f"- {speaker_name(con, CHURCH_SLUG)} (slug: {CHURCH_SLUG}): {counts[CHURCH_SLUG]} Gospel Topics essay{'' if counts[CHURCH_SLUG] == 1 else 's'}"] if counts.get(CHURCH_SLUG) else []
+    if not others and not church:
         return "\n".join(roster)
-    return "\n".join(
-        ["Leaders whose talks are all collected:", *roster, "", f"Other General Conference speakers since {EVERYONE_SINCE} (their conference talks only):"]
-        + [f"- {name} (slug: {slug}): {n} talk{'' if n == 1 else 's'}" for name, slug, n in others]
-    )
+    lines = ["Leaders whose talks are all collected:", *roster]
+    if others:
+        lines += ["", f"Other General Conference speakers since {EVERYONE_SINCE} (their conference talks and BYU speeches):"]
+        lines += [f"- {name} (slug: {slug}): {n} talk{'' if n == 1 else 's'}" for name, slug, n in others]
+    if church:
+        lines += ["", "The Church itself (its unsigned Gospel Topics essays):", *church]
+    return "\n".join(lines)
 
 
 def recent_additions(con: sqlite3.Connection, speaker: str | None, days: int = 30) -> str:
@@ -634,7 +638,8 @@ def main():
 
     else:
         coverage = (f"talks by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since 2021, and the Relief Society, "
-                    f"Young Women and Primary general presidencies, plus every General Conference talk since {EVERYONE_SINCE}")
+                    f"Young Women and Primary general presidencies, plus every General Conference talk since {EVERYONE_SINCE} and those "
+                    f"speakers' BYU speeches, and the Church's Gospel Topics essays")
         mcp = MCPServer("The Prophets", instructions=f"Searches {coverage}. {CITE} {scripture_note}")
 
         @mcp.tool(description=f"Search {coverage}. Optionally limit to speakers: a list of slugs from list_speakers. {FILTERS} {CITE}")

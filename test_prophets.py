@@ -107,6 +107,33 @@ fetch.get = fake_site({
                                '<a href="/study/liahona/2025/11?lang=eng">November</a><a href="/study/liahona/2025/11?lang=eng">November</a></main></html>',
 })
 assert list(walk("/magazines/liahona")) == ["/liahona/2025/11", "/liahona/2026/01"], list(walk("/magazines/liahona"))
+
+# Gospel Topics essays (issue #25): listed by the index's own links, the introduction skipped, credited to the Church, dated
+# from ESSAY_DATES, the citation lines above each left out. An essay without a date is skipped and fails the run at the end.
+essay = "/manual/gospel-topics-essays/mother-in-heaven"
+fetch.get = fake_site({
+    "/manual/gospel-topics-essays": '<html><main><a href="/study/church-history?lang=eng">Church History</a>'
+        + "".join(f'<a href="/study/manual/gospel-topics-essays/{e}?lang=eng">{e}</a>' for e in ("essays", "race-and-the-priesthood", "mother-in-heaven", "a-new-essay"))
+        + "</main></html>",
+    essay: f'<html><title>Mother in Heaven</title><main><article data-uri="{essay}">'
+        '<p class="reference" id="reference1">“Mother in Heaven,” <cite>Gospel Topics Essays</cite> (2016)</p>'
+        '<p class="short-reference" id="short_reference1">“Mother in Heaven,” <cite>Gospel Topics Essays</cite></p>'
+        '<div class="body-block"><p id="p_a">All human beings are beloved spirit children of heavenly parents.'
+        '<a class="note-ref" href="#note1"><sup class="marker" data-value="1"></sup></a></p></div>'
+        '<footer><ul><li data-full-marker="1."><p id="p_n1">See Jeremiah 7:18.</p></li></ul></footer></article></main></html>',
+})
+found = []
+try:
+    for item in fetch.essays({"/manual/gospel-topics-essays/race-and-the-priesthood"}):
+        found.append(item)
+    raise AssertionError("an essay without a date must fail the run")
+except ValueError as e:
+    assert "a-new-essay" in str(e), e
+assert [uri for uri, _ in found] == [essay], found
+slugs, shown, src, title, date, url, talk = found[0][1]
+assert (slugs, shown, src, title, date) == (["church"], "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "Mother in Heaven", "2015-10")
+assert talk.paras == [("p_a", "All human beings are beloved spirit children of heavenly parents.")], talk.paras
+assert talk.notes == [(1, 1, "See Jeremiah 7:18.")], talk.notes  # still ¶1 with the citation lines gone
 fetch.get = real_get
 assert record("/liahona/2025/01/odd", "Liahona", {"meta": {}, "content": {"body": "<p>x</p>"}}) is None  # no title: skipped, no crash
 
@@ -195,7 +222,7 @@ assert search_passages(con, "joy", ["dallin-h-oakes"]).startswith("Unknown speak
 byu_only = search_passages(con, "repentance joy", None, sources=["byu speeches"])
 assert "BYU Speeches" in byu_only and "General Conference" not in byu_only, byu_only
 assert search_passages(con, "joy", None, sources=["Conference"]) == (
-    "Unknown source: Conference. Sources: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth.")
+    "Unknown source: Conference. Sources: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays.")
 # Date ranges are inclusive and work on both stored forms (Oaks: 2025-10, Eyring: 1990-01-01).
 def speakers_found(**dates):
     found = search_passages(con, "repentance joy", ["dallin-h-oaks", "henry-b-eyring"], **dates)
@@ -337,7 +364,13 @@ assert "Steady faith grows" in search_passages(con, "steady faith covenants", ["
 assert list_sources(con, "kevin-j-hathaway").startswith("- Kevin J. Hathaway, 2026-10, General Conference: Steady")
 roster_and_others = server.speaker_list(con)
 assert roster_and_others.startswith("Leaders whose talks are all collected:\n- Dallin H. Oaks, President of the Church (slug: dallin-h-oaks): "), roster_and_others[:200]
-assert roster_and_others.endswith("\n\nOther General Conference speakers since April 2021 (their conference talks only):\n- Kevin J. Hathaway (slug: kevin-j-hathaway): 1 talk"), roster_and_others[-300:]
+assert roster_and_others.endswith("\n\nOther General Conference speakers since April 2021 (their conference talks and BYU speeches):\n- Kevin J. Hathaway (slug: kevin-j-hathaway): 1 talk"), roster_and_others[-300:]
+# The Church's own essays: a section of their own at the end, and a source of their own.
+con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Race and the Priesthood", "The Church disavows the theories advanced in the past about race and priesthood.", "church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "2013-12", "https://www.churchofjesuschrist.org/study/manual/gospel-topics-essays/race-and-the-priesthood?lang=eng", "p1"))
+with_church = server.speaker_list(con)
+assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned Gospel Topics essays):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
+essays_only = search_passages(con, "race priesthood", None, sources=["gospel topics essays"])
+assert "Race and the Priesthood" in essays_only and "General Conference" not in essays_only, essays_only
 # Leaders who have died are marked wherever a name shows, so living voices can come first; a joint talk marks only them.
 nelson = "https://www.churchofjesuschrist.org/study/general-conference/2024/10/57nelson?lang=eng"
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Joy", "Joy is a gift for the faithful who strive to live righteously and follow the Savior.", "russell-m-nelson", "Russell M. Nelson and Wendy W. Nelson", "General Conference", "2024-10", nelson, "p1"))

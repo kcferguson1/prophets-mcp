@@ -32,7 +32,6 @@ MODEL = "BAAI/bge-small-en-v1.5"  # small English model, 384 numbers per text, r
 DIMENSIONS = 384
 MEANING_BATCH = 2048  # texts embedded and saved per commit, so a stopped run loses little
 CHURCH = "https://www.churchofjesuschrist.org"
-API = f"{CHURCH}/study/api/v3/language-pages/type"
 BYU = "https://speeches.byu.edu"
 
 # Roster as of March 2026 (Church News). Update when callings change.
@@ -182,25 +181,30 @@ def get(url: str) -> str:
     return body
 
 
-def page(uri: str) -> dict | None:
-    """A Gospel Library page's data; None if it's gone (404) or has no text. Other errors stop the run, to retry later."""
+def page(uri: str, listing: bool = False) -> dict | None:
+    """A Gospel Library page's data, in the shape the Church's retired page API gave (issue #21): the <article> naming the
+    page, or for a listing with none, its <main>, as content.body; the <title> and structured data as meta. None if it's
+    gone (404) or has no text. Other errors stop the run, to retry later."""
     try:
-        data = api("content", uri)
+        text = get(f"{CHURCH}/study{uri}?lang=eng")
     except urllib.error.HTTPError as e:
         if e.code in (404, 410):
             return None
         raise
-    if not isinstance(data.get("content"), dict) or not isinstance(data["content"].get("body"), str):
+    body = re.search(rf'<article\b[^>]*\bdata-uri="{re.escape(uri)}".*?</article>', text, re.S)
+    if not body and listing:  # never for a talk: its <main> holds menus and related links, which reread() would save over its text
+        body = re.search(r"<main\b.*</main>", text, re.S)
+    if not body:
         print(f"  ! skipped a page with no text: {uri}", file=sys.stderr)
         return None
-    return data
+    title = re.search(r"<title>(.*?)</title>", re.sub(r"<svg\b.*?</svg>", "", text, flags=re.S), re.S)  # an icon's <title> ("Close") can come first
+    data = re.search(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', text, re.S)
+    return {"meta": {"title": html.unescape(title[1]).strip() if title else "", "structuredData": data[1] if data else "{}"},
+            # the live pages drop the space between two footnoted words, leaving "endless</a><em></em><a>torment" (D&C 19:6)
+            "content": {"body": re.sub(r"</a><em></em>(?=<a\b)", "</a> ", body[0])}}
 
 
-def api(kind: str, uri: str) -> dict:
-    """The Church's Gospel Library API: kind "content" for a page, "dynamic" for a collection listing."""
-    return json.loads(get(f"{API}/{kind}?lang=eng&uri={uri}"))
-
-
+BYLINE = re.compile(r'class="(?:primaryMeta|[^"]*meta--primary)"[^>]*>(.*?)</(?:p|span)>', re.S)  # a listing entry's names; tiles since Dec 2026
 NOTE_ID = re.compile(r"note-?(\d+)(?:_p\d+)?")  # <li id="note3">, older <p id="note3_p1">, BYU's <p id="note-3">
 NOTE_REF = re.compile(r"#note-?(\d+)$")  # a footnote marker's link
 
@@ -225,15 +229,19 @@ class _Paragraphs(HTMLParser):
         self.note: tuple[int | None, str, list[str], list[str]] | None = None  # (number, closing tag, text, scripture links)
         self.notes: dict[int, tuple[str, list[str]]] = {}
         self.panel = False  # inside BYU's notes panel, where every paragraph is a footnote
+        self.footer = 0  # inside a talk's <footer>, where the notes are
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         pid = a.get("id") or ""
+        marker = a.get("data-full-marker") if tag == "li" and self.footer else None  # "5.": a note since Dec 2026, no id
         if tag == "div" and pid == "is-notes-body":
             self.panel = True  # it comes last, after the speech
-        elif tag in ("li", "p") and (pid.startswith("note") or self.panel) and not self.note:
+        elif tag == "footer":
+            self.footer += 1
+        elif tag in ("li", "p") and (pid.startswith("note") or self.panel or marker) and not self.note:
             # Newer talks put footnote paragraphs, with random ids, inside <li id="note5">. "note_title1" has no number.
-            number = NOTE_ID.fullmatch(pid)
+            number = NOTE_ID.fullmatch(pid) or re.fullmatch(r"(\d+)\.?", marker or "")
             self.note = (int(number[1]) if number else None, tag, [], [])
         elif tag == "p" and not self.note and not SKIP_P_CLASSES & set((a.get("class") or "").split()) and not pid.startswith(SKIP_P_IDS):
             self.current = (a.get("id"), [], [], [])
@@ -260,6 +268,8 @@ class _Paragraphs(HTMLParser):
             self.note = None
         elif tag == "a":
             self.in_ref = False
+        elif tag == "footer" and self.footer:
+            self.footer -= 1
         elif tag == "sup" and self.in_sup:
             self.in_sup -= 1
             if self.current and not self.in_ref and "".join(self.sup).strip().isdigit():
@@ -560,17 +570,17 @@ def walk(uri: str, top: bool = True):
     listing, and finishing "successfully" would hide that no new talks can be found.
     """
     try:
-        listing = api("dynamic", uri)["collection"]
+        listing = get(f"{CHURCH}/study{uri}?lang=eng")
     except urllib.error.HTTPError as e:
         if e.code == 404 and not top:
             return
         raise
-    for section in listing.get("sections", []):
-        for entry in section.get("entries", []):
-            if entry.get("type") == "collection":
-                yield from walk(entry["uri"], top=False)
-            else:
-                yield entry["uri"]
+    main = re.search(r"<main\b.*</main>", listing, re.S)
+    for link in dict.fromkeys(re.findall(r'href="/study(/[^"?#]+)', main[0] if main else "")):
+        if link.startswith(uri + "/"):  # a sub-listing
+            yield from walk(link, top=False)
+        elif not (uri + "/").startswith(link + "/"):  # not the listing itself or the breadcrumb trail above it
+            yield link
 
 
 def record(uri: str, label: str, data: dict | None = None, everyone: bool = False):
@@ -611,11 +621,11 @@ def conference_tocs(seen: set[str]):
             key = f"{toc}?everyone" if everyone else toc  # its own key, so tables read for the roster alone get read again
             if key in seen:
                 continue
-            data = page(toc)
+            data = page(toc, listing=True)
             if not data:
                 continue  # a conference not held yet
             for uri, inner in re.findall(r'<a href="/study(/general-conference/\d{4}/\d{2}/[^"?#]+)[^>]*>(.*?)</a>', data["content"]["body"], re.S):
-                byline = text_of(" ".join(re.findall(r'class="primaryMeta"[^>]*>(.*?)</p>', inner, re.S)))
+                byline = text_of(" ".join(BYLINE.findall(inner)))
                 if uri not in seen and (everyone or any(name in byline for name in SPEAKERS.values())):
                     yield uri, record(uri, "General Conference", everyone=everyone)
             yield key, None
@@ -626,7 +636,7 @@ def broadcasts(seen: set[str]):
     for event in walk(BROADCASTS_ROOT):
         if not event.startswith("/broadcasts/") or event in seen:
             continue
-        data = page(event)
+        data = page(event, listing=True)
         if not data:
             yield event, None  # single-talk events that only redirect on the website
             continue
@@ -634,15 +644,15 @@ def broadcasts(seen: set[str]):
         for talk in talks:
             if talk not in seen:
                 yield talk, record(talk, "Church broadcast")
-        yield event, None if talks else record(event, "Church broadcast", data)
+        yield event, None if talks else record(event, "Church broadcast")  # read again as a talk, without the <main> fallback
 
 
 def magazine_articles(body: str):
     """Article uris in an issue's table of contents that may be by one of ours."""
-    for attrs, uri, inner in re.findall(r'<li([^>]*)>\s*<a [^>]*?href="/study([^"?#]+)[^>]*>(.*?)</a>', body, re.S):
+    for attrs, uri, inner in re.findall(r'<li([^>]*)>\s*(?:<(?:article|div)\b[^>]*>\s*)*<a [^>]*?href="/study([^"?#]+)[^>]*>(.*?)</a>', body, re.S):
         if "general-conference" in attrs or "-session/" in uri or "local-pages" in uri:
             continue  # conference reprints and local news
-        byline = text_of(" ".join(re.findall(r'class="primaryMeta"[^>]*>(.*?)</p>', inner, re.S)))
+        byline = text_of(" ".join(BYLINE.findall(inner)))
         leaders = re.findall(r'data-uri="/church/leader/([^"]+)"', inner)
         if any(s in SPEAKERS for s in leaders) or any(n in byline for n in SPEAKERS.values()) or any(l in byline for l in HIDDEN_AUTHOR_LABELS):
             yield uri
@@ -656,7 +666,7 @@ def magazines(seen: set[str]):
             # Before 2021 the Liahona was an international edition that reprinted the Ensign and New Era.
             if not m or issue in seen or (m[1] == "liahona" and int(m[2]) < 2021):
                 continue
-            data = page(issue)
+            data = page(issue, listing=True)
             if not data:
                 continue
             for uri in magazine_articles(data["content"]["body"]):
@@ -668,8 +678,8 @@ def magazines(seen: set[str]):
 def scriptures(seen: set[str]):
     """The standard works, chapter by chapter. Yields (chapter uri, verse rows for the verses table, or None if gone)."""
     for vol, volume in VOLUMES.items():
-        toc = json.dumps(api("dynamic", f"/scriptures/{vol}")["toc"])
-        for uri in sorted(set(re.findall(rf'"(/scriptures/{vol}/[a-z0-9-]+/(\d+))"', toc))):
+        toc = get(f"{CHURCH}/study/scriptures/{vol}?lang=eng")
+        for uri in sorted(set(re.findall(rf'"/study(/scriptures/{vol}/[a-z0-9-]+/(\d+))[?"]', toc))):
             uri, chapter = uri[0], int(uri[1])
             if uri in seen:
                 continue

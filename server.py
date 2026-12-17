@@ -71,7 +71,7 @@ ANSWER = (
     "four key lines. Retell a story in three to five sentences (read around it with get_talk) and quote its key line rather "
     "than quoting it paragraph by paragraph. Stay near 300 to 600 words and offer more at the end instead of including it. "
     "Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
-    "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, as a block quote with "
+    "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, with any words left out marked …, as a block quote with "
     "the Credit line its result gives placed under it as is; verse text quoted from get_verses; and when Saints or an "
     "essay quotes someone, say whose words they are."
 )
@@ -109,7 +109,7 @@ HOW_TO_ANSWER = (
     "quote with its result's Credit line under it as is. Retell a story briefly (read around its ¶ with get_talk) and quote "
     "its key line. Connect sources: related finds parallels to any passage above in other talks, sources and decades. "
     "Search before saying the sources don't cover something, and then say you didn't find it, not that it isn't there. "
-    "Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
+    "Mark any words left out of a quote or verse with …. Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
     "are. Stay near 300 to 600 words and offer more at the end."
 )
 

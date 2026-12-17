@@ -432,6 +432,9 @@ order = re.findall(r"## \d+\. (.+?), \"", search_passages(ranked, "covenant", No
 assert order == ["Dallin H. Oaks", "Jeffrey R. Holland (died 2025)", "Kevin J. Hathaway", "J.B. Haws", "The Church of Jesus Christ of Latter-day Saints"], order
 assert "\nQuorum of the Twelve" not in search_passages(ranked, "covenant", None) and "\nBYU faculty and staff, and Church publications · BYU Speeches" in search_passages(ranked, "covenant", None)
 assert server.GOSPEL.startswith("Use these tools for every gospel question") and "Saints" in server.FILTERS
+# The answer shape: a literal credit-line example, exact words only, month-and-year dates.
+assert "\n> — **Paul V. Johnson**, *Be Perfected in Him*, General Conference, October 2022 · [Source](" in server.ANSWER
+assert "never paraphrase" in server.ANSWER and "month and year" in server.ANSWER and "not your search" in server.ANSWER
 assert "Race and the Priesthood" in essays_only and "General Conference" not in essays_only, essays_only
 # Leaders who have died are marked wherever a name shows, so living voices can come first; a joint talk marks only them.
 nelson = "https://www.churchofjesuschrist.org/study/general-conference/2024/10/57nelson?lang=eng"

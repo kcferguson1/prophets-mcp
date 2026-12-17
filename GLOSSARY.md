@@ -15,7 +15,7 @@ A Church leader a talk is credited to, whether it was spoken or written; the Chu
 _Avoid_: Author, leader
 
 **Roster**:
-The leaders whose every talk is collected, from every source: the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. Other speakers are collected only for their General Conference talks from April 2021 on and their BYU speeches.
+The leaders whose talks are collected from every source. Every talk they've given: the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. Talks from 2000 on: the apostles who served since 2000 and died before October 2021. Other speakers are collected only for their General Conference talks from April 2021 on and their BYU speeches.
 _Avoid_: Speaker list, core speakers
 
 **Conference speaker**:
@@ -30,6 +30,10 @@ _Avoid_: Gospel topic (a shorter, separate kind of page), article
 The Church's four-volume narrative history of the Church; each chapter is a talk, credited to the Church itself and dated by when its volume was first published.
 _Avoid_: Saints as a name for Church members (say Latter-day Saints or members), Church history (a wider field)
 
+**General Handbook**:
+The Church's handbook of instructions for leaders and members, chapter by chapter; each chapter is a talk, credited to the Church itself. Unlike talks, it changes, so the collection keeps each chapter's current wording.
+_Avoid_: Handbook 1, Handbook 2 (its former volumes), policy manual
+
 **Popular BYU speech**:
 One of the 50 speeches BYU Speeches listed as most viewed in December 2026, given by a Church leader or by someone on BYU's faculty or staff; guests from outside BYU are left out. The list is fixed: a speech that later climbs into the most viewed is not added.
 _Avoid_: Top speech, trending speech, most viewed (BYU's live ranking, which changes)
@@ -39,7 +43,7 @@ A talk credited to more than one speaker, shown with everyone's names and never 
 _Avoid_: Co-authored talk, panel
 
 **Source**:
-Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, or Saints.
+Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, or General Handbook.
 _Avoid_: Publication, venue, type
 
 **Talk ID**:

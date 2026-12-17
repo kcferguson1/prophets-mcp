@@ -4,7 +4,7 @@
 
 **The words of the prophets, apostles and general officers of The Church of Jesus Christ of Latter-day Saints (LDS), exactly as they spoke them, in an MCP server.**
 
-Every talk, devotional, magazine article and BYU speech by the First Presidency, the Quorum of the Twelve, and the Relief Society, Young Women and Primary general presidencies, plus every General Conference talk since April 2021, whoever gave it, and those speakers' BYU speeches, the Church's own Gospel Topics essays and its four-volume history, Saints, and the most-viewed BYU speeches by other Church leaders and BYU faculty. The standard works come with it, verse by verse, along with every talk's footnotes and the scriptures it cites.<br>
+Every talk, devotional, magazine article and BYU speech by the First Presidency, the Quorum of the Twelve, and the Relief Society, Young Women and Primary general presidencies, plus the apostles who served since 2000 (their talks from 2000 on), plus every General Conference talk since April 2021, whoever gave it, and those speakers' BYU speeches, the Church's own Gospel Topics essays, its four-volume history Saints and the General Handbook, and the most-viewed BYU speeches by other Church leaders and BYU faculty. The standard works come with it, verse by verse, along with every talk's footnotes and the scriptures it cites.<br>
 Add it to Claude, Cursor or Codex. Every answer quotes its source exactly and links to it.
 
 [Highlights](#highlights) · [Use it](#use-it-in-a-few-minutes) · [How it works](#how-it-works) · [FAQ](#faq) · [Speakers](#prophets-and-apostles) · [Scriptures](#scriptures) · [Content](#content)
@@ -206,7 +206,7 @@ flowchart LR
 | 3. Serve | `uv run server.py [--speaker slug]` | An MCP server over stdio, ready for Claude, Cursor or Codex |
 | 4. Update | automatic, weekly | The server reruns step 1 in the background when the last full check is over 7 days old, checking at start and daily |
 
-- **Sources.** Everything comes from two official places. The Church's Gospel Library pages on churchofjesuschrist.org supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, and articles from the Liahona (2021 on), For the Strength of Youth (2021 on), Ensign and New Era (1971–2020), the Gospel Topics essays and the four volumes of Saints, plus the Church's edition of the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
+- **Sources.** Everything comes from two official places. The Church's Gospel Library pages on churchofjesuschrist.org supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, and articles from the Liahona (2021 on), For the Strength of Youth (2021 on), Ensign and New Era (1971–2020), the Gospel Topics essays, the four volumes of Saints and the General Handbook, plus the Church's edition of the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
 - **Who spoke.** Each talk is matched to its speakers by the byline and the speaker recorded in the Church's own page data. Roster leaders are collected from every source; from April 2021 on, every General Conference speaker is collected too, under the speaker link the Church gives them, along with their BYU speeches (found under the same speaker link on BYU Speeches). Devotionals and magazines are listed by event and issue, so `uv run fetch.py <slug>` for one roster speaker covers only conference and BYU; a full run covers everything, including other speakers' BYU speeches.
 - **Search.** Two rankings are blended. SQLite's built-in full-text search (FTS5) ranks paragraphs by their words with BM25, a standard way to score how well text matches a question; Porter stemming means "repenting" also finds "repentance", and a matching talk title helps a passage rank. Meaning search ranks them by how close each paragraph's meaning is to the question's, so "dealing with anxiety and depression" finds President Eyring's paragraph on adversity, distress and fear, which names neither. Reciprocal rank fusion (RRF) merges the two: a paragraph gets points for ranking high on either list, so one high on both comes first. Quoted phrases and `cites` searches use words alone, since they ask for exact words or verses. Footnotes aren't searched, and at most two passages come from any one talk, so one long talk can't fill every result.
 - **Meanings.** [`fastembed`](https://github.com/qdrant/fastembed) runs a small open model, [`bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), on your own computer to turn each paragraph and verse into 384 numbers (an embedding). They're kept in `prophets.db` at one byte per number, about 45 MB in all; the model itself (64 MB) is downloaded once into a `models` folder beside it. If the model isn't there yet, search simply uses words alone.
@@ -232,7 +232,7 @@ MCP (Model Context Protocol) is a standard way for an AI app to use outside tool
 Claude learned from a huge amount of text, but it doesn't remember talks word for word, and it can mix up who said what. With this server, Claude reads the actual paragraph and gives you the link, so you can check every quote yourself.
 
 **Whose talks are in it?**
-Every talk, devotional, magazine article and BYU speech by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. That group is called the roster. On top of that, every General Conference talk since April 2021 is included, whoever gave it, so Seventies and other speakers are there too for recent conferences, along with their BYU speeches. The Church's 14 Gospel Topics essays and the 168 chapters of Saints, its history, are included as well, credited to the Church itself. Also included are 18 of BYU's 50 most-viewed speeches, by Church leaders and BYU faculty that no other rule collects, each under its own speaker.
+Every talk, devotional, magazine article and BYU speech by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies, and, from 2000 on, the apostles who served since 2000. That group is called the roster. On top of that, every General Conference talk since April 2021 is included, whoever gave it, so Seventies and other speakers are there too for recent conferences, along with their BYU speeches. The Church's 14 Gospel Topics essays and the 168 chapters of Saints, its history, are included as well, credited to the Church itself. Also included are 18 of BYU's 50 most-viewed speeches, by Church leaders and BYU faculty that no other rule collects, each under its own speaker.
 
 **Why aren't older talks by Seventies included?**
 The project started with the prophets and apostles, and older conferences are kept to that group. From April 2021 on, whole conferences are included so you can ask about a conference's themes. The starting point is one setting in the code, so it can move earlier later.
@@ -298,6 +298,23 @@ Run `uv run test_prophets.py`. It checks the whole setup, including re-reading e
 
 Roster as of March 2026, plus apostles who died since October 2021. Counts include talks given before each speaker became an apostle, and joint talks, which are credited to everyone who spoke. Passages are the paragraphs search can return: footnotes and paragraphs under eight words are left out. When callings change, edit `SPEAKERS` in [`fetch.py`](fetch.py) and run it again.
 
+## Apostles who served since 2000
+
+Their talks from 2000 on, from every source, including the First Presidency Messages in the Ensign and Liahona. Callings and years are as the Church Newsroom reported them.
+
+| Speaker | Slug | Calling |
+| --- | --- | --- |
+| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) |
+| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) |
+| James E. Faust | `james-e-faust` | Second Counselor in the First Presidency (died 2007) |
+| Boyd K. Packer | `boyd-k-packer` | President of the Quorum of the Twelve Apostles (died 2015) |
+| L. Tom Perry | `l-tom-perry` | Quorum of the Twelve Apostles (died 2015) |
+| Richard G. Scott | `richard-g-scott` | Quorum of the Twelve Apostles (died 2015) |
+| Robert D. Hales | `robert-d-hales` | Quorum of the Twelve Apostles (died 2017) |
+| Joseph B. Wirthlin | `joseph-b-wirthlin` | Quorum of the Twelve Apostles (died 2008) |
+| Neal A. Maxwell | `neal-a-maxwell` | Quorum of the Twelve Apostles (died 2004) |
+| David B. Haight | `david-b-haight` | Quorum of the Twelve Apostles (died 2004) |
+
 ## Women leaders
 
 The women who preside over the Relief Society, Young Women and Primary lead the Church's organizations for women, young women and children around the world. They serve as **general officers** of the Church and sit on its executive councils.
@@ -323,6 +340,10 @@ From the April 2021 conference on, every talk is collected, not just the roster'
 ## Popular BYU speeches
 
 BYU Speeches' 50 most-viewed speeches as of December 2026, when given by a Church leader or by someone on BYU's faculty or staff. Most are by the roster or conference speakers and are collected anyway; the other 18, by speakers such as Tad R. Callister, Neal A. Maxwell and J.B. Haws, are collected for that speech alone, and `list_speakers` lists those speakers in a section of their own. The list is fixed: a speech that climbs into the most viewed later isn't added.
+
+## General Handbook
+
+The Church's handbook of instructions, *General Handbook: Serving in The Church of Jesus Christ of Latter-day Saints*, chapter by chapter: 39 chapters (0–38), each titled like "General Handbook, 38. Church Policies and Guidelines" and credited to the Church itself. Unlike talks, it changes, so every full update reads it again and replaces any chapter whose wording changed, dated by the month that version was first seen; `whats_new` lists those as updated. Search only it with `sources` General Handbook.
 
 ## Saints
 

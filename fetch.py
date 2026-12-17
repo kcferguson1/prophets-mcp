@@ -155,6 +155,13 @@ ESSAY_DATES = {
     "joseph-smiths-teachings-about-priesthood-temple-and-women": "2015-10",  # NEWSROOM_2015: 23 October 2015
     "mother-in-heaven": "2015-10",  # NEWSROOM_2015: 23 October 2015
 }
+# Saints (issue #29): each volume's contents page, and the month it was first published, from the Church Newsroom.
+SAINTS = {
+    "/history/saints-v1": "2018-09",  # first-volume-saints-now-available: "available beginning today, Tuesday, September 4, 2018"
+    "/history/saints-v2": "2020-02",  # saints-volume-2, dated 12 February 2020: "now available"
+    "/history/saints-v3": "2022-04",  # saints-volume-3, dated 22 April 2022: "published digitally today"
+    "/history/saints-v4": "2024-10",  # saints-volume-4-now-available, dated 29 October 2024: "published today"
+}
 # Magazine columns whose table-of-contents byline is a label, not a name, though our speakers write them.
 HIDDEN_AUTHOR_LABELS = ("Covenant Women", "Answers from an Apostle", "First Presidency Message")
 MIN_WORDS = 100  # shorter pages are video-only stubs, posters or quote cards
@@ -733,13 +740,44 @@ def essays(seen: set[str]):
         data = page(uri)
         if not data:
             continue
-        # The citation lines above each essay ("Mother in Heaven," Gospel Topics Essays) aren't its text.
-        body = re.sub(r'<p class="(?:short-)?reference"[^>]*>.*?</p>', "", data["content"]["body"], flags=re.S)
+        body, _ = citation_lines(data["content"]["body"])
         talk = read_talk(body)
         yield uri, ([CHURCH_SLUG], CHURCH_NAME, "Gospel Topics Essays", data["meta"]["title"], ESSAY_DATES[slug],
                     f"{CHURCH}/study{uri}?lang=eng", talk)
     if undated:  # after the rest are saved; fails the run so it's noticed
         raise ValueError(f"add the first-publication month of {', '.join(undated)} to ESSAY_DATES")
+
+
+def citation_lines(body: str) -> tuple[str, str]:
+    """A Church book or essay page without the citation lines above its text ("Mother in Heaven," Gospel Topics Essays),
+    which aren't its words, and the short one's text ("Chapter 1: “Ask in Faith”")."""
+    short = re.search(r'<p class="short-reference"[^>]*>(.*?)</p>', body, re.S)
+    return re.sub(r'<p class="(?:short-)?reference"[^>]*>.*?</p>', "", body, flags=re.S), text_of(short[1]) if short else ""
+
+
+def saints(seen: set[str]):
+    """The chapters of Saints, credited to the Church. Yields (uri to mark seen, record or None)."""
+    for contents, date in SAINTS.items():
+        listing = get(f"{CHURCH}/study{contents}?lang=eng")
+        main = re.search(r"<main\b.*</main>", listing, re.S)
+        # Chapters only ("01-ask-in-faith", or "part-1/01-gather-up-a-company" from volume 2 on): not the title page, maps,
+        # sources or index. Read from the contents page's own links, as walk() would take each chapter for a sub-listing.
+        chapters = dict.fromkeys(re.findall(rf'href="/study({re.escape(contents)}/(?:part-\d+/)?\d+-[^"?#]+)', main[0] if main else ""))
+        if not chapters:  # the layout changed: stop loudly rather than find nothing
+            raise ValueError(f"no chapters on {contents}")
+        for uri in chapters:
+            if uri in seen:
+                continue
+            data = page(uri)
+            if not data:
+                continue
+            body, heading = citation_lines(data["content"]["body"])
+            if not heading:  # some chapters (volume 3, 20-35) have no citation lines, only <p class="title-number"> and <h1>
+                number, name = re.search(r'<p class="title-number"[^>]*>(.*?)</p>', body, re.S), re.search(r"<h1\b[^>]*>(.*?)</h1>", body, re.S)
+                heading = f"{text_of(number[1])}: {text_of(name[1])}" if number and name else data["meta"]["title"]
+            volume = contents.rsplit("-v", 1)[1]
+            yield uri, ([CHURCH_SLUG], CHURCH_NAME, "Saints", f"Saints, Volume {volume}, {heading or data['meta']['title']}", date,
+                        f"{CHURCH}/study{uri}?lang=eng", read_talk(body))
 
 
 def magazines(seen: set[str]):
@@ -954,7 +992,7 @@ def main():
         seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
         saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
         seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}
-        for source in (conference_tocs, broadcasts, magazines, essays):
+        for source in (conference_tocs, broadcasts, magazines, essays, saints):
             print(source.__name__.capitalize())
             try:
                 for uri, hit in source(seen):

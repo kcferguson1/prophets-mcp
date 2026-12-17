@@ -134,6 +134,44 @@ slugs, shown, src, title, date, url, talk = found[0][1]
 assert (slugs, shown, src, title, date) == (["church"], "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "Mother in Heaven", "2015-10")
 assert talk.paras == [("p_a", "All human beings are beloved spirit children of heavenly parents.")], talk.paras
 assert talk.notes == [(1, 1, "See Jeremiah 7:18.")], talk.notes  # still ¶1 with the citation lines gone
+
+# Saints (issue #29): chapters only, read from each volume's contents page, titled from the short citation line, dated by volume.
+v1, v2 = "/history/saints-v1", "/history/saints-v2"
+chapter = f"{v1}/01-ask-in-faith"
+contents = lambda vol, chapters: ('<html><main>' + "".join(f'<a href="/study{vol}/{c}?lang=eng">{c}</a>' for c in ("title-page", "preface", *chapters, "sources", "index"))
+                                  + "</main></html>")
+real_saints = fetch.SAINTS
+fetch.SAINTS = {v1: "2018-09", v2: "2020-02"}
+fetch.get = fake_site({
+    v1: contents(v1, ["01-ask-in-faith", "02-hear-him"]),
+    v2: contents(v2, ["part-1/part-1", "part-1/01-gather-up-a-company"]),  # from volume 2, chapters sit under their part
+    chapter: f'<html><title>01 Ask in Faith</title><main><article data-uri="{chapter}">'
+        '<p class="reference" id="reference1">“Ask in Faith,” chapter 1 of <cite>Saints, Volume 1</cite> (2018)</p>'
+        '<p class="short-reference" id="short_reference1">Chapter 1: “Ask in Faith”</p>'
+        '<div class="body-block"><p id="p_a">In 1815, the Indonesian island of Sumbawa was lush and green with recent rain.'
+        '<a class="note-ref" href="#note1"><sup class="marker" data-value="1"></sup></a></p></div>'
+        '<footer><ul><li data-full-marker="1."><p id="p_n1">Raffles, “Narrative of the Effects of the Eruption,” 4–5.</p></li></ul></footer></article></main></html>',
+    f"{v2}/part-1/01-gather-up-a-company": f'<html><title>01 Gather Up a Company</title><main><article data-uri="{v2}/part-1/01-gather-up-a-company">'
+        '<header><p class="title-number" id="title_number1">Chapter\xa01</p><h1 id="title1">Gather Up a Company</h1></header>'
+        '<div class="body-block"><p id="p_b">The Saints crossed the river in the winter of 1846.</p></div></article></main></html>',
+})
+asked = []
+fake = fetch.get
+fetch.get = lambda url: asked.append(url.split("/study", 1)[1].split("?")[0]) or fake(url)
+found = list(fetch.saints({f"{v1}/02-hear-him"}))  # chapter 2 saved already
+assert f"{v2}/part-1/01-gather-up-a-company" in asked and f"{v2}/part-1/part-1" not in asked, asked  # nested chapter read, part opener not
+fetch.get = fake_site({v1: "<html><main><a href=\"/study/history/saints-v1/index?lang=eng\">Index</a></main></html>"})
+try:
+    list(fetch.saints(set()))
+    raise AssertionError("a contents page with no chapters must stop the run")
+except ValueError:
+    pass
+fetch.SAINTS = real_saints
+assert [uri for uri, _ in found] == [chapter, f"{v2}/part-1/01-gather-up-a-company"], found
+assert found[1][1][3:5] == ("Saints, Volume 2, Chapter 1: Gather Up a Company", "2020-02"), found[1][1][3:5]  # titled from title-number and h1
+slugs, shown, src, title, date, url, talk = found[0][1]
+assert (slugs, src, title, date) == (["church"], "Saints", "Saints, Volume 1, Chapter 1: “Ask in Faith”", "2018-09"), (slugs, src, title, date)
+assert [a for a, _ in talk.paras] == ["p_a"] and talk.notes == [(1, 1, "Raffles, “Narrative of the Effects of the Eruption,” 4–5.")], (talk.paras, talk.notes)
 fetch.get = real_get
 assert record("/liahona/2025/01/odd", "Liahona", {"meta": {}, "content": {"body": "<p>x</p>"}}) is None  # no title: skipped, no crash
 
@@ -222,7 +260,7 @@ assert search_passages(con, "joy", ["dallin-h-oakes"]).startswith("Unknown speak
 byu_only = search_passages(con, "repentance joy", None, sources=["byu speeches"])
 assert "BYU Speeches" in byu_only and "General Conference" not in byu_only, byu_only
 assert search_passages(con, "joy", None, sources=["Conference"]) == (
-    "Unknown source: Conference. Sources: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays.")
+    "Unknown source: Conference. Sources: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints.")
 # Date ranges are inclusive and work on both stored forms (Oaks: 2025-10, Eyring: 1990-01-01).
 def speakers_found(**dates):
     found = search_passages(con, "repentance joy", ["dallin-h-oaks", "henry-b-eyring"], **dates)
@@ -368,12 +406,14 @@ assert roster_and_others.endswith("\n\nOther General Conference speakers since A
 # The Church's own essays: a section of their own at the end, and a source of their own.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Race and the Priesthood", "The Church disavows the theories advanced in the past about race and priesthood.", "church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "2013-12", "https://www.churchofjesuschrist.org/study/manual/gospel-topics-essays/race-and-the-priesthood?lang=eng", "p1"))
 with_church = server.speaker_list(con)
-assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned Gospel Topics essays):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
+assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned publications: Gospel Topics essays and Saints):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
 # A speaker collected only for a popular BYU speech (issue #27) gets a section of their own, before the Church's.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Wrestling with Comparisons", "Comparison steals the joy the Savior offers each of us.", "j-b-haws", "J.B. Haws", "BYU Speeches", "2019-05-07", "https://speeches.byu.edu/talks/j-b-haws/wrestling-with-comparisons/", "p1"))
 with_popular = server.speaker_list(con)
 assert ("(slug: kevin-j-hathaway): 1 talk\n\nSpeakers of popular BYU speeches (that speech only):\n- J.B. Haws (slug: j-b-haws): 1 speech\n\n"
         "The Church itself") in with_popular, with_popular[-400:]
+con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Saints, Volume 1, Chapter 1: “Ask in Faith”", "In 1815, the island of Sumbawa was lush and green with recent rain.", "church", "The Church of Jesus Christ of Latter-day Saints", "Saints", "2018-09", "https://www.churchofjesuschrist.org/study/history/saints-v1/01-ask-in-faith?lang=eng", "p_a"))
+assert server.speaker_list(con).endswith("(slug: church): 1 Gospel Topics essay and 1 Saints chapter"), server.speaker_list(con)[-200:]
 essays_only = search_passages(con, "race priesthood", None, sources=["gospel topics essays"])
 assert "Race and the Priesthood" in essays_only and "General Conference" not in essays_only, essays_only
 # Leaders who have died are marked wherever a name shows, so living voices can come first; a joint talk marks only them.

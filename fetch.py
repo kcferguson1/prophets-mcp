@@ -33,6 +33,8 @@ DIMENSIONS = 384
 MEANING_BATCH = 2048  # texts embedded and saved per commit, so a stopped run loses little
 CHURCH = "https://www.churchofjesuschrist.org"
 BYU = "https://speeches.byu.edu"
+# Speakers whose BYU Speeches page uses another slug than the Church's; add one when a BYU speech is found missing.
+BYU_SLUGS = {"bradley-r-wilcox": "brad-wilcox"}
 
 # Roster as of March 2026 (Church News). Update when callings change.
 SPEAKERS = {
@@ -550,6 +552,7 @@ def byu_talk(url: str, text: str) -> Reading:
 
 
 def byu(slug: str, done: set[str]):
+    slug = BYU_SLUGS.get(slug, slug)
     listing = get(f"{BYU}/speakers/{slug}/")
     for talk in sorted(set(re.findall(rf'href="{BYU}/talks/{slug}/([^/"?]+)/', listing))):
         url = f"{BYU}/talks/{slug}/{talk}/"
@@ -774,6 +777,14 @@ def reread(con) -> bool:
     return not left
 
 
+def conference_speakers(con) -> dict[str, str]:
+    """Each conference speaker off the roster (credited with a General Conference talk from EVERYONE_FROM on), with the
+    name they're credited with there. A joint talk's name holds everyone's, so it never names one speaker."""
+    rows = con.execute("SELECT speaker, name, MAX(date) FROM passages WHERE source = 'General Conference' AND date >= ? "
+                       "AND name NOT LIKE '% and %' GROUP BY speaker ORDER BY speaker", (EVERYONE_FROM,))  # MAX: the latest name
+    return {slug: name for slug, name, _ in rows if slug not in SPEAKERS}
+
+
 def save(con, slug, src, title, date, url, talk: Reading, shown=None):
     """Store a talk under one of our speakers; shown names everyone on a joint talk."""
     if not talk.paras:
@@ -875,6 +886,21 @@ def main():
                     con.commit()
             except Exception as e:  # network or page-layout error; rerunning resumes where it stopped
                 print(f"  ! {source.__name__} stopped: {e}", file=sys.stderr)
+                failed = True
+        # After the conference tables, so a speaker first heard at this conference gets their BYU speeches this run.
+        print("BYU Speeches by conference speakers")
+        done = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}
+        for slug, name in conference_speakers(con).items():
+            try:
+                for hit in byu(slug, done):
+                    save(con, slug, *hit, shown=name)
+                    con.commit()
+            except urllib.error.HTTPError as e:
+                if e.code != 404:  # 404: no BYU speaker page, as for most of them; not a failure
+                    print(f"  ! BYU Speeches for {name} stopped: {e}", file=sys.stderr)
+                    failed = True
+            except Exception as e:  # network or page-layout error; rerunning resumes where it stopped
+                print(f"  ! BYU Speeches for {name} stopped: {e}", file=sys.stderr)
                 failed = True
         try:
             failed |= not reread(con)

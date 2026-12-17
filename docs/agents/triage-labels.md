@@ -12,4 +12,6 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
+Issues labelled `access-request` (from the "Request access to the database copy" form) are Kelly's to decide, not triage: don't relabel or act on them.
+
 Edit the "Label in our tracker" column to match whatever vocabulary you actually use.

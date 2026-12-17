@@ -105,6 +105,8 @@ uv run fetch.py --restore                   # the newest copy
 uv run fetch.py --restore prophets.db.gz    # or a copy someone gave you (.db or .db.gz)
 ```
 
+Don't have access to the copies? [Request access](https://github.com/kcferguson1/prophets-mcp/issues/new?template=access-request.yml); Kelly decides each request.
+
 Restore checks the copy and never overwrites an existing `prophets.db`. The data repo is `kcferguson1/prophets-mcp-data`; set `PROPHETS_DATA_REPO` to use another. The next update adds anything newer than the copy, and the meaning model downloads itself on first use.
 
 ### Upgrading

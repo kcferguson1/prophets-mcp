@@ -1,0 +1,35 @@
+name: Request access to the database copy
+description: Ask Kelly for access to the private copies of prophets.db, to set up without downloading everything.
+title: "Access request: "
+labels: ["access-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The database copies live in a private repository, because the talks are © Intellectual Reserve, Inc. and Brigham Young University, licensed for personal, noncommercial use. Kelly decides each request.
+
+        **This request is public.** Anyone can read it, so share nothing private here.
+
+        You can always build the database yourself instead: `uv run fetch.py` (about an hour, then about 20 minutes on meanings).
+  - type: input
+    id: username
+    attributes:
+      label: Your GitHub username
+      description: The account to invite. GitHub will email you an invitation to accept within 7 days.
+      placeholder: your-username
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do you know Kelly?
+      description: A sentence is plenty.
+    validations:
+      required: true
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Terms
+      options:
+        - label: I'll use it only for my own personal, noncommercial study and won't share it further.
+          required: true

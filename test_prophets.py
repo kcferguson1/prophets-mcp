@@ -823,6 +823,66 @@ finally:
 
 # Real saved pages, on a machine that has them (GitHub doesn't): re-reading each with today's reader gives the paragraphs
 # stored for it, so ¶ numbers and the footnotes and citations keyed to them still line up, and its footnote markers resolve.
+# Snapshots (issue #34): copies go to the private data repo through gh, faked here; restore never overwrites and
+# takes only an undamaged copy, from the repo or from a file.
+import gzip, pathlib
+box = pathlib.Path(tempfile.mkdtemp())
+small = box / "small.db"
+sc = connect(str(small))
+sc.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("T", "A copy to carry to another computer.", "dallin-h-oaks", "Dallin H. Oaks", "General Conference", "2025-10", "https://x/a", "p1"))
+sc.commit(); sc.close()
+real_db, real_gh = fetch.DB, fetch.gh
+tags = {"db-2026-09-01", "db-2026-10-01", "db-2026-11-01", "db-2026-12-01"}
+calls = []
+def fake_gh(*args):
+    calls.append(args)
+    if args[:2] == ("release", "list"):
+        return json.dumps([{"tagName": t} for t in tags] + [{"tagName": "notes"}])
+    if args[:2] == ("release", "create"):
+        tags.add(args[2])
+    if args[:2] == ("release", "delete"):
+        tags.discard(args[2])
+    if args[:2] == ("release", "download"):
+        with open(small, "rb") as src, gzip.open(pathlib.Path(args[args.index("--dir") + 1], fetch.SNAPSHOT_FILE), "wb") as dst:
+            dst.write(src.read())
+    return ""
+fetch.gh = fake_gh
+fetch.DB = small
+fetch.snapshot()
+today = time.strftime("db-%Y-%m-%d")
+assert sorted(tags) == sorted(["db-2026-11-01", "db-2026-12-01", today]), tags  # the 3 newest kept
+created = next(c for c in calls if c[:2] == ("release", "create"))
+assert created[2] == today and created[3].endswith(fetch.SNAPSHOT_FILE) and "--repo" in created, created
+# Restore: newest release into an empty place; never over an existing file; a damaged copy changes nothing.
+fetch.DB = box / "new" / "prophets.db"
+fetch.DB.parent.mkdir()
+fetch.restore()
+assert next(c for c in calls if c[:2] == ("release", "download"))[2] == today
+with closing(sqlite3.connect(fetch.DB)) as rc:
+    assert rc.execute("SELECT COUNT(*) FROM passages").fetchone()[0] == 1
+before = fetch.DB.read_bytes()
+try:
+    fetch.restore(str(small))
+    raise AssertionError("restore must not overwrite a database")
+except SystemExit:
+    pass
+assert fetch.DB.read_bytes() == before
+for bad in (b"not a database at all " * 50, b"\x1f\x8b" + b"broken gzip" * 50):
+    fetch.DB = box / f"bad{len(bad)}" / "prophets.db"
+    fetch.DB.parent.mkdir()
+    (box / "bad.bin").write_bytes(bad)
+    try:
+        fetch.restore(str(box / "bad.bin"))
+        raise AssertionError("a damaged copy must be refused")
+    except SystemExit:
+        pass
+    assert list(fetch.DB.parent.iterdir()) == [], list(fetch.DB.parent.iterdir())  # nothing left behind
+fetch.DB = box / "fromfile" / "prophets.db"  # a plain .db handed over directly works too
+fetch.DB.parent.mkdir()
+fetch.restore(str(small))
+assert fetch.DB.exists()
+fetch.DB, fetch.gh = real_db, real_gh
+
 saved = os.path.join(os.path.dirname(os.path.abspath(fetch.__file__)), "prophets.db")
 if os.path.exists(saved):
     with closing(sqlite3.connect(f"file:{saved}?mode=ro", uri=True, timeout=10)) as db:  # read-only: an update may be writing

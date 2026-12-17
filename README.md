@@ -87,6 +87,26 @@ To see what arrived, ask *"What's new in the prophets MCP?"* The `whats_new` too
 
 To update right away, run `uv run fetch.py`. When the roster changes, run `git pull` to get the new speaker list.
 
+### Setting up on another computer
+
+If one computer already has `prophets.db`, copy it rather than downloading everything again. Copies live in a **private** repository, never this public one: the talks are © Intellectual Reserve, Inc. and Brigham Young University for personal, noncommercial use, so share a copy only with friends you choose.
+
+On the computer that has it:
+
+```bash
+uv run fetch.py --snapshot      # uploads a compressed copy (about 106 MB) to the private data repo; keeps the 3 newest
+```
+
+On the new computer, after `git clone` and `uv sync`, and **before** adding the server (its first start creates an empty database):
+
+```bash
+gh auth login                               # once, with a GitHub account that can read the data repo
+uv run fetch.py --restore                   # the newest copy
+uv run fetch.py --restore prophets.db.gz    # or a copy someone gave you (.db or .db.gz)
+```
+
+Restore checks the copy and never overwrites an existing `prophets.db`. The data repo is `kcferguson1/prophets-mcp-data`; set `PROPHETS_DATA_REPO` to use another. The next update adds anything newer than the copy, and the meaning model downloads itself on first use.
+
 ### Upgrading
 
 After a `git pull`, the next update catches up on its own:

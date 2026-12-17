@@ -24,6 +24,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zlib
+from contextlib import closing
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import NamedTuple
@@ -572,8 +573,19 @@ def fill_meanings(con) -> None:
             print(f"  {min(start + MEANING_BATCH, len(texts)):,} of {len(texts):,}", flush=True)
 
 
+def speaker_page(url: str) -> str | None:
+    """A speaker's listing page, or None if they have none there yet (a newer leader, or a conference speaker who never
+    spoke at BYU). Only this page's 404 means that: a 404 anywhere else is a moved address, and fails the run."""
+    try:
+        return get(url)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
 def conference(slug: str, done: set[str]):
-    listing = get(f"{CHURCH}/study/general-conference/speakers/{slug}?lang=eng")
+    listing = speaker_page(f"{CHURCH}/study/general-conference/speakers/{slug}?lang=eng") or ""
     for path in sorted(set(re.findall(r'href="/study/general-conference/(\d{4}/\d{2}/[^"?]+)"', listing))):
         url = f"{CHURCH}/study/general-conference/{path}?lang=eng"
         if url in done:
@@ -599,14 +611,11 @@ def byu_talk(url: str, text: str) -> Reading:
         return read_talk(text)  # before 2010, speeches have no footnotes
     try:
         panel = re.search(r'<div[^>]*id="?is-notes-body"?[^>]*>(.*?)</div>', get(url), re.S)
-    except urllib.error.HTTPError as e:
-        if e.code not in (404, 410):
+    except OSError as e:  # an HTTP error, a timeout or a dropped connection; a page that's gone has no panel to find
+        if not (isinstance(e, urllib.error.HTTPError) and e.code in (404, 410)):
             print(f"  ! couldn't get the footnotes of {url} ({e}); saved without them, retried next update", file=sys.stderr)
             return read_talk(text)._replace(complete=False)
         panel = None
-    except OSError as e:  # a timeout or dropped connection
-        print(f"  ! couldn't get the footnotes of {url} ({e}); saved without them, retried next update", file=sys.stderr)
-        return read_talk(text)._replace(complete=False)
     if not panel:
         print(f"  ! no footnotes panel on {url}; saved without footnotes", file=sys.stderr)
     return read_talk(text, panel[0] if panel else "")  # the panel's own <div> tells the reader where notes begin
@@ -614,7 +623,7 @@ def byu_talk(url: str, text: str) -> Reading:
 
 def byu(slug: str, done: set[str]):
     slug = BYU_SLUGS.get(slug, slug)
-    listing = get(f"{BYU}/speakers/{slug}/")
+    listing = speaker_page(f"{BYU}/speakers/{slug}/") or ""
     for talk in sorted(set(re.findall(rf'href="{BYU}/talks/{slug}/([^/"?]+)/', listing))):
         url = f"{BYU}/talks/{slug}/{talk}/"
         if url not in done and (hit := byu_record(url)):
@@ -808,7 +817,8 @@ def magazines(seen: set[str]):
 
 
 def scriptures(seen: set[str]):
-    """The standard works, chapter by chapter. Yields (chapter uri, verse rows for the verses table, or None if gone)."""
+    """The standard works, chapter by chapter. Yields (chapter uri, verse rows for the verses table). A chapter that
+    can't be read now (gone, or its layout changed) is skipped, not marked seen, so the next update tries it again."""
     for vol, volume in VOLUMES.items():
         toc = get(f"{CHURCH}/study/scriptures/{vol}?lang=eng")
         for uri in sorted(set(re.findall(rf'"/study(/scriptures/{vol}/[a-z0-9-]+/(\d+))[?"]', toc))):
@@ -817,7 +827,6 @@ def scriptures(seen: set[str]):
                 continue
             data = page(uri)
             if not data:
-                yield uri, None
                 continue
             book = re.sub(r"\s+\d+$", "", " ".join(data["meta"]["title"].split()))  # "1\xa0Corinthians 13" -> "1 Corinthians"
             # Verse ids are p1, p2…, unlike chapter headings or "The End"; the id number is the verse number.
@@ -862,7 +871,7 @@ def fresh(url: str) -> Reading | None:
         hit = speech(url)
         return byu_talk(url, hit["content"]["rendered"]) if hit else None
     data = page(url.split("/study", 1)[1].split("?")[0])
-    return read_talk(data["content"]["body"]) if data else None
+    return read_talk(citation_lines(data["content"]["body"])[0]) if data else None  # as essays() and saints() read them
 
 
 def reread(con) -> bool:
@@ -972,6 +981,8 @@ def snapshot() -> None:
         with sqlite3.connect(DB) as con:
             con.execute("VACUUM INTO ?", (str(copy),))  # a consistent copy without free pages
             talks = con.execute("SELECT COUNT(DISTINCT url) FROM passages").fetchone()[0]
+        if not talks:  # an empty file the server made on a new computer; uploading it would push out the good copies
+            sys.exit(f"{DB} has no talks, so nothing was uploaded. Restore or download talks first.")
         with open(copy, "rb") as src, gzip.open(packed, "wb", compresslevel=9) as dst:
             shutil.copyfileobj(src, dst)
         tag = time.strftime("db-%Y-%m-%d")
@@ -1012,14 +1023,17 @@ def restore(source: str | None = None) -> None:
         try:
             with (gzip.open if packed else open)(source, "rb") as src, open(incoming, "wb") as dst:
                 shutil.copyfileobj(src, dst)
-            with sqlite3.connect(f"file:{incoming}?mode=ro", uri=True) as con:
+            with closing(sqlite3.connect(f"file:{incoming}?mode=ro", uri=True)) as con:  # closed: Windows can't move an open file
                 ok = con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
                 talks = con.execute("SELECT COUNT(DISTINCT url) FROM passages").fetchone()[0] if ok else 0
         except (OSError, EOFError, sqlite3.DatabaseError):  # a broken .gz or a file that isn't a database
-            ok = False
-        if not ok:
+            ok = talks = False
+        if not ok or not talks:
             incoming.unlink(missing_ok=True)
-            sys.exit(f"{source} isn't an undamaged prophets.db copy, so nothing was changed.")
+            sys.exit(f"{source} isn't an undamaged prophets.db copy with talks in it, so nothing was changed.")
+        if DB.exists():  # 13: the server started during the download and made one; don't swap it out from under it
+            incoming.unlink()
+            sys.exit(f"{DB} appeared while restoring, so nothing was changed. Quit Claude, move it aside, and restore again.")
         os.replace(incoming, DB)
     print(f"Restored {DB} ({talks:,} talks). The next update adds anything newer.")
 
@@ -1068,12 +1082,6 @@ def main():
                 for hit in source(slug, done):
                     save(con, slug, *hit)
                     con.commit()
-            except urllib.error.HTTPError as e:
-                if e.code == 404:
-                    print(f"  no {source.__name__} page yet")  # newer leaders who haven't spoken there; not a failure
-                else:
-                    print(f"  ! {source.__name__} stopped: {e}", file=sys.stderr)
-                    failed = True
             except Exception as e:  # network or page-layout error; rerunning resumes where it stopped
                 print(f"  ! {source.__name__} stopped: {e}", file=sys.stderr)
                 failed = True
@@ -1107,11 +1115,7 @@ def main():
                 for hit in byu(slug, done):
                     save(con, slug, *hit, shown=name)
                     con.commit()
-            except urllib.error.HTTPError as e:
-                if e.code != 404:  # 404: no BYU speaker page, as for most of them; not a failure
-                    print(f"  ! BYU Speeches for {name} stopped: {e}", file=sys.stderr)
-                    failed = True
-            except Exception as e:  # network or page-layout error; rerunning resumes where it stopped
+            except Exception as e:  # network or page-layout error (no BYU page at all is byu()'s to skip); rerunning resumes
                 print(f"  ! BYU Speeches for {name} stopped: {e}", file=sys.stderr)
                 failed = True
         print("Popular BYU speeches")  # after the others, so a speech another rule collects is saved under that rule

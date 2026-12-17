@@ -753,7 +753,7 @@ assert "whole chapter" not in lookup_verses(up, "Moroni 10:4-5")  # verse lookup
 
 # The cites filter: the citing paragraph, a Cites line saying where, newest first with no words, a total first.
 four = search_passages(up, "", None, cites="Moroni 10:4")
-assert four.startswith("2 talks cite Moroni 10:4; showing 2 passages, newest first.\n\n## 1. Dallin H. Oaks, \"Real Intent\" ¶1\n"), four
+assert four.startswith("2 talks cite Moroni 10:4; showing 2 passages, highest authority first, then newest.\n\n## 1. Dallin H. Oaks, \"Real Intent\" ¶1\n"), four
 assert "\nCites: Moroni 10:4 (footnote 3)\n\nAsk God with real intent" in four, four
 assert "## 2. Both, \"Ask\" ¶1\n" in four and "\nCites: Moroni 10:4 (footnote 1)\n\nAsk in faith." in four and four.count("Ask in faith.") == 1, four  # a joint talk once
 # Footnotes under each passage, numbered the talk's way; a long one is cut at 60 words and points to get_talk.
@@ -762,9 +762,9 @@ assert "\n\nFootnotes:\n3. See Moroni 10:4. " + "word " * 56 + "word … (rest i
 assert "Cites: Moroni 10:4-5 (footnote 1)" in search_passages(up, "", None, cites="Moroni 10:4-5")  # a range, as a range
 chapter_hits = search_passages(up, "", None, cites="Moroni 10")
 assert chapter_hits.startswith("3 talks cite Moroni 10;") and "Cites: Moroni 10 (whole chapter)\n\nText we still have." in chapter_hits, chapter_hits
-assert search_passages(up, "real intent", None, cites="Moroni 10").startswith("1 talk cites Moroni 10; showing 1 passage, best matches first.\n")
+assert search_passages(up, "real intent", None, cites="Moroni 10").startswith("1 of the 3 talks citing Moroni 10 matches this search; showing 1 passage, highest authority first, then best matches.\n")  # words narrow it: never "1 talk cites"
 assert search_passages(up, "", None, cites="Moroni 10:4", limit=1).startswith(
-    "2 talks cite Moroni 10:4; showing 1 passage, newest first. Narrow with from_date/to_date, speakers or sources to see the rest.\n")
+    "2 talks cite Moroni 10:4; showing 1 passage, highest authority first, then newest. Narrow with from_date/to_date, speakers or sources to see the rest.\n")
 assert "Narrow with from_date/to_date or sources to see" in search_passages(up, "", ["dallin-h-oaks"], cites="Moroni 10:4", limit=1)
 assert search_passages(up, "", None, cites="Moroni 10:4", from_date="2024") == "2 talks cite Moroni 10:4, but none match the other filters."
 assert search_passages(up, "", ["gerrit-w-gong"], cites="Moroni 10:4") == "No talks by Gerrit W. Gong cite Moroni 10:4."
@@ -882,6 +882,131 @@ fetch.DB.parent.mkdir()
 fetch.restore(str(small))
 assert fetch.DB.exists()
 fetch.DB, fetch.gh = real_db, real_gh
+
+# Audit fixes (issue #41).
+# 1: an empty database is never uploaded, and an empty copy never restored, so the good copies can't be pushed out.
+empty = box / "empty.db"
+connect(str(empty)).close()
+fetch.gh, fetch.DB = fake_gh, empty
+try:
+    fetch.snapshot()
+    raise AssertionError("an empty database must not be uploaded")
+except SystemExit as e:
+    assert "no talks" in str(e), e
+fetch.DB = box / "emptycopy" / "prophets.db"
+fetch.DB.parent.mkdir()
+try:
+    fetch.restore(str(empty))
+    raise AssertionError("an empty copy must not be restored")
+except SystemExit:
+    pass
+assert list(fetch.DB.parent.iterdir()) == []
+# 13: a database the server made during the download is left alone.
+fetch.DB = box / "race" / "prophets.db"
+fetch.DB.parent.mkdir()
+def racing_gh(*args):
+    if args[:2] == ("release", "download"):
+        fetch.DB.write_bytes(b"made by the server meanwhile")
+    return fake_gh(*args)
+fetch.gh = racing_gh
+try:
+    fetch.restore()
+    raise AssertionError("restore must not replace a database that appeared")
+except SystemExit as e:
+    assert "appeared" in str(e), e
+assert fetch.DB.read_bytes() == b"made by the server meanwhile" and sorted(p.name for p in fetch.DB.parent.iterdir()) == ["prophets.db"]
+fetch.DB, fetch.gh = real_db, real_gh
+
+# 3: a chapter that can't be read now is skipped, never yielded to be marked seen.
+moroni = "/scriptures/bofm/moro/10"
+fetch.get = fake_site({
+    **{f"/scriptures/{v}": "<html></html>" for v in fetch.VOLUMES},
+    "/scriptures/bofm": '<a href="/study/scriptures/bofm/moro/9?lang=eng">9</a><a href="/study/scriptures/bofm/moro/10?lang=eng">10</a>',
+    moroni: f'<html><title>Moroni 10</title><main><article data-uri="{moroni}"><p id="p4">4 Ask God.</p></article></main></html>',
+})  # moro/9 answers 404
+assert [uri for uri, _ in fetch.scriptures(set())] == [moroni]
+# 4: no speaker page means no talks; a moved speech address is a failure, never "no page yet".
+def byu_site(pages):
+    def get(url):
+        if url in pages:
+            return pages[url]
+        raise urllib.error.HTTPError(url, 404, "test", None, None)
+    return get
+fetch.get = byu_site({})
+assert list(fetch.byu("someone-new", set())) == []
+fetch.get = byu_site({"https://speeches.byu.edu/speakers/someone/": '<a href="https://speeches.byu.edu/talks/someone/a-talk/">A</a>'})
+try:
+    list(fetch.byu("someone", set()))
+    raise AssertionError("a 404 from the speech API must stop the run")
+except urllib.error.HTTPError:
+    pass
+# 5: re-reading an essay or a Saints chapter leaves out its citation lines, as the first reading did.
+mother = "/manual/gospel-topics-essays/mother-in-heaven"
+fetch.get = fake_site({mother: f'<html><main><article data-uri="{mother}"><p class="reference" id="reference1">“Mother in Heaven,” <cite>Gospel Topics Essays</cite></p>'
+                               '<p class="short-reference" id="short_reference1">“Mother in Heaven,” <cite>Gospel Topics Essays</cite></p>'
+                               '<p id="p_a">All human beings are beloved spirit children of heavenly parents.</p></article></main></html>'})
+assert fetch.fresh(f"{fetch.CHURCH}/study{mother}?lang=eng").paras == [("p_a", "All human beings are beloved spirit children of heavenly parents.")]
+fetch.get = real_get
+
+# 7: a pasted page searches at most MAX_TERMS distinct words.
+assert server.match_query("grace " * 500) == '"grace"'
+assert server.match_query(" ".join(f"word{n}" for n in range(500))).count(" OR ") == server.MAX_TERMS - 1
+assert len(search_passages(connect(":memory:"), "zzz " + "q" * 5000, None)) < 200  # the "Nothing matched" note doesn't echo it whole
+# 9 and 10: volume names in any capitals, an unknown one named as such; huge or backwards references get a message.
+sv = connect(":memory:")
+sv.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", ("Moroni 10:4", "Ask God, the Eternal Father, in the name of Christ.", "Book of Mormon", "Moroni", 10, 4, "https://x/moro/10?lang=eng", "p4"))
+sv.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", ("Moroni 10:5", "By the power of the Holy Ghost ye may know.", "Book of Mormon", "Moroni", 10, 5, "https://x/moro/10?lang=eng", "p5"))
+assert "Moroni 10:4" in server.search_verses(sv, "ask God", "book of mormon")
+assert server.search_verses(sv, "ask God", "bible").startswith("Unknown volume. Volumes: Old Testament (ot),")
+assert server.lookup_verses(sv, "Moroni 10:5-4") == 'Put the lower verse first: "Moroni 10:4-5".'
+assert server.lookup_verses(sv, "Moroni 10:99999999999999999999").startswith("Give a reference like")  # no overflow
+# 16: a mistyped slug isn't "nothing added".
+assert server.recent_additions(sv, "oaks").startswith("Unknown speaker: oaks."), server.recent_additions(sv, "oaks")
+# 12: an error in one daily check doesn't end the checking.
+class Stop(Exception):
+    pass
+real_check, real_sleep = server.update_if_stale, server.time.sleep
+server.update_if_stale = lambda: (_ for _ in ()).throw(sqlite3.OperationalError("database is locked"))
+server.time.sleep = lambda s: (_ for _ in ()).throw(Stop())
+try:
+    server.keep_updated()
+except Stop:
+    pass  # it got past the failed check to the next day's wait
+server.update_if_stale, server.time.sleep = real_check, real_sleep
+# 8: --http answers only requests carrying one of the keys.
+from starlette.applications import Starlette
+from starlette.responses import PlainTextResponse
+from starlette.routing import Route
+from starlette.testclient import TestClient
+guarded = TestClient(server.require_keys(Starlette(routes=[Route("/", lambda r: PlainTextResponse("tools"))]), ["key-one", "key-two"]))
+assert guarded.get("/").status_code == 401
+assert guarded.get("/", headers={"Authorization": "Bearer nope"}).status_code == 401
+assert guarded.get("/", headers={"Authorization": "Bearer key-two"}).text == "tools"
+
+# 11: the update loop. A failing source leaves the week unchecked, so the next start tries again; a listing it read
+# that isn't recent is remembered.
+fakes = dict(scriptures=lambda seen: iter(()), conference=lambda slug, done: iter(()), byu=lambda slug, done: iter(()),
+             conference_tocs=lambda seen: iter([("/general-conference/2020/04", None)]), magazines=lambda seen: iter(()),
+             essays=lambda seen: iter(()), saints=lambda seen: iter(()), popular_byu=lambda done: iter(()),
+             reread=lambda con: True, meanings_step=lambda con: None)
+def broken(seen):
+    raise urllib.error.HTTPError("https://x", 500, "test", None, None)
+    yield
+real_fns = {name: getattr(fetch, name) for name in [*fakes, "broadcasts"]}
+for name, fn in {**fakes, "broadcasts": broken}.items():
+    setattr(fetch, name, fn)
+real_argv, sys.argv = sys.argv, ["fetch.py"]
+fetch.CHECKED.unlink(missing_ok=True)
+fetch.main()
+assert not fetch.CHECKED.exists(), "a failed source must not mark the week checked"
+with closing(connect()) as mc:
+    assert mc.execute("SELECT 1 FROM seen WHERE uri = '/general-conference/2020/04'").fetchone()
+fetch.broadcasts = lambda seen: iter(())
+fetch.main()
+assert fetch.CHECKED.exists(), "a clean full run marks the week checked"
+for name, fn in real_fns.items():
+    setattr(fetch, name, fn)
+sys.argv = real_argv
 
 saved = os.path.join(os.path.dirname(os.path.abspath(fetch.__file__)), "prophets.db")
 if os.path.exists(saved):

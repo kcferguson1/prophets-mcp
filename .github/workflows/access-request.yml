@@ -34,7 +34,10 @@ jobs:
           if GH_TOKEN="$DATA_TOKEN" gh api "repos/$DATA_REPO/collaborators/$REQUESTER" --silent 2>/dev/null; then
             reply "@$REQUESTER, you already have access to the database copies."
           else
-            GH_TOKEN="$DATA_TOKEN" gh api -X PUT "repos/$DATA_REPO/collaborators/$REQUESTER" -f permission=pull --silent
+            GH_TOKEN="$DATA_TOKEN" gh api -X PUT "repos/$DATA_REPO/collaborators/$REQUESTER" -f permission=pull --silent || {
+              reply "Sorry, adding you didn't work this time (often an expired key on our side). Kelly will look at it."
+              exit 1  # the run shows as failed, and the request stays open for a retry with the approved label
+            }
             reply "@$REQUESTER, you're added, read-only. Accept the invitation GitHub emailed you within 7 days, then follow [Setting up on another computer]($SETUP): \`uv run fetch.py --restore\`, before adding the server to Claude. Please keep the copy to your own personal, noncommercial use."
           fi
           gh issue close "$ISSUE" --repo "$REPO"

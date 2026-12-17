@@ -7,11 +7,11 @@ Cited search over the words of Church leaders and over the standard works, so ev
 ### Talks
 
 **Talk**:
-One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, or a Gospel Topics essay.
+One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, or a chapter of Saints.
 _Avoid_: Article, speech, document (except when naming that specific kind)
 
 **Speaker**:
-A Church leader a talk is credited to, whether it was spoken or written; the Church itself, for a talk it published unsigned, such as a Gospel Topics essay; or, for a popular BYU speech, the BYU faculty or staff member who gave it, for that speech alone.
+A Church leader a talk is credited to, whether it was spoken or written; the Church itself, for a talk it published unsigned, such as a Gospel Topics essay or a chapter of Saints; or, for a popular BYU speech, the BYU faculty or staff member who gave it, for that speech alone.
 _Avoid_: Author, leader
 
 **Roster**:
@@ -26,6 +26,10 @@ _Avoid_: General Authority, everyone
 One of the Church's unsigned essays on questions of doctrine and history, such as Race and the Priesthood, credited to the Church itself and dated by when it was first published.
 _Avoid_: Gospel topic (a shorter, separate kind of page), article
 
+**Saints**:
+The Church's four-volume narrative history of the Church; each chapter is a talk, credited to the Church itself and dated by when its volume was first published.
+_Avoid_: Saints as a name for Church members (say Latter-day Saints or members), Church history (a wider field)
+
 **Popular BYU speech**:
 One of the 50 speeches BYU Speeches listed as most viewed in December 2026, given by a Church leader or by someone on BYU's faculty or staff; guests from outside BYU are left out. The list is fixed: a speech that later climbs into the most viewed is not added.
 _Avoid_: Top speech, trending speech, most viewed (BYU's live ranking, which changes)
@@ -35,7 +39,7 @@ A talk credited to more than one speaker, shown with everyone's names and never 
 _Avoid_: Co-authored talk, panel
 
 **Source**:
-Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, or Gospel Topics Essays.
+Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, or Saints.
 _Avoid_: Publication, venue, type
 
 **Talk ID**:

@@ -3,6 +3,7 @@
 Usage: uv run server.py --speaker dallin-h-oaks   (leave out --speaker for one server covering everyone)
 """
 import argparse
+import hmac
 import os
 import re
 import sqlite3
@@ -91,9 +92,17 @@ def named(name: str) -> str:
     return name
 
 
+MAX_TERMS = 64  # distinct words a search uses; FTS5's cost grows faster than the number of OR'd words
+
+
+def echoed(query: str) -> str:
+    """A query as quoted back in a message, cut short so a pasted page isn't echoed whole."""
+    return query if len(query) <= 80 else query[:80].rstrip() + "…"
+
+
 def match_query(query: str) -> str:
     """An FTS5 query matching any meaningful word, or "" when there are no words."""
-    terms = re.findall(r"\w+", query)
+    terms = list(dict.fromkeys(re.findall(r"\w+", query)))[:MAX_TERMS]  # repeats add nothing; a pasted page would take minutes
     terms = [t for t in terms if t.lower() not in FILLER] or terms  # all filler ("how do I")? search it as typed
     # Quote each word so FTS5 never reads the user's text as query syntax.
     return " OR ".join(f'"{t}"' for t in terms)
@@ -159,6 +168,9 @@ def talk_text(con: sqlite3.Connection, talk: str, start: int | None = None, end:
 
 def paragraph_numbers(con: sqlite3.Connection, urls: set[str]) -> dict[int, int]:
     """Each stored paragraph's number in its talk (1, 2, 3… in reading order), keyed by row id."""
+    # shortcut: url and speaker are UNINDEXED columns of the FTS5 table, so lookups by them (here, talk_text, speaker
+    # filters) read every row: ~27 ms at 100k paragraphs. Past ~500k, keep an indexed (url, speaker, rowid) table in step
+    # with fetch.save and fetch.reread instead (audit, Dec 2026).
     rows = con.execute(
         f"SELECT url, speaker, rowid FROM passages WHERE url IN ({','.join('?' * len(urls))}) ORDER BY rowid", list(urls)
     )
@@ -198,7 +210,7 @@ def talks(k: int) -> str:
 def parse_reference(con: sqlite3.Connection, reference: str) -> tuple[str, int, int, int, bool] | str:
     """(book, chapter, first verse, last verse, whether verses were named) for "Moroni 10:4-5" or "Alma 32" (the
     whole chapter), or a message saying what's wrong with it. Needs the verses downloaded."""
-    ref = re.fullmatch(r"\s*(.+?)\s+(\d+)(?::(\d+)(?:\s*[-–]\s*(\d+))?)?\s*", reference)
+    ref = re.fullmatch(r"\s*(.+?)\s+(\d{1,4})(?::(\d{1,4})(?:\s*[-–]\s*(\d{1,4}))?)?\s*", reference)  # 4 digits: SQLite takes them
     if not ref:
         return f'Give a reference like "Moroni 10:4-5", "D&C 121:7" or "Alma 32", not "{reference}".'
     books = {book_key(b): b for (b,) in con.execute("SELECT DISTINCT book FROM verses")}
@@ -207,6 +219,8 @@ def parse_reference(con: sqlite3.Connection, reference: str) -> tuple[str, int, 
         return f'No book called "{ref[1]}" in the standard works.'
     chapter, first = int(ref[2]), int(ref[3] or 1)
     last = int(ref[4] or ref[3] or 10_000)  # no verse given: the whole chapter
+    if last < first:
+        return f'Put the lower verse first: "{book} {chapter}:{last}-{first}".'
     if not con.execute(
         "SELECT 1 FROM verses WHERE book = ? AND CAST(chapter AS INTEGER) = ? AND CAST(verse AS INTEGER) BETWEEN ? AND ? LIMIT 1",
         (book, chapter, first, last),
@@ -442,7 +456,7 @@ def search_passages(
     out = []
     for rowid, slug, name, title, source, date, url, anchor, text in passages:
         n = numbers[rowid]
-        link = f"{url}&id={anchor}#{anchor}" if anchor else url  # conference links jump to the paragraph
+        link = anchored(url, anchor)  # Church links jump to the paragraph
         entry = f'## {len(out) + 1}. {named(name)}, "{title}" ¶{n}\n{LEVELS[level(slug)]} · {source}, {date}\nTalk ID: {talk_id(url)}\nSource: {link}'
         if cite:
             entry += "\n" + cites_line(book, chapter, found[url, n])
@@ -452,20 +466,24 @@ def search_passages(
         out.append(entry)
     results = "\n\n---\n\n".join(out)
     if not cite:
-        return results or f'Nothing matched "{query}". Try other words, or call list_talks.'
+        return results or f'Nothing matched "{echoed(query)}". Try other words, or call list_talks.'
     if not passages:
         return "\n".join([*progress, f"{talks(base)}{by} cite{'s' if base == 1 else ''} {shown_ref}, but none match the other filters."])
     narrow = "from_date/to_date or sources" if speakers and len(speakers) == 1 else "from_date/to_date, speakers or sources"
+    n = len(passing)  # the citing talks that pass the words, dates and sources; base counts them all
+    headline = (f"{talks(n)}{by} cite{'s' if n == 1 else ''} {shown_ref}" if n == base
+                else f"{n} of the {talks(base)}{by} citing {shown_ref} match{'es' if n == 1 else ''} this search")
     total = (
-        f"{talks(len(passing))}{by} cite{'s' if len(passing) == 1 else ''} {shown_ref}; showing {len(passages)} "
-        f"passage{'' if len(passages) == 1 else 's'}, {'best matches' if match else 'newest'} first."
+        f"{headline}; showing {len(passages)} passage{'' if len(passages) == 1 else 's'}, highest authority first, "
+        f"then {'best matches' if match else 'newest'}."
         + (f" Narrow with {narrow} to see the rest." if more else "")
     )
     return "\n".join([*progress, total]) + "\n\n" + results
 
 
-def verse_link(url: str, anchor: str) -> str:
-    return f"{url}&id={anchor}#{anchor}"  # jumps to the verse
+def anchored(url: str, anchor: str | None) -> str:
+    """A Church link that jumps to the paragraph or verse with this id, or the page itself without one."""
+    return f"{url}&id={anchor}#{anchor}" if anchor else url
 
 
 def search_verses(con: sqlite3.Connection, query: str, volume: str | None, limit: int = 8) -> str:
@@ -474,15 +492,18 @@ def search_verses(con: sqlite3.Connection, query: str, volume: str | None, limit
     match = match_query(query)
     if not match:
         return "Give a few words to search for."
-    volume = VOLUMES.get(volume, volume)  # "bofm" or "Book of Mormon"
+    if volume:  # "bofm" or "Book of Mormon", any capitals
+        volumes = {k: v for key, v in VOLUMES.items() for k in (key, v.lower())}
+        if not (volume := volumes.get(volume.strip().lower())):
+            return f"Unknown volume. Volumes: {', '.join(f'{v} ({k})' for k, v in VOLUMES.items())}."
     where, params = (["volume = ?"], [volume]) if volume else ([], [])
     keyword = con.execute(
         f"SELECT rowid, ref, text, url, anchor FROM verses WHERE {' AND '.join(['verses MATCH ?', *where])} ORDER BY bm25(verses) LIMIT ?",
         (match, *params, limit * POOL),
     ).fetchall()
     rows = blend(con, "verses", "ref, text, url, anchor", keyword, closest(con, "verses", query, where, params, limit * POOL))[:limit]
-    out = [f"## {ref}\nSource: {verse_link(url, anchor)}\n\n{text}" for _, ref, text, url, anchor in rows]
-    return "\n\n---\n\n".join(out) or f'No verse matched "{query}". Try other words.'
+    out = [f"## {ref}\nSource: {anchored(url, anchor)}\n\n{text}" for _, ref, text, url, anchor in rows]
+    return "\n\n---\n\n".join(out) or f'No verse matched "{echoed(query)}". Try other words.'
 
 
 def lookup_verses(con: sqlite3.Connection, reference: str, context: int = 0, speaker: str | None = None) -> str:
@@ -504,7 +525,7 @@ def lookup_verses(con: sqlite3.Connection, reference: str, context: int = 0, spe
     # With context, the asked-for verse numbers are bold so they stand out from the verses around them.
     lines = "\n".join(f"**{v}** {text}" if around and first <= v <= last else f"{v} {text}" for v, text, _, _ in rows)
     counts = citation_counts(con, book, chapter, asked, f"{book} {chapter}:{span}" if named else None, speaker)
-    return f"## {book} {chapter}:{span}{note}\nSource: {verse_link(asked[0][2], asked[0][3])}\n\n{lines}\n\n{counts}"
+    return f"## {book} {chapter}:{span}{note}\nSource: {anchored(asked[0][2], asked[0][3])}\n\n{lines}\n\n{counts}"
 
 
 def citation_counts(con: sqlite3.Connection, book: str, chapter: int, asked: list, reference: str | None, speaker: str | None) -> str:
@@ -556,19 +577,22 @@ def list_sources(
 
 def speaker_list(con: sqlite3.Connection) -> str:
     """The roster with callings and counts, then everyone else who spoke in General Conference since EVERYONE_FROM."""
-    counts = dict(con.execute("SELECT speaker, COUNT(DISTINCT url) FROM passages GROUP BY speaker"))
+    # One pass for everyone, not a full read of the table per speaker; MIN() picks the shortest name, as speaker_name does.
+    rows = con.execute("SELECT speaker, COUNT(DISTINCT url), name, MIN(LENGTH(name)) FROM passages GROUP BY speaker").fetchall()
+    counts = {slug: n for slug, n, _, _ in rows}
+    names = {slug: name for slug, _, name, _ in rows}
     roster = [
         f"- {name}, {CALLINGS[slug]} (slug: {slug}): " + (f"{counts[slug]} talks and articles" if counts.get(slug) else "no talks yet")
         for slug, name in SPEAKERS.items()
     ]
     conference = fetch.conference_speakers(con)
-    off = sorted((speaker_name(con, slug), slug, n) for slug, n in counts.items() if slug not in SPEAKERS and slug != CHURCH_SLUG)
+    off = sorted((names[slug], slug, n) for slug, n in counts.items() if slug not in SPEAKERS and slug != CHURCH_SLUG)
     others = [o for o in off if o[1] in conference]
     popular = [o for o in off if o[1] not in conference]  # there only for a popular BYU speech
     kinds = {"Gospel Topics Essays": "Gospel Topics essay", "Saints": "Saints chapter"}  # the Church's own publications
     published = con.execute("SELECT source, COUNT(DISTINCT url) FROM passages WHERE speaker = ? GROUP BY source ORDER BY source", (CHURCH_SLUG,))
     works = " and ".join(f"{n} {kinds.get(src, src)}{'' if n == 1 else 's'}" for src, n in published)
-    church = [f"- {speaker_name(con, CHURCH_SLUG)} (slug: {CHURCH_SLUG}): {works}"] if counts.get(CHURCH_SLUG) else []
+    church = [f"- {names.get(CHURCH_SLUG)} (slug: {CHURCH_SLUG}): {works}"] if counts.get(CHURCH_SLUG) else []
     if not off and not church:
         return "\n".join(roster)
     lines = ["Leaders whose talks are all collected:", *roster]
@@ -584,6 +608,8 @@ def speaker_list(con: sqlite3.Connection) -> str:
 
 
 def recent_additions(con: sqlite3.Connection, speaker: str | None, days: int = 30) -> str:
+    if speaker and isinstance(unknown := talk_filters(con, [speaker], None, None, None), str):
+        return unknown  # a mistyped slug isn't "nothing added"
     lock = hold_lock()
     if lock:
         lock.close()
@@ -606,10 +632,30 @@ def recent_additions(con: sqlite3.Connection, speaker: str | None, days: int = 3
     return f"{status}\n{len(rows)} added in the last {days} days, newest first:\n" + "\n".join(lines)
 
 
+def require_keys(app, keys: list[str]):
+    """The app, answering only requests that carry "Authorization: Bearer <one of keys>" (one key per invitee, #16).
+    Anything else gets 401. Non-HTTP messages (the server's own startup and shutdown) pass straight through."""
+    expected = [f"Bearer {k}".encode() for k in keys]
+
+    async def guarded(scope, receive, send):
+        if scope["type"] == "http":
+            sent = dict(scope["headers"]).get(b"authorization", b"")
+            if not any(hmac.compare_digest(sent, e) for e in expected):  # same time for near and far misses
+                await send({"type": "http.response.start", "status": 401,
+                            "headers": [(b"www-authenticate", b"Bearer"), (b"content-type", b"text/plain")]})
+                await send({"type": "http.response.body", "body": b"Missing or wrong key."})
+                return
+        await app(scope, receive, send)
+    return guarded
+
+
 def keep_updated():
     """Check at startup and then once a day, so a client left open for weeks still gets new talks."""
     while True:
-        update_if_stale()
+        try:
+            update_if_stale()
+        except Exception as e:  # a locked database or a moved Python must not stop the daily check for good
+            print(f"prophets: update check failed ({e!r}); trying again tomorrow", file=sys.stderr)
         time.sleep(24 * HOUR)
 
 
@@ -708,7 +754,12 @@ def main():
 
     if args.http:
         # Stateless: any request can land on a freshly restarted machine without losing a session.
-        mcp.run("streamable-http", host="0.0.0.0", port=int(os.environ.get("PORT", 8000)), stateless_http=True)
+        keys = os.environ.get("PROPHETS_TOKENS", "").split()
+        if not keys:  # invite-only (#13): never serve every tool to anyone who finds the address
+            sys.exit("--http needs PROPHETS_TOKENS: one or more keys, separated by spaces, one per invitee.")
+        import uvicorn  # installed with mcp
+        app = require_keys(mcp.streamable_http_app(stateless_http=True, host="0.0.0.0"), keys)
+        uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))
     else:
         mcp.run()
 

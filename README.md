@@ -77,7 +77,7 @@ Then just ask:
 - *"What does Moroni 10:4-5 say, and which talks cite it?"*
 - *"Which Book of Mormon verses talk about charity?"*
 
-**ChatGPT** only connects to MCP servers at a public HTTPS address. `uv run server.py --http` serves the same tools over streamable HTTP at `/mcp` on `$PORT`, but there's no public server yet.
+**ChatGPT** only connects to MCP servers at a public HTTPS address. `PROPHETS_TOKENS="key1 key2" uv run server.py --http` serves the same tools over streamable HTTP at `/mcp` on `$PORT`, answering only requests that send `Authorization: Bearer` with one of those keys (one per invitee); without `PROPHETS_TOKENS` it won't start. There's no public server yet.
 
 ### Staying up to date
 

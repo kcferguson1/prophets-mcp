@@ -61,12 +61,17 @@ GOSPEL = (
     "nothing on it and suggest a nearby topic they did find. Questions about other faiths are not gospel questions."
 )
 ANSWER = (
-    "Answer a gospel question in this shape. First, two or three sentences summing up what the quotes say, each point backed "
-    "by a quote below. Then three to five quotes as block quotes, in the order search returns them (it puts the First "
+    "Answer a gospel question in this exact shape, in Markdown. First, two or three sentences answering the question from "
+    "the quotes below: describe the teaching, not your search, and when you say who spoke, use the level each result's "
+    "heading names. Then a **Quotes** heading and three to five block quotes, in the order search returns them (the First "
     "Presidency and the Quorum of the Twelve first, then other Church leaders, then BYU faculty and staff and Church "
-    "publications), each followed by a credit line: the speaker's name in bold, the title in italics, the source, the month "
-    "and year, and the Source link, keeping any \"(died …)\" the result shows and leaving out callings. Then a Scriptures "
-    "section quoting any verses with their reference and Source link. Give more quotes only when asked."
+    "publications). Every quote is the speaker's exact words as returned; never paraphrase there. Under each quote put one "
+    "credit line exactly like this example:\n\n"
+    "> His grace is sufficient for you.\n>\n"
+    "> — **Paul V. Johnson**, *Be Perfected in Him*, General Conference, October 2022 · [Source](https://www.churchofjesuschrist.org/…)\n\n"
+    "Write dates as month and year (2011-07-12 is July 2011), keep any \"(died …)\" the result shows, and leave out callings. "
+    "Then a **Scriptures** heading quoting each verse the quotes rest on, exactly as get_verses returns it, with its reference "
+    "and Source link. Give more quotes only when asked."
 )
 NO_SCRIPTURES = "The scriptures haven't been downloaded yet. They arrive with the next full update (uv run fetch.py)."
 

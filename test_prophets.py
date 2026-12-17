@@ -436,6 +436,18 @@ assert server.GOSPEL.startswith("Use these tools for every gospel question") and
 assert search_passages(ranked, "covenant", None).endswith(server.HOW_TO_ANSWER)
 assert not search_passages(ranked, "zzzunfound", None).endswith(server.HOW_TO_ANSWER)  # nothing found: no note
 assert "Paul V. Johnson" not in server.HOW_TO_ANSWER  # a placeholder, never a real speaker beside the results
+# Spread (#51): unless asked for, one kind of source fills at most half the list; held-back matches refill it when the
+# other kinds can't.
+sp = connect(":memory:")
+for n in range(6):
+    sp.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (f"Essay {n}", f"Plural marriage, part {n}: the essays explain plural marriage and its history.", "church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "2014-10", f"https://x/e{n}", "p1"))
+by_source = lambda out: [s for s in re.findall(r"· ([^,\n]+), \d", out)]
+assert by_source(search_passages(sp, "plural marriage", None, 4)).count("Gospel Topics Essays") == 4  # only essays: the list still fills
+for n in range(2):
+    sp.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (f"Saints {n}", f"Joseph walked the riverbank for hours, chapter {n}, praying long into the night about the many hard questions before him, including plural marriage, until the dawn came over Nauvoo.", "church", "The Church of Jesus Christ of Latter-day Saints", "Saints", "2018-09", f"https://x/s{n}", "p1"))
+assert sorted(by_source(search_passages(sp, "plural marriage", None, 4))) == ["Gospel Topics Essays"] * 2 + ["Saints"] * 2
+assert by_source(search_passages(sp, "plural marriage", None, 4, sources=["Gospel Topics Essays"])) == ["Gospel Topics Essays"] * 4  # asked for
+assert "say you didn't find it, not that it isn't there" in server.ANSWER and "not that it isn't there" in server.HOW_TO_ANSWER
 
 # related (#47): parallels in other talks by meaning; never the same talk, one per talk, the closest of each kind of
 # source first, then the closest; weak matches left out; a sources filter.

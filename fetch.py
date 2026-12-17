@@ -200,7 +200,8 @@ def page(uri: str, listing: bool = False) -> dict | None:
     title = re.search(r"<title>(.*?)</title>", re.sub(r"<svg\b.*?</svg>", "", text, flags=re.S), re.S)  # an icon's <title> ("Close") can come first
     data = re.search(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', text, re.S)
     return {"meta": {"title": html.unescape(title[1]).strip() if title else "", "structuredData": data[1] if data else "{}"},
-            "content": {"body": body[0]}}
+            # the live pages drop the space between two footnoted words, leaving "endless</a><em></em><a>torment" (D&C 19:6)
+            "content": {"body": re.sub(r"</a><em></em>(?=<a\b)", "</a> ", body[0])}}
 
 
 BYLINE = re.compile(r'class="(?:primaryMeta|[^"]*meta--primary)"[^>]*>(.*?)</(?:p|span)>', re.S)  # a listing entry's names; tiles since Dec 2026

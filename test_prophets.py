@@ -65,6 +65,12 @@ assert page("/odd") is None  # a page with no text is skipped
 fetch.get = fake_site({"/moved": '<html><main><nav>Menu</nav><article data-uri="/other"><p id="p1">Related</p></article></main></html>'})
 assert page("/moved") is None
 assert page("/moved", listing=True)["content"]["body"].startswith("<main>")
+# The live pages drop the space between two footnoted words (D&C 19:6); page() puts it back.
+dc19 = "/scriptures/dc-testament/dc/19"
+fetch.get = fake_site({dc19: f'<main><article data-uri="{dc19}"><p class="verse" id="p6">6 but it is written '
+    '<a class="study-note-ref" href="#note6_b"><sup class="marker" data-value="b"></sup><em>endless</em></a><em></em>'
+    '<a class="study-note-ref" href="#note6_c"><sup class="marker" data-value="c"></sup><em>torment</em></a><em>.</em></p></article></main>'})
+assert paragraphs(page(dc19)["content"]["body"]) == [("p6", "6 but it is written endless torment.")], paragraphs(page(dc19)["content"]["body"])
 
 # The Church retired its page API in December 2026 (issue #21): a talk is read from its web page, trimmed here from
 # "Divine Helps for Mortality". The talk is the <article> naming the page; footnotes are <li data-full-marker> in its footer,

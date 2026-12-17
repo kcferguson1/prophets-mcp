@@ -5,13 +5,19 @@ New Era and For the Strength of Youth magazines, and the standard works (verse b
 
 Usage: uv run fetch.py [speaker-slug ...]   (no slugs = everyone and every source; rerunning skips what's saved)
        uv run fetch.py --meanings          (only fill in missing meanings for search)
+       uv run fetch.py --snapshot          (upload a compressed copy of prophets.db to the private data repo)
+       uv run fetch.py --restore [file]    (set up prophets.db from the newest copy there, or from a copy you were given)
 """
+import gzip
 import html
 import json
 import os
 import re
+import shutil
 import sqlite3
+import subprocess
 import sys
+import tempfile
 import time
 import unicodedata
 import urllib.error
@@ -939,7 +945,90 @@ def meanings_step(con) -> None:
         print(f"  ! meanings stopped: {e}; search uses keywords alone until they're filled in", file=sys.stderr)
 
 
+# Copies of prophets.db live in a private repo, never this public one: the talks are licensed for personal,
+# noncommercial use, shared only with friends Kelly chooses (issues #13, #34).
+DATA_REPO = os.environ.get("PROPHETS_DATA_REPO") or "kcferguson1/prophets-mcp-data"
+KEEP_SNAPSHOTS = 3
+SNAPSHOT_FILE = "prophets.db.gz"
+
+
+def gh(*args: str) -> str:
+    """Run the GitHub CLI and return what it prints; a failure stops with its message."""
+    done = subprocess.run(["gh", *args], capture_output=True, text=True)
+    if done.returncode:
+        sys.exit(f"gh {' '.join(args[:2])} failed: {done.stderr.strip() or done.stdout.strip()}")
+    return done.stdout
+
+
+def snapshot() -> None:
+    """Upload a compact, compressed copy of prophets.db as today's release in DATA_REPO, keeping the newest KEEP_SNAPSHOTS."""
+    if not DB.exists():
+        sys.exit(f"There's no {DB} to copy.")
+    lock = hold_lock()  # held until this process exits, so an update can't write mid-copy
+    if lock is None:
+        sys.exit("An update is running. Make the copy when it finishes.")
+    with tempfile.TemporaryDirectory() as tmp:
+        copy, packed = Path(tmp, "prophets.db"), Path(tmp, SNAPSHOT_FILE)
+        with sqlite3.connect(DB) as con:
+            con.execute("VACUUM INTO ?", (str(copy),))  # a consistent copy without free pages
+            talks = con.execute("SELECT COUNT(DISTINCT url) FROM passages").fetchone()[0]
+        with open(copy, "rb") as src, gzip.open(packed, "wb", compresslevel=9) as dst:
+            shutil.copyfileobj(src, dst)
+        tag = time.strftime("db-%Y-%m-%d")
+        notes = f"{talks:,} talks. For Kelly and friends Kelly chooses: personal, noncommercial use only."
+        if tag in releases():
+            gh("release", "upload", tag, str(packed), "--clobber", "--repo", DATA_REPO)  # a second copy the same day replaces the first
+        else:
+            gh("release", "create", tag, str(packed), "--repo", DATA_REPO, "--title", tag, "--notes", notes)
+        print(f"Uploaded {tag} ({packed.stat().st_size / 1e6:.0f} MB, {talks:,} talks) to {DATA_REPO}")
+    for old in releases()[KEEP_SNAPSHOTS:]:
+        gh("release", "delete", old, "--yes", "--cleanup-tag", "--repo", DATA_REPO)
+        print(f"Deleted the older copy {old}")
+
+
+def releases() -> list[str]:
+    """The snapshot tags in DATA_REPO, newest first (db-YYYY-MM-DD sorts by date)."""
+    tags = json.loads(gh("release", "list", "--repo", DATA_REPO, "--limit", "100", "--json", "tagName") or "[]")
+    return sorted((t["tagName"] for t in tags if t["tagName"].startswith("db-")), reverse=True)
+
+
+def restore(source: str | None = None) -> None:
+    """Put a copy of prophets.db in place, from the newest release in DATA_REPO or from a file (.db or .db.gz); never
+    over an existing database, and only after SQLite finds it undamaged."""
+    if DB.exists():
+        sys.exit(f"{DB} already exists, so nothing was changed. Restore before adding the server to Claude (it creates an "
+                 f"empty one), or move the existing file aside first.")
+    with tempfile.TemporaryDirectory() as tmp:
+        if source is None:
+            newest = releases()
+            if not newest:
+                sys.exit(f"No copies in {DATA_REPO} yet. Make one with: uv run fetch.py --snapshot")
+            gh("release", "download", newest[0], "--pattern", SNAPSHOT_FILE, "--dir", tmp, "--repo", DATA_REPO)
+            source = str(Path(tmp, SNAPSHOT_FILE))
+            print(f"Downloaded {newest[0]} from {DATA_REPO}")
+        incoming = DB.with_name(DB.name + ".restoring")
+        with open(source, "rb") as f:
+            packed = f.read(2) == b"\x1f\x8b"  # gzip's magic number
+        try:
+            with (gzip.open if packed else open)(source, "rb") as src, open(incoming, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            with sqlite3.connect(f"file:{incoming}?mode=ro", uri=True) as con:
+                ok = con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+                talks = con.execute("SELECT COUNT(DISTINCT url) FROM passages").fetchone()[0] if ok else 0
+        except (OSError, EOFError, sqlite3.DatabaseError):  # a broken .gz or a file that isn't a database
+            ok = False
+        if not ok:
+            incoming.unlink(missing_ok=True)
+            sys.exit(f"{source} isn't an undamaged prophets.db copy, so nothing was changed.")
+        os.replace(incoming, DB)
+    print(f"Restored {DB} ({talks:,} talks). The next update adds anything newer.")
+
+
 def main():
+    if sys.argv[1:2] == ["--snapshot"]:
+        return snapshot()
+    if sys.argv[1:2] == ["--restore"]:
+        return restore(sys.argv[2] if len(sys.argv) > 2 else None)
     if sys.argv[1:] == ["--meanings"]:  # what the server runs when only meanings are missing
         lock = hold_lock()
         if lock is None:

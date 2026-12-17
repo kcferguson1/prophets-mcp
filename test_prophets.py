@@ -380,6 +380,32 @@ idless = fetch.read_talk("<p>Walk in all the commandments of God blameless.<sup>
 assert idless.paras == [(None, "Walk in all the commandments of God blameless.")] and idless.notes == [(1, 32, "Doctrine and Covenants 88:133.")] and len(idless.links) == 1, idless
 fetch.get = lambda url: "<html>a new layout</html>"
 assert fetch.byu_talk("https://speeches.byu.edu/talks/x/y/", byu_text).notes == []  # no panel: saved without footnotes
+
+# Conference speakers (issue #23): off the roster, credited at a General Conference from April 2021 on, named as there.
+cs = connect(":memory:")
+for row in [
+    ("A", "t", "timothy-l-farnes", "Timothy Farnes", "General Conference", "2021-10", "https://x/1", "p1"),
+    ("B", "t", "timothy-l-farnes", "Timothy L. Farnes", "General Conference", "2026-10", "https://x/2", "p1"),  # the latest name wins
+    ("C", "t", "older-seventy", "Older Seventy", "General Conference", "2020-10", "https://x/3", "p1"),  # before April 2021
+    ("D", "t", "dallin-h-oaks", "Dallin H. Oaks", "General Conference", "2025-04", "https://x/4", "p1"),  # roster
+    ("E", "t", "byu-only", "BYU Only", "BYU Speeches", "2024-01", "https://x/5", "p1"),  # never at conference
+    ("F", "t", "joint-seventy", "Joint Seventy and Dallin H. Oaks", "General Conference", "2024-04", "https://x/6", "p1"),  # joint only
+]:
+    cs.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", row)
+assert fetch.conference_speakers(cs) == {"timothy-l-farnes": "Timothy L. Farnes"}, fetch.conference_speakers(cs)
+
+# A speaker whose BYU page has another slug is looked up there, and their speeches keep that slug's links.
+asked = []
+def byu_site(url):
+    asked.append(url)
+    return '<a href="https://speeches.byu.edu/talks/brad-wilcox/his-grace-is-sufficient/">His Grace</a>'
+fetch.get = byu_site
+real_speech = fetch.speech
+fetch.speech = lambda url: {"title": {"rendered": "His Grace Is Sufficient"}, "date": "2011-07-12T00:00:00", "content": {"rendered": "<p>Grace.</p>"}}
+hits = list(fetch.byu("bradley-r-wilcox", set()))
+fetch.get, fetch.speech = real_get, real_speech
+assert asked == ["https://speeches.byu.edu/speakers/brad-wilcox/"], asked
+assert [h[3] for h in hits] == ["https://speeches.byu.edu/talks/brad-wilcox/his-grace-is-sufficient/"], hits
 def busy(url):
     raise urllib.error.HTTPError(url, 503, "test", None, None)
 fetch.get = busy  # a failed request: the text is saved now, the footnotes on the next update

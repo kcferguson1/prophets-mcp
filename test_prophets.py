@@ -447,6 +447,7 @@ for n in range(2):
     sp.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (f"Saints {n}", f"Joseph walked the riverbank for hours, chapter {n}, praying long into the night about the many hard questions before him, including plural marriage, until the dawn came over Nauvoo.", "church", "The Church of Jesus Christ of Latter-day Saints", "Saints", "2018-09", f"https://x/s{n}", "p1"))
 assert sorted(by_source(search_passages(sp, "plural marriage", None, 4))) == ["Gospel Topics Essays"] * 2 + ["Saints"] * 2
 assert by_source(search_passages(sp, "plural marriage", None, 4, sources=["Gospel Topics Essays"])) == ["Gospel Topics Essays"] * 4  # asked for
+assert "words left out marked …" in server.ANSWER and "words left out of a quote or verse with …" in server.HOW_TO_ANSWER  # #53
 assert "say you didn't find it, not that it isn't there" in server.ANSWER and "not that it isn't there" in server.HOW_TO_ANSWER
 
 # related (#47): parallels in other talks by meaning; never the same talk, one per talk, the closest of each kind of

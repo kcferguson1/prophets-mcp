@@ -89,7 +89,7 @@ To update right away, run `uv run fetch.py`. When the roster changes, run `git p
 
 ### Setting up on another computer
 
-If one computer already has `prophets.db`, copy it rather than downloading everything again. Copies live in a **private** repository, never this public one: the talks are © Intellectual Reserve, Inc. and Brigham Young University for personal, noncommercial use, so share a copy only with friends you choose.
+If one computer already has `prophets.db`, copy it rather than downloading everything again. Copies live in a **private** repository, never this public one: the talks are © Intellectual Reserve, Inc. and Brigham Young University for personal, noncommercial use, so anyone given a copy agrees to keep it to their own personal, noncommercial use.
 
 On the computer that has it:
 
@@ -105,9 +105,9 @@ uv run fetch.py --restore                   # the newest copy
 uv run fetch.py --restore prophets.db.gz    # or a copy someone gave you (.db or .db.gz)
 ```
 
-Don't have access to the copies? [Request access](https://github.com/kcferguson1/prophets-mcp/issues/new?template=access-request.yml); Kelly decides each request.
+Don't have access to the copies? [Request access](https://github.com/kcferguson1/prophets-mcp/issues/new?template=access-request.yml) from the GitHub account you'll use; it's approved automatically, read-only, once you agree to the personal, noncommercial terms.
 
-Restore checks the copy and never overwrites an existing `prophets.db`. The data repo is `kcferguson1/prophets-mcp-data`; set `PROPHETS_DATA_REPO` to use another. The next update adds anything newer than the copy, and the meaning model downloads itself on first use.
+Restore checks the copy and never overwrites an existing `prophets.db`. The data repo is `prophets-mcp/prophets-mcp-data`; set `PROPHETS_DATA_REPO` to use another. The next update adds anything newer than the copy, and the meaning model downloads itself on first use.
 
 ### Upgrading
 

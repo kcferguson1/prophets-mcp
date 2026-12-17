@@ -1,0 +1,40 @@
+# Grants read-only access to the private database copies (issue #38).
+# Every request is approved: whoever opens one ticked the terms box (Kelly's choice, issue #38). Labelled "approved"
+# retries a grant that failed, e.g. after renewing the key. Adds the person who opened the request, read-only.
+# Only GitHub's own record of who opened it is used, never text from the form.
+name: Access requests
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  issues: write
+
+jobs:
+  access:
+    if: >-
+      contains(github.event.issue.labels.*.name, 'access-request') &&
+      (github.event.action == 'opened' || github.event.label.name == 'approved')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add the requester
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATA_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+          REQUESTER: ${{ github.event.issue.user.login }}
+          ISSUE: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+          DATA_REPO: prophets-mcp/prophets-mcp-data
+          SETUP: https://github.com/kcferguson1/prophets-mcp#setting-up-on-another-computer
+        run: |
+          set -euo pipefail
+          [[ "$REQUESTER" =~ ^[A-Za-z0-9](-?[A-Za-z0-9]){0,38}$ ]] || { echo "unexpected username"; exit 1; }
+          reply() { gh issue comment "$ISSUE" --repo "$REPO" --body "$1"; }
+          if GH_TOKEN="$DATA_TOKEN" gh api "repos/$DATA_REPO/collaborators/$REQUESTER" --silent 2>/dev/null; then
+            reply "@$REQUESTER, you already have access to the database copies."
+          else
+            GH_TOKEN="$DATA_TOKEN" gh api -X PUT "repos/$DATA_REPO/collaborators/$REQUESTER" -f permission=pull --silent
+            reply "@$REQUESTER, you're added, read-only. Accept the invitation GitHub emailed you within 7 days, then follow [Setting up on another computer]($SETUP): \`uv run fetch.py --restore\`, before adding the server to Claude. Please keep the copy to your own personal, noncommercial use."
+          fi
+          gh issue close "$ISSUE" --repo "$REPO"

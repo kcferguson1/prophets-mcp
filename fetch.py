@@ -946,8 +946,8 @@ def meanings_step(con) -> None:
 
 
 # Copies of prophets.db live in a private repo, never this public one: the talks are licensed for personal,
-# noncommercial use, shared only with friends Kelly chooses (issues #13, #34).
-DATA_REPO = os.environ.get("PROPHETS_DATA_REPO") or "kcferguson1/prophets-mcp-data"
+# noncommercial use; anyone who asks through the access-request form and agrees to that gets read-only access (#34, #38).
+DATA_REPO = os.environ.get("PROPHETS_DATA_REPO") or "prophets-mcp/prophets-mcp-data"
 KEEP_SNAPSHOTS = 3
 SNAPSHOT_FILE = "prophets.db.gz"
 
@@ -975,7 +975,7 @@ def snapshot() -> None:
         with open(copy, "rb") as src, gzip.open(packed, "wb", compresslevel=9) as dst:
             shutil.copyfileobj(src, dst)
         tag = time.strftime("db-%Y-%m-%d")
-        notes = f"{talks:,} talks. For Kelly and friends Kelly chooses: personal, noncommercial use only."
+        notes = f"{talks:,} talks. Personal, noncommercial use only."
         if tag in releases():
             gh("release", "upload", tag, str(packed), "--clobber", "--repo", DATA_REPO)  # a second copy the same day replaces the first
         else:

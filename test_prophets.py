@@ -467,8 +467,19 @@ assert server.related_passages(rel, "t/Z", 1).startswith("No talk with the ID t/
 assert server.related_passages(rel, "t/A", 1, sources=["Conference"]).startswith("Unknown source: Conference.")
 server._meanings.clear()
 # The answer shape: a literal credit-line example, exact words only, month-and-year dates.
-assert "\n> — **Paul V. Johnson**, *Be Perfected in Him*, General Conference, October 2022 · [Source](" in server.ANSWER
-assert "every quote exact" in server.ANSWER and "month and year" in server.ANSWER and "your own words" in server.ANSWER
+assert "every quote exact" in server.ANSWER and "Credit line" in server.ANSWER and "your own words" in server.ANSWER
+assert "two to four key lines" in server.ANSWER and "never as an opening disclaimer" in server.ANSWER and "offer more at the end" in server.ANSWER
+# Credit lines are written by the server (#49): month and year, the speaker in bold, the title in italics, and for the
+# Church's own publications the work alone.
+assert server.month_year("2021-09-14") == "September 2021" and server.month_year("2025-10") == "October 2025" and server.month_year("1990") == "1990"
+assert server.credit("dale-g-renlund", "Dale G. Renlund", "Lifelong Conversion", "BYU Speeches", "2021-09-14", "https://l") == (
+    "— **Dale G. Renlund**, *Lifelong Conversion*, BYU Speeches, September 2021 · [Source](https://l)")
+assert server.credit("jeffrey-r-holland", "Jeffrey R. Holland", "T", "General Conference", "2024-04", "https://l").startswith("— **Jeffrey R. Holland (died 2025)**, *T*")
+assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Saints, Volume 1, Chapter 36: “Incline Them to Gather”", "Saints", "2018-09", "https://l") == (
+    "— *Saints*, Volume 1, Chapter 36: “Incline Them to Gather”, September 2018 · [Source](https://l)")
+assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Mother in Heaven", "Gospel Topics Essays", "2015-10", "https://l") == (
+    "— *Mother in Heaven*, Gospel Topics Essays, October 2015 · [Source](https://l)")
+assert "\nCredit: — **Dallin H. Oaks**, *T*, General Conference, October 2025 · [Source](https://x/dallin-h-oaks&id=p1#p1)\n" in search_passages(ranked, "covenant", None)
 assert "related" in server.ANSWER and "get_talk" in server.ANSWER and "whose words they are" in server.ANSWER  # #47
 assert "related" in server.HOW_TO_ANSWER and "own words" in server.HOW_TO_ANSWER
 assert "Race and the Priesthood" in essays_only and "General Conference" not in essays_only, essays_only

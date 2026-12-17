@@ -60,22 +60,19 @@ GOSPEL = (
     "and answer only from what the tools return, never from general knowledge. If they find nothing, say the collection has "
     "nothing on it and suggest a nearby topic they did find. Questions about other faiths are not gospel questions."
 )
-# The instructions' example credit line: a real quote, so it can't be mistaken for one (the note under results uses a
-# placeholder instead, so no real speaker is ever listed beside the results).
-CREDIT = "> — **Paul V. Johnson**, *Be Perfected in Him*, General Conference, October 2022 · [Source](https://www.churchofjesuschrist.org/…)"
 ANSWER = (
-    "Answer a gospel question with insight, not a list. Let the question shape the answer: a why question might open with "
-    "a story, a what-did-leaders-teach question with voices across the decades, a verse question with how talks have used "
-    "it. Draw on several kinds of source where they speak to it: scripture, the First Presidency and the Quorum of the "
-    "Twelve, other Church leaders, Saints, Gospel Topics essays and BYU speeches. Make connections with related (parallels "
-    "to a passage in other talks, sources and decades), cites (talks resting on the same verse) and the sources filter. "
-    "For a story, read around its paragraph with get_talk, retell it in three to five sentences and quote its key line. "
-    "Write connections and insights in your own words, each linked to the passages it rests on. About 300 to 600 words "
-    "unless asked for more. Always: nothing from outside these tools, and say so when they don't cover the question; every "
-    "claim linked to its source; every quote exact, as a block quote with its credit line under it, exactly like this "
-    f"example:\n\n> His grace is sufficient for you.\n>\n{CREDIT}\n\nwith dates as month and year (2011-07-12 is July "
-    "2011) and no callings; verse text quoted from get_verses; and when Saints or an essay quotes someone, say whose words "
-    "they are."
+    "Answer a gospel question with insight, not a list. Start with the answer itself; mention what the sources don't cover "
+    "only where they fall short, never as an opening disclaimer. Let the question shape the answer: a why question might "
+    "open with a story, a what-did-leaders-teach question with voices across the decades, a verse question with how talks "
+    "have used it. Draw on several kinds of source where they speak to it: scripture, the First Presidency and the Quorum "
+    "of the Twelve, other Church leaders, Saints, Gospel Topics essays and BYU speeches. Make connections with related "
+    "(parallels to a passage in other talks, sources and decades), cites (talks resting on the same verse) and the sources "
+    "filter. Write mostly in your own words, each point linked to the passages it rests on, and quote exactly only two to "
+    "four key lines. Retell a story in three to five sentences (read around it with get_talk) and quote its key line rather "
+    "than quoting it paragraph by paragraph. Stay near 300 to 600 words and offer more at the end instead of including it. "
+    "Always: nothing from outside these tools; every claim linked to its source; every quote exact, as a block quote with "
+    "the Credit line its result gives placed under it as is; verse text quoted from get_verses; and when Saints or an "
+    "essay quotes someone, say whose words they are."
 )
 NO_SCRIPTURES = "The scriptures haven't been downloaded yet. They arrive with the next full update (uv run fetch.py)."
 
@@ -106,12 +103,12 @@ MAX_TERMS = 64  # distinct words a search uses; FTS5's cost grows faster than th
 
 # The answer shape again, under every result list: clients weigh what tools return far above server instructions (#45).
 HOW_TO_ANSWER = (
-    "\n\n---\n\nHow to answer a gospel question with these: let the question shape the answer and connect sources. related "
-    "finds parallels to any passage above in other talks, sources and decades; for a story, read around its ¶ with get_talk, "
-    "retell it briefly and quote its key line. Insights in your own words are welcome if each links to its passage; nothing "
-    "from outside these tools. Every quote exact, as a block quote with its credit line under it, shaped exactly like:\n>\n"
-    "> — **Name**, *Title*, Source, Month Year · [Source](link)\n\nDates as month and year (2021-09-14 is September 2021). "
-    "Quote verses from get_verses. When Saints or an essay quotes someone, say whose words they are."
+    "\n\n---\n\nHow to answer a gospel question with these: start with the answer itself, no opening disclaimer. Write mostly "
+    "in your own words, each point linked to its passage, and quote exactly only two to four key lines, each as a block "
+    "quote with its result's Credit line under it as is. Retell a story briefly (read around its ¶ with get_talk) and quote "
+    "its key line. Connect sources: related finds parallels to any passage above in other talks, sources and decades. "
+    "Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
+    "are. Stay near 300 to 600 words and offer more at the end."
 )
 
 
@@ -494,11 +491,30 @@ def search_passages(
     return "\n".join([*progress, total]) + "\n\n" + results + HOW_TO_ANSWER
 
 
+def month_year(date: str) -> str:
+    """"2021-09-14" or "2021-09" as "September 2021"; a bare year stays as it is."""
+    parts = date.split("-")
+    return datetime.strptime("-".join(parts[:2]), "%Y-%m").strftime("%B %Y") if len(parts) >= 2 else date
+
+
+def credit(slug: str, name: str, title: str, source: str, date: str, link: str) -> str:
+    """The line to put under a quote (#49): the speaker in bold and the title in italics; for the Church's own
+    publications, the work alone, never "The Church of Jesus Christ of Latter-day Saints, Saints, …, Saints"."""
+    when, at = month_year(date), f" · [Source]({link})"
+    if slug == CHURCH_SLUG and title.startswith("Saints, "):
+        return f"— *Saints*, {title[len('Saints, '):]}, {when}{at}"
+    if slug == CHURCH_SLUG:
+        return f"— *{title}*, {source}, {when}{at}"
+    return f"— **{named(name)}**, *{title}*, {source}, {when}{at}"
+
+
 def passage_entry(i: int, row: tuple, n: int, notes: dict, extra: str = "") -> str:
     """One result as search and related show it: heading, level, Talk ID, link, an optional extra line, text, footnotes.
     row is (rowid, speaker, name, title, source, date, url, anchor, text); n is its ¶ number."""
     _, slug, name, title, source, date, url, anchor, text = row
-    entry = f'## {i}. {named(name)}, "{title}" ¶{n}\n{LEVELS[level(slug)]} · {source}, {date}\nTalk ID: {talk_id(url)}\nSource: {anchored(url, anchor)}'
+    link = anchored(url, anchor)
+    entry = f'## {i}. {named(name)}, "{title}" ¶{n}\n{LEVELS[level(slug)]} · {source}, {date}\nTalk ID: {talk_id(url)}\nSource: {link}'
+    entry += f"\nCredit: {credit(slug, name, title, source, date, link)}"
     entry += (f"\n{extra}" if extra else "") + f"\n\n{text}"
     if notes.get((url, n)):
         entry += "\n\nFootnotes:\n" + "\n".join(f"{m}. {clipped(t, n)}" for m, t in notes[url, n])

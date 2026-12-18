@@ -180,7 +180,7 @@ bd = lambda uri, title, paras: (f'<html><title>{title}</title><main><article dat
 fetch.get = fake_site({
     "/scriptures/bd": '<html><main><a href="/study/scriptures/study-helps?lang=eng">Study Helps</a>'
         + "".join(f'<a href="/study/scriptures/bd/{e}?lang=eng">{e}</a>' for e in ("introduction", "abba", "faith")) + "</main></html>",
-    "/scriptures/bd/introduction": bd("/scriptures/bd/introduction", "Introduction", ["This dictionary provides a concise collection of definitions.", "© 2013, 2025 by Intellectual Reserve, Inc. All rights reserved."]),
+    "/scriptures/bd/introduction": bd("/scriptures/bd/introduction", "Introduction", ["This dictionary provides a concise collection of definitions.", '<span class="language" lang="en">© 2013, 2025 by Intellectual Reserve, Inc. All rights reserved.</span>']),
     "/scriptures/bd/abba": bd("/scriptures/bd/abba", "Abba", ["A personal, familial term for “father” as used in Hebrew."]),
     "/scriptures/bd/faith": bd("/scriptures/bd/faith", "Faith", ["Faith is to hope for things which are not seen, but which are true."]),
 })
@@ -189,7 +189,9 @@ assert [uri for uri, _ in found] == ["/scriptures/bd/introduction", "/scriptures
 slugs, shown, src, title, date, url, talk = found[1][1]
 assert (slugs, src, title, date) == (["church"], "Bible Dictionary", "Bible Dictionary, Abba", "2025"), (slugs, src, title, date)
 assert talk.paras == [("p1", "A personal, familial term for “father” as used in Hebrew.")], talk.paras  # 10 words, kept
-assert [t for _, t in found[0][1][6].paras] == ["This dictionary provides a concise collection of definitions."], found[0][1][6].paras
+intro = found[0][1][6]
+assert [t for _, t in intro.paras] == ["This dictionary provides a concise collection of definitions."], intro.paras
+assert "©" not in intro.html, intro.html  # #59: the saved page agrees with the saved paragraphs
 fetch.get = fake_site({"/scriptures/bd": '<html><main><a href="/study/scriptures/study-helps?lang=eng">Study Helps</a></main></html>'})
 try:
     list(fetch.bible_dictionary(set()))

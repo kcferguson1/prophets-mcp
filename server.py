@@ -35,7 +35,7 @@ FILLER = set(
     "me my not of on or our she should so than that the their them then there these they this to was we were what when "
     "where which who why will with would you your".split()
 )
-SOURCES = ("General Conference", "BYU Speeches", "Church broadcast", *MAGAZINES.values(), "Gospel Topics Essays", "Saints", "General Handbook")  # the names fetch.py stores
+SOURCES = ("General Conference", "BYU Speeches", "Church broadcast", *MAGAZINES.values(), "Gospel Topics Essays", "Saints", "General Handbook", "Bible Dictionary")  # the names fetch.py stores
 SOURCE_NAMES = {s.lower(): s for s in SOURCES}
 FILTERS = (
     'Put a phrase in double quotes to match those exact words in order ("faith in Jesus Christ"). '
@@ -73,7 +73,7 @@ ANSWER = (
     "Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
     "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, with any words left out marked …, as a block quote with "
     "the Credit line its result gives placed under it as is; verse text quoted from get_verses; and when Saints or an "
-    "essay quotes someone, say whose words they are."
+    "essay quotes someone, say whose words they are; the Bible Dictionary is a study aid, never scripture or doctrine."
 )
 NO_SCRIPTURES = "The scriptures haven't been downloaded yet. They arrive with the next full update (uv run fetch.py)."
 
@@ -110,7 +110,7 @@ HOW_TO_ANSWER = (
     "its key line. Connect sources: related finds parallels to any passage above in other talks, sources and decades. "
     "Search before saying the sources don't cover something, and then say you didn't find it, not that it isn't there. "
     "Mark any words left out of a quote or verse with …. Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
-    "are. Stay near 300 to 600 words and offer more at the end."
+    "are; the Bible Dictionary is a study aid, never scripture or doctrine. Stay near 300 to 600 words and offer more at the end."
 )
 
 
@@ -520,8 +520,8 @@ def credit(slug: str, name: str, title: str, source: str, date: str, link: str) 
     """The line to put under a quote (#49): the speaker in bold and the title in italics; for the Church's own
     publications, the work alone, never "The Church of Jesus Christ of Latter-day Saints, Saints, …, Saints"."""
     when, at = month_year(date), f" · [Source]({link})"
-    if slug == CHURCH_SLUG and title.startswith("Saints, "):
-        return f"— *Saints*, {title[len('Saints, '):]}, {when}{at}"
+    if slug == CHURCH_SLUG and title.startswith(f"{source}, "):  # Saints, the General Handbook, the Bible Dictionary
+        return f"— *{source}*, {title[len(source) + 2:]}, {when}{at}"
     if slug == CHURCH_SLUG:
         return f"— *{title}*, {source}, {when}{at}"
     return f"— **{named(name)}**, *{title}*, {source}, {when}{at}"
@@ -704,9 +704,9 @@ def speaker_list(con: sqlite3.Connection) -> str:
     off = sorted((names[slug], slug, n) for slug, n in counts.items() if slug not in SPEAKERS and slug != CHURCH_SLUG)
     others = [o for o in off if o[1] in conference]
     popular = [o for o in off if o[1] not in conference]  # there only for a popular BYU speech
-    kinds = {"Gospel Topics Essays": "Gospel Topics essay", "Saints": "Saints chapter", "General Handbook": "General Handbook chapter"}  # the Church's own publications
+    kinds = {"Gospel Topics Essays": "Gospel Topics essay", "Saints": "Saints chapter", "General Handbook": "General Handbook chapter", "Bible Dictionary": "Bible Dictionary entry"}  # the Church's own publications
     published = con.execute("SELECT source, COUNT(DISTINCT url) FROM passages WHERE speaker = ? GROUP BY source ORDER BY source", (CHURCH_SLUG,))
-    works = " and ".join(f"{n} {kinds.get(src, src)}{'' if n == 1 else 's'}" for src, n in published)
+    works = " and ".join(f"{n} {re.sub(r'(?<=[^aeiou])y$', 'ie', k) + 's' if n != 1 else k}" for src, n in published if (k := kinds.get(src, src)))
     church = [f"- {names.get(CHURCH_SLUG)} (slug: {CHURCH_SLUG}): {works}"] if counts.get(CHURCH_SLUG) else []
     if not off and not church:
         return "\n".join(roster)
@@ -718,7 +718,7 @@ def speaker_list(con: sqlite3.Connection) -> str:
         lines += ["", "Speakers of popular BYU speeches (that speech only):"]
         lines += [f"- {name} (slug: {slug}): {n} speech{'' if n == 1 else 'es'}" for name, slug, n in popular]
     if church:
-        lines += ["", "The Church itself (its unsigned publications: Gospel Topics essays, Saints and the General Handbook):", *church]
+        lines += ["", "The Church itself (its unsigned publications: Gospel Topics essays, Saints, the General Handbook and the Bible Dictionary):", *church]
     return "\n".join(lines)
 
 
@@ -836,7 +836,7 @@ def main():
     else:
         coverage = (f"talks by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since 2021 (and, from 2000 on, those who served since 2000), and the Relief Society, "
                     f"Young Women and Primary general presidencies, plus every General Conference talk since {EVERYONE_SINCE} and those "
-                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, the four volumes of Saints, the Church's history, and the General Handbook")
+                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, the four volumes of Saints, the Church's history, the General Handbook, and the Bible Dictionary")
         mcp = MCPServer("The Prophets", instructions=f"{GOSPEL} {ANSWER} It searches {coverage}. {CITE} {scripture_note}")
 
         @mcp.tool(description=f"Use for any gospel question, before answering. Search {coverage}. Results come highest authority first. Optionally limit to speakers: a list of slugs from list_speakers. {FILTERS} {CITE}")
@@ -847,7 +847,7 @@ def main():
         def related(talk: str, paragraph: int, limit: int = 6, sources: list[str] | None = None) -> str:
             return related_passages(con, talk, paragraph, max(1, min(limit, 12)), sources)
 
-        @mcp.tool(description=f"List every speaker with the slug to pass to search and how many talks each has: the leaders whose talks are all collected, with their callings; the other General Conference speakers since {EVERYONE_SINCE}; speakers of popular BYU speeches; and the Church itself, for its Gospel Topics essays and Saints.")
+        @mcp.tool(description=f"List every speaker with the slug to pass to search and how many talks each has: the leaders whose talks are all collected, with their callings; the other General Conference speakers since {EVERYONE_SINCE}; speakers of popular BYU speeches; and the Church itself, for its Gospel Topics essays, Saints, the General Handbook and the Bible Dictionary.")
         def list_speakers() -> str:
             return speaker_list(con)
 

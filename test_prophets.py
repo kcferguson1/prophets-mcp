@@ -172,6 +172,30 @@ assert found[1][1][3:5] == ("Saints, Volume 2, Chapter 1: Gather Up a Company", 
 slugs, shown, src, title, date, url, talk = found[0][1]
 assert (slugs, src, title, date) == (["church"], "Saints", "Saints, Volume 1, Chapter 1: “Ask in Faith”", "2018-09"), (slugs, src, title, date)
 assert [a for a, _ in talk.paras] == ["p_a"] and talk.notes == [(1, 1, "Raffles, “Narrative of the Effects of the Eruption,” 4–5.")], (talk.paras, talk.notes)
+
+# The Bible Dictionary (#57): every entry from its own listing, however short, credited to the Church and dated 2025; an
+# entry saved already is skipped, the introduction's copyright line left out, and an empty listing stops the run.
+bd = lambda uri, title, paras: (f'<html><title>{title}</title><main><article data-uri="{uri}"><div class="body-block">'
+                                + "".join(f'<p id="p{i}">{t}</p>' for i, t in enumerate(paras, 1)) + "</div></article></main></html>")
+fetch.get = fake_site({
+    "/scriptures/bd": '<html><main><a href="/study/scriptures/study-helps?lang=eng">Study Helps</a>'
+        + "".join(f'<a href="/study/scriptures/bd/{e}?lang=eng">{e}</a>' for e in ("introduction", "abba", "faith")) + "</main></html>",
+    "/scriptures/bd/introduction": bd("/scriptures/bd/introduction", "Introduction", ["This dictionary provides a concise collection of definitions.", "© 2013, 2025 by Intellectual Reserve, Inc. All rights reserved."]),
+    "/scriptures/bd/abba": bd("/scriptures/bd/abba", "Abba", ["A personal, familial term for “father” as used in Hebrew."]),
+    "/scriptures/bd/faith": bd("/scriptures/bd/faith", "Faith", ["Faith is to hope for things which are not seen, but which are true."]),
+})
+found = list(fetch.bible_dictionary({"/scriptures/bd/faith"}))  # Faith saved already
+assert [uri for uri, _ in found] == ["/scriptures/bd/introduction", "/scriptures/bd/abba"], found
+slugs, shown, src, title, date, url, talk = found[1][1]
+assert (slugs, src, title, date) == (["church"], "Bible Dictionary", "Bible Dictionary, Abba", "2025"), (slugs, src, title, date)
+assert talk.paras == [("p1", "A personal, familial term for “father” as used in Hebrew.")], talk.paras  # 10 words, kept
+assert [t for _, t in found[0][1][6].paras] == ["This dictionary provides a concise collection of definitions."], found[0][1][6].paras
+fetch.get = fake_site({"/scriptures/bd": '<html><main><a href="/study/scriptures/study-helps?lang=eng">Study Helps</a></main></html>'})
+try:
+    list(fetch.bible_dictionary(set()))
+    raise AssertionError("a Bible Dictionary listing with no entries must stop the run")
+except ValueError:
+    pass
 fetch.get = real_get
 assert record("/liahona/2025/01/odd", "Liahona", {"meta": {}, "content": {"body": "<p>x</p>"}}) is None  # no title: skipped, no crash
 
@@ -260,7 +284,7 @@ assert search_passages(con, "joy", ["dallin-h-oakes"]).startswith("Unknown speak
 byu_only = search_passages(con, "repentance joy", None, sources=["byu speeches"])
 assert "BYU Speeches" in byu_only and "General Conference" not in byu_only, byu_only
 assert search_passages(con, "joy", None, sources=["Conference"]) == (
-    "Unknown source: Conference. Sources: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook.")
+    "Unknown source: Conference. Sources: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, Bible Dictionary.")
 # Date ranges are inclusive and work on both stored forms (Oaks: 2025-10, Eyring: 1990-01-01).
 def speakers_found(**dates):
     found = search_passages(con, "repentance joy", ["dallin-h-oaks", "henry-b-eyring"], **dates)
@@ -406,7 +430,7 @@ assert roster_and_others.endswith("\n\nOther General Conference speakers since A
 # The Church's own essays: a section of their own at the end, and a source of their own.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Race and the Priesthood", "The Church disavows the theories advanced in the past about race and priesthood.", "church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "2013-12", "https://www.churchofjesuschrist.org/study/manual/gospel-topics-essays/race-and-the-priesthood?lang=eng", "p1"))
 with_church = server.speaker_list(con)
-assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned publications: Gospel Topics essays, Saints and the General Handbook):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
+assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned publications: Gospel Topics essays, Saints, the General Handbook and the Bible Dictionary):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
 # A speaker collected only for a popular BYU speech (issue #27) gets a section of their own, before the Church's.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Wrestling with Comparisons", "Comparison steals the joy the Savior offers each of us.", "j-b-haws", "J.B. Haws", "BYU Speeches", "2019-05-07", "https://speeches.byu.edu/talks/j-b-haws/wrestling-with-comparisons/", "p1"))
 with_popular = server.speaker_list(con)
@@ -414,6 +438,11 @@ assert ("(slug: kevin-j-hathaway): 1 talk\n\nSpeakers of popular BYU speeches (t
         "The Church itself") in with_popular, with_popular[-400:]
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Saints, Volume 1, Chapter 1: “Ask in Faith”", "In 1815, the island of Sumbawa was lush and green with recent rain.", "church", "The Church of Jesus Christ of Latter-day Saints", "Saints", "2018-09", "https://www.churchofjesuschrist.org/study/history/saints-v1/01-ask-in-faith?lang=eng", "p_a"))
 assert server.speaker_list(con).endswith("(slug: church): 1 Gospel Topics essay and 1 Saints chapter"), server.speaker_list(con)[-200:]
+for n in (1, 2):  # #57: "entries", where "essay" still takes a plain s
+    con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (f"Bible Dictionary, E{n}", "An entry.", "church", "The Church of Jesus Christ of Latter-day Saints", "Bible Dictionary", "2025", f"https://www.churchofjesuschrist.org/study/scriptures/bd/e{n}?lang=eng", "p1"))
+con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Essay 2", "An essay.", "church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "2014-10", "https://x/essay2", "p1"))
+assert server.speaker_list(con).endswith("(slug: church): 2 Bible Dictionary entries and 2 Gospel Topics essays and 1 Saints chapter"), server.speaker_list(con)[-200:]
+con.execute("DELETE FROM passages WHERE source = 'Bible Dictionary' OR url = 'https://x/essay2'")
 essays_only = search_passages(con, "race priesthood", None, sources=["gospel topics essays"])
 
 # Issue #32: results come highest authority first: the First Presidency and the Twelve (living, then died), other Church
@@ -490,6 +519,9 @@ assert server.credit("dale-g-renlund", "Dale G. Renlund", "Lifelong Conversion",
 assert server.credit("jeffrey-r-holland", "Jeffrey R. Holland", "T", "General Conference", "2024-04", "https://l").startswith("— **Jeffrey R. Holland (died 2025)**, *T*")
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Saints, Volume 1, Chapter 36: “Incline Them to Gather”", "Saints", "2018-09", "https://l") == (
     "— *Saints*, Volume 1, Chapter 36: “Incline Them to Gather”, September 2018 · [Source](https://l)")
+assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Bible Dictionary, Atonement", "Bible Dictionary", "2025", "https://l") == (
+    "— *Bible Dictionary*, Atonement, 2025 · [Source](https://l)")  # #57: the work named once
+assert all("Bible Dictionary is a study aid, never scripture or doctrine" in t for t in (server.ANSWER, server.HOW_TO_ANSWER)) and "Bible Dictionary" in server.FILTERS
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Mother in Heaven", "Gospel Topics Essays", "2015-10", "https://l") == (
     "— *Mother in Heaven*, Gospel Topics Essays, October 2015 · [Source](https://l)")
 assert "\nCredit: — **Dallin H. Oaks**, *T*, General Conference, October 2025 · [Source](https://x/dallin-h-oaks&id=p1#p1)\n" in search_passages(ranked, "covenant", None)

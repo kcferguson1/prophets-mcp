@@ -7,7 +7,7 @@ Cited search over the words of Church leaders and over the standard works, so ev
 ### Talks
 
 **Talk**:
-One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, or a chapter of Saints.
+One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, a chapter of Saints, or an entry in the Bible Dictionary.
 _Avoid_: Article, speech, document (except when naming that specific kind)
 
 **Speaker**:
@@ -33,6 +33,10 @@ _Avoid_: Saints as a name for Church members (say Latter-day Saints or members),
 **General Handbook**:
 The Church's handbook of instructions for leaders and members, chapter by chapter; each chapter is a talk, credited to the Church itself. Unlike talks, it changes, so the collection keeps each chapter's current wording.
 _Avoid_: Handbook 1, Handbook 2 (its former volumes), policy manual
+
+**Bible Dictionary**:
+The Church's dictionary of Bible topics in the study helps of its scriptures, entry by entry; each entry is a talk, credited to the Church itself, whatever its length, and dated 2025, the year of its latest revision. It is a study aid, not scripture and not an official statement of doctrine.
+_Avoid_: Guide to the Scriptures, Topical Guide (separate study helps), scripture
 
 **Popular BYU speech**:
 One of the 50 speeches BYU Speeches listed as most viewed in December 2026, given by a Church leader or by someone on BYU's faculty or staff; guests from outside BYU are left out. The list is fixed: a speech that later climbs into the most viewed is not added.

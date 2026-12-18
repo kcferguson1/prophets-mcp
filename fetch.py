@@ -831,6 +831,30 @@ def saints(seen: set[str]):
                         f"{CHURCH}/study{uri}?lang=eng", read_talk(body))
 
 
+BIBLE_DICTIONARY = "/scriptures/bd"
+BIBLE_DICTIONARY_DATE = "2025"  # its introduction: "© 2013, 2025", the year of its latest revision (#57)
+
+
+def bible_dictionary(seen: set[str]):
+    """The Bible Dictionary's entries, credited to the Church, whatever their length (#57). Read once: a revision is
+    picked up only by a one-time re-read. Yields (uri to mark seen, record or None)."""
+    listing = get(f"{CHURCH}/study{BIBLE_DICTIONARY}?lang=eng")
+    main = re.search(r"<main\b.*</main>", listing, re.S)
+    entries = dict.fromkeys(re.findall(rf'href="/study({BIBLE_DICTIONARY}/[^"?#/]+)', main[0] if main else ""))
+    if not entries:  # the layout changed: stop loudly rather than find nothing
+        raise ValueError(f"no entries on {BIBLE_DICTIONARY}")
+    for uri in entries:
+        if uri in seen:
+            continue
+        data = page(uri)
+        if not data:
+            continue
+        talk = read_talk(data["content"]["body"])
+        talk = talk._replace(paras=[p for p in talk.paras if not p[1].startswith("©")])  # the introduction's copyright line
+        yield uri, ([CHURCH_SLUG], CHURCH_NAME, "Bible Dictionary", f"Bible Dictionary, {data['meta']['title']}",
+                    BIBLE_DICTIONARY_DATE, f"{CHURCH}/study{uri}?lang=eng", talk)
+
+
 HANDBOOK = "/manual/general-handbook"
 RESCAN = "rescan:apostles-2000"  # a marker in seen: the listings below have been read again for the apostles back to 2000
 LISTING = re.compile(r"/(general-conference|ensign|new-era|liahona|ftsoy|broadcasts/[^/]+)/(\d{4})(?:[/?]|$)")
@@ -1182,7 +1206,7 @@ def main():
         seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
         saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
         seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}
-        for source in (conference_tocs, broadcasts, magazines, essays, saints):
+        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary):
             print(source.__name__.capitalize())
             try:
                 for uri, hit in source(seen):

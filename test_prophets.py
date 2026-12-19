@@ -194,6 +194,51 @@ assert [t for _, t in intro.paras] == ["This dictionary provides a concise colle
 assert "©" not in intro.html, intro.html  # #59: the saved page agrees with the saved paragraphs
 again = fetch.fresh(f"{fetch.CHURCH}/study/scriptures/bd/introduction?lang=eng")  # #70: the one-time re-read reads it the same way
 assert again.paras == intro.paras and again.html == intro.html, again.paras
+
+# Come, Follow Me (#75): every page of each manual's contents (an appendix's own pages too) but the ones about running
+# Primary or a class, credited to the Church, a lesson dated by its week's first day (the first week starts the year
+# before), other pages by the manual's year; a page saved already is skipped, and empty contents stop the run.
+cfm = "/manual/come-follow-me-for-home-and-church-new-testament-2027"
+real_cfm = fetch.COME_FOLLOW_ME
+fetch.COME_FOLLOW_ME = {cfm: ("New Testament", 2027)}
+lesson = lambda uri, title, text: (f'<html><title>{title}</title><main><article data-uri="{uri}"><div class="body-block">'
+                                   f'<p id="p1">{text}</p></div></article></main></html>')
+fetch.get = fake_site({
+    cfm: '<html><main><a href="/study/manual?lang=eng">Manuals</a>' + "".join(f'<a href="/study{cfm}/{p}?lang=eng">{p}</a>' for p in
+         ("00a", "01", "19", "31a", "54-appendix-b/009-learn", "55-appendix-c", "56-appendix-d", "02")) + "</main></html>",
+    f"{cfm}/02": lesson(f"{cfm}/02", "January 4–10. We Have Come to Worship Him: Matthew 2; Luke 2", "The wise men followed the star."),
+    f"{cfm}/00a": lesson(f"{cfm}/00a", "Conversion Is Our Goal", "The aim of gospel learning is deeper conversion to Jesus Christ."),
+    f"{cfm}/01": lesson(f"{cfm}/01", "December 28–January 3. “Be It unto Me According to Thy Word”: Matthew 1; Luke 1", "From a mortal perspective, it was impossible."),
+    f"{cfm}/19": lesson(f"{cfm}/19", "4May 6–12: “In the Strength of the Lord.” Mosiah 7–10", "King Limhi and his people were in bondage."),
+    f"{cfm}/31a": lesson(f"{cfm}/31a", "Thoughts to Keep in Mind: Reading the Epistles", "The epistles are letters to the early Saints."),
+    f"{cfm}/54-appendix-b/009-learn": lesson(f"{cfm}/54-appendix-b/009-learn", "September: Heavenly Father Will Help Me Learn and Grow", "Children can learn line upon line."),
+    f"{cfm}/55-appendix-c": lesson(f"{cfm}/55-appendix-c", "For Primary—Instructions for Singing Time and the Children’s Sacrament Meeting Presentation", "Plan the songs."),
+    f"{cfm}/56-appendix-d": lesson(f"{cfm}/56-appendix-d", "Appendix D: For Aaronic Priesthood Quorums and Young Women Classes—Meeting Agenda", "Open with prayer."),
+})
+found = list(fetch.come_follow_me({f"{cfm}/02"}))  # lesson 2 saved already
+fetch.COME_FOLLOW_ME = real_cfm
+assert [u.rsplit("/", 1)[1] for u, _ in found] == ["00a", "01", "19", "31a", "009-learn", "55-appendix-c", "56-appendix-d"], found
+assert found[5][1] is None and found[6][1] is None  # read, marked seen, not saved
+kept = {u.rsplit("/", 1)[1]: hit for u, hit in found if hit}
+assert {k: (h[3], h[4]) for k, h in kept.items()} == {
+    "00a": ("Come, Follow Me—New Testament 2027, Conversion Is Our Goal", "2027"),
+    "01": ("Come, Follow Me—New Testament 2027, December 28–January 3. “Be It unto Me According to Thy Word”: Matthew 1; Luke 1", "2026-12-28"),
+    "19": ("Come, Follow Me—New Testament 2027, May 6–12: “In the Strength of the Lord.” Mosiah 7–10", "2027-05-06"),
+    "31a": ("Come, Follow Me—New Testament 2027, Thoughts to Keep in Mind: Reading the Epistles", "2027"),
+    "009-learn": ("Come, Follow Me—New Testament 2027, September: Heavenly Father Will Help Me Learn and Grow", "2027"),
+}, {k: (h[3], h[4]) for k, h in kept.items()}
+assert {h[:3] for h in [(tuple(h[0]), h[1], h[2]) for h in kept.values()]} == {(("church",), "The Church of Jesus Christ of Latter-day Saints", "Come, Follow Me")}
+assert fetch.lesson_date("December 22–28: “The Matchless Gift of God’s Divine Son”: Christmas", 2025) == "2025-12-22"  # December, same year
+assert fetch.lesson_date("December 30–January 5: “The Promised Restoration Goes Forward”", 2025) == "2024-12-30"
+assert fetch.lesson_date("March 30–April 5. “He Will Swallow Up Death in Victory”: Easter", 2026) == "2026-03-30"
+fetch.get = fake_site({cfm: '<html><main><a href="/study/manual?lang=eng">Manuals</a></main></html>'})
+fetch.COME_FOLLOW_ME = {cfm: ("New Testament", 2027)}
+try:
+    list(fetch.come_follow_me(set()))
+    raise AssertionError("a manual's contents with no pages must stop the run")
+except ValueError:
+    pass
+fetch.COME_FOLLOW_ME = real_cfm
 fetch.get = fake_site({"/scriptures/bd": '<html><main><a href="/study/scriptures/study-helps?lang=eng">Study Helps</a></main></html>'})
 try:
     list(fetch.bible_dictionary(set()))
@@ -288,7 +333,7 @@ assert search_passages(con, "joy", ["dallin-h-oakes"]).startswith("Unknown speak
 byu_only = search_passages(con, "repentance joy", None, sources=["byu speeches"])
 assert "BYU Speeches" in byu_only and "General Conference" not in byu_only, byu_only
 assert search_passages(con, "joy", None, sources=["Conference"]) == (
-    "Unknown source: Conference. Sources: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, Bible Dictionary.")
+    "Unknown source: Conference. Sources: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me.")  # semicolons: one name has a comma (#75)
 # Date ranges are inclusive and work on both stored forms (Oaks: 2025-10, Eyring: 1990-01-01).
 def speakers_found(**dates):
     found = search_passages(con, "repentance joy", ["dallin-h-oaks", "henry-b-eyring"], **dates)
@@ -443,7 +488,7 @@ assert roster_and_others.endswith("\n\nOther General Conference speakers since A
 # The Church's own essays: a section of their own at the end, and a source of their own.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Race and the Priesthood", "The Church disavows the theories advanced in the past about race and priesthood.", "church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "2013-12", "https://www.churchofjesuschrist.org/study/manual/gospel-topics-essays/race-and-the-priesthood?lang=eng", "p1"))
 with_church = server.speaker_list(con)
-assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned publications: Gospel Topics essays, Saints, the General Handbook and the Bible Dictionary):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
+assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned publications: Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
 # A speaker collected only for a popular BYU speech (issue #27) gets a section of their own, before the Church's.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Wrestling with Comparisons", "Comparison steals the joy the Savior offers each of us.", "j-b-haws", "J.B. Haws", "BYU Speeches", "2019-05-07", "https://speeches.byu.edu/talks/j-b-haws/wrestling-with-comparisons/", "p1"))
 with_popular = server.speaker_list(con)
@@ -454,7 +499,9 @@ assert server.speaker_list(con).endswith("(slug: church): 1 Gospel Topics essay 
 for n in (1, 2):  # #57: "entries", where "essay" still takes a plain s
     con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (f"Bible Dictionary, E{n}", "An entry.", "church", "The Church of Jesus Christ of Latter-day Saints", "Bible Dictionary", "2025", f"https://www.churchofjesuschrist.org/study/scriptures/bd/e{n}?lang=eng", "p1"))
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Essay 2", "An essay.", "church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "2014-10", "https://x/essay2", "p1"))
-assert server.speaker_list(con).endswith("(slug: church): 2 Bible Dictionary entries and 2 Gospel Topics essays and 1 Saints chapter"), server.speaker_list(con)[-200:]
+con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Come, Follow Me—New Testament 2027, L", "A lesson.", "church", "The Church of Jesus Christ of Latter-day Saints", "Come, Follow Me", "2027-01-04", "https://x/cfm1", "p1"))
+assert server.speaker_list(con).endswith("(slug: church): 2 Bible Dictionary entries and 1 Come, Follow Me lesson and 2 Gospel Topics essays and 1 Saints chapter"), server.speaker_list(con)[-200:]
+con.execute("DELETE FROM passages WHERE url = 'https://x/cfm1'")
 con.execute("DELETE FROM passages WHERE source = 'Bible Dictionary' OR url = 'https://x/essay2'")
 essays_only = search_passages(con, "race priesthood", None, sources=["gospel topics essays"])
 
@@ -532,6 +579,9 @@ assert server.credit("dale-g-renlund", "Dale G. Renlund", "Lifelong Conversion",
 assert server.credit("jeffrey-r-holland", "Jeffrey R. Holland", "T", "General Conference", "2024-04", "https://l").startswith("— **Jeffrey R. Holland (died 2025)**, *T*")
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Saints, Volume 1, Chapter 36: “Incline Them to Gather”", "Saints", "2018-09", "https://l") == (
     "— *Saints*, Volume 1, Chapter 36: “Incline Them to Gather”, September 2018 · [Source](https://l)")
+assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Come, Follow Me—New Testament 2027, January 4–10. We Have Come to Worship Him", "Come, Follow Me", "2027-01-04", "https://l") == (
+    "— *Come, Follow Me*—New Testament 2027, January 4–10. We Have Come to Worship Him, January 2027 · [Source](https://l)")  # #75: the work named once
+assert "Come, Follow Me is a study guide" in server.ANSWER and "Come, Follow Me is a study guide" in server.HOW_TO_ANSWER and "; Bible Dictionary; Come, Follow Me." in server.FILTERS
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Bible Dictionary, Atonement", "Bible Dictionary", "2025", "https://l") == (
     "— *Bible Dictionary*, Atonement, 2025 · [Source](https://l)")  # #57: the work named once
 assert all("Bible Dictionary is a study aid, never scripture or doctrine" in t for t in (server.ANSWER, server.HOW_TO_ANSWER)) and "Bible Dictionary" in server.FILTERS
@@ -1190,11 +1240,12 @@ fetch.get = real_get
 # 11: the update loop. A failing source leaves the week unchecked, so the next start tries again; a listing it read
 # that isn't recent is remembered.
 old_speech = "https://speeches.byu.edu/talks/gordon-b-hinckley/an-old-speech/"
+ran = []  # sources a full run reached
 fakes = dict(scriptures=lambda seen: iter(()), conference=lambda slug, done: iter(()),
              byu=lambda slug, done: iter([("BYU Speeches", "An Old Speech", "1995-01-10", old_speech, fetch.Reading([("p1", "A speech given long before 2000 about faith.")]))] if slug == "gordon-b-hinckley" and old_speech not in done else []),
              update_handbook=lambda con: 0,
              conference_tocs=lambda seen: iter([("/general-conference/2020/04", None)]), magazines=lambda seen: iter(()),
-             essays=lambda seen: iter(()), saints=lambda seen: iter(()), bible_dictionary=lambda seen: iter(()), popular_byu=lambda done: iter(()),
+             essays=lambda seen: iter(()), saints=lambda seen: iter(()), bible_dictionary=lambda seen: iter(()), come_follow_me=lambda seen: ran.append("come_follow_me") or iter(()), popular_byu=lambda done: iter(()),
              reread=lambda con: True, meanings_step=lambda con: None)
 def broken(seen):
     raise urllib.error.HTTPError("https://x", 500, "test", None, None)
@@ -1215,6 +1266,7 @@ with closing(connect()) as mc:
 fetch.broadcasts = lambda seen: iter(())
 fetch.main()
 assert fetch.CHECKED.exists(), "a clean full run marks the week checked"
+assert ran == ["come_follow_me", "come_follow_me"], ran  # #75: each full run reads Come, Follow Me
 for name, fn in real_fns.items():
     setattr(fetch, name, fn)
 sys.argv = real_argv

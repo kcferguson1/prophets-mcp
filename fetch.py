@@ -832,6 +832,55 @@ def saints(seen: set[str]):
                         f"{CHURCH}/study{uri}?lang=eng", read_talk(body))
 
 
+# Come, Follow Me—For Home and Church (#75): one manual a year, for the year's book of scripture. Add next year's here:
+# its contents page address and (book, year). Each is read once, like Saints.
+COME_FOLLOW_ME = {
+    "/manual/come-follow-me-for-home-and-church-book-of-mormon-2024": ("Book of Mormon", 2024),
+    "/manual/come-follow-me-for-home-and-church-doctrine-and-covenants-2025": ("Doctrine and Covenants", 2025),
+    "/manual/come-follow-me-for-home-and-church-old-testament-2026": ("Old Testament", 2026),
+    "/manual/come-follow-me-for-home-and-church-new-testament-2027": ("New Testament", 2027),
+}
+ORGANIZING = re.compile(r"Singing Time|Meeting Agenda")  # appendices about running Primary or a class, not teaching
+MONTH_NAMES = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+WEEK = re.compile(rf"({'|'.join(MONTH_NAMES)}) (\d{{1,2}})\s*[–-]\s*(?:({'|'.join(MONTH_NAMES)}) )?\d")
+
+
+def lesson_date(title: str, year: int) -> str:
+    """A lesson's date, the first day of its week ("January 4–10. …" in 2027 is 2027-01-04; the first lesson,
+    "December 28–January 3", starts in the year before), or the manual's year for a page without a week."""
+    week = WEEK.match(title)
+    if not week:
+        return str(year)
+    month = MONTH_NAMES.index(week[1]) + 1
+    start = year - 1 if month == 12 and week[3] == "January" else year
+    return f"{start}-{month:02}-{int(week[2]):02}"
+
+
+def come_follow_me(seen: set[str]):
+    """The Come, Follow Me manuals' lessons, introductions and appendices for parents and Primary, credited to the
+    Church (#75). Yields (uri to mark seen, record or None)."""
+    for contents, (book, year) in COME_FOLLOW_ME.items():
+        listing = get(f"{CHURCH}/study{contents}?lang=eng")
+        main = re.search(r"<main\b.*</main>", listing, re.S)
+        pages = dict.fromkeys(re.findall(rf'href="/study({re.escape(contents)}/[^"?#]+)', main[0] if main else ""))
+        if not pages:  # the layout changed: stop loudly rather than find nothing
+            raise ValueError(f"no lessons on {contents}")
+        for uri in pages:
+            if uri in seen:
+                continue
+            data = page(uri)
+            if not data:
+                continue
+            title = " ".join(data["meta"]["title"].split())
+            title = re.sub(rf"^\d+(?=(?:{'|'.join(MONTH_NAMES)}) )", "", title)  # the Church's title "4May 6–12: …" (2024)
+            if ORGANIZING.search(title):
+                yield uri, None
+                continue
+            body, _ = citation_lines(data["content"]["body"])  # as fresh() reads it again
+            yield uri, ([CHURCH_SLUG], CHURCH_NAME, "Come, Follow Me", f"Come, Follow Me—{book} {year}, {title}",
+                        lesson_date(title, year), f"{CHURCH}/study{uri}?lang=eng", read_talk(body))
+
+
 BIBLE_DICTIONARY = "/scriptures/bd"
 BIBLE_DICTIONARY_DATE = "2025"  # its introduction: "© 2013, 2025", the year of its latest revision (#57)
 
@@ -1251,7 +1300,7 @@ def main():
         seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
         saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
         seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}
-        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary):
+        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me):
             print(source.__name__.capitalize())
             try:
                 for uri, hit in source(seen):

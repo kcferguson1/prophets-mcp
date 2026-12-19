@@ -1323,4 +1323,20 @@ if os.path.exists(saved):
             missing.append(f"{url}: {sorted(unresolved)}")
     assert not problems, f"{len(problems)} saved pages read wrong:\n" + "\n".join(problems)
     print(f"  checked {len(pages)} saved pages" + (f"; {len(missing)} have markers with no footnote:\n    " + "\n    ".join(missing) if missing else ""))
+
+# README: every #link in it, and every link into it from .github (the access-request workflow sends people to Step 3),
+# lands on a heading (GitHub's slug: lowercase, punctuation dropped, spaces to hyphens) or an <a id>.
+HERE = os.path.dirname(os.path.abspath(__file__))
+readme = open(os.path.join(HERE, "README.md"), encoding="utf-8").read()
+prose = re.sub(r"^```.*?^```", "", readme, flags=re.S | re.M)  # a "## " line inside a code sample is not a heading
+targets = {re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", prose, re.M)}
+targets |= set(re.findall(r'<a id="([^"]+)"', readme))
+links = {("README.md", a) for a in re.findall(r"\]\(#([^)\s]+)\)", prose)}
+for folder, _, files in os.walk(os.path.join(HERE, ".github")):
+    for f in files:
+        path = os.path.join(folder, f)
+        links |= {(os.path.relpath(path, HERE), a) for a in re.findall(r"prophets-mcp/?#([\w-]+)", open(path, encoding="utf-8").read())}
+assert any(where != "README.md" for where, _ in links), "no .github link into the README found: the access-request workflow's Step 3 link moved?"
+broken = sorted(f"{where}: #{a}" for where, a in links if a not in targets)
+assert not broken, "README links that land on no heading or <a id>:\n" + "\n".join(broken)
 print("ok")

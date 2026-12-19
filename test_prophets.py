@@ -1151,6 +1151,10 @@ assert echoed.post("/", content=call, headers={"Authorization": "Bearer k"}).tex
 assert server.called(call.encode()) == 'search {"query": "temple"}'
 assert server.called(b'[{"method":"initialize"},{"method":"notifications/initialized"}]') == "initialize; notifications/initialized"
 assert server.called(b"not json") == "unreadable request (8 bytes)"
+forged = server.called('{"method":"tools/call","params":{"name":"x\\n2026-01-01 INFO: fake\\u2028\\u0085"}}'.encode())
+assert forged.isprintable() and forged.startswith("x\\n2026"), forged  # line breaks show as \n, never start a new line
+deep = b'{"a":' * 100_000 + b"1" + b"}" * 100_000  # too deep to read: logged as unloggable, still handed on whole
+assert echoed.post("/", content=deep, headers={"Authorization": "Bearer k"}).content == deep
 
 # Apostles back to 2000 (#55). Speaker pages link with ?lang=eng now; a talk before a speaker's start isn't fetched.
 asked = []

@@ -1152,7 +1152,7 @@ fakes = dict(scriptures=lambda seen: iter(()), conference=lambda slug, done: ite
              byu=lambda slug, done: iter([("BYU Speeches", "An Old Speech", "1995-01-10", old_speech, fetch.Reading([("p1", "A speech given long before 2000 about faith.")]))] if slug == "gordon-b-hinckley" and old_speech not in done else []),
              update_handbook=lambda con: 0,
              conference_tocs=lambda seen: iter([("/general-conference/2020/04", None)]), magazines=lambda seen: iter(()),
-             essays=lambda seen: iter(()), saints=lambda seen: iter(()), popular_byu=lambda done: iter(()),
+             essays=lambda seen: iter(()), saints=lambda seen: iter(()), bible_dictionary=lambda seen: iter(()), popular_byu=lambda done: iter(()),
              reread=lambda con: True, meanings_step=lambda con: None)
 def broken(seen):
     raise urllib.error.HTTPError("https://x", 500, "test", None, None)
@@ -1161,6 +1161,9 @@ real_fns = {name: getattr(fetch, name) for name in [*fakes, "broadcasts"]}
 for name, fn in {**fakes, "broadcasts": broken}.items():
     setattr(fetch, name, fn)
 real_argv, sys.argv = sys.argv, ["fetch.py"]
+def offline(url):  # #62: a source added without a fake above fails here instead of downloading the real site
+    raise AssertionError(f"the update loop test reached the network: {url}")
+real_get, fetch.get = fetch.get, offline
 fetch.CHECKED.unlink(missing_ok=True)
 fetch.main()
 assert not fetch.CHECKED.exists(), "a failed source must not mark the week checked"
@@ -1173,6 +1176,7 @@ assert fetch.CHECKED.exists(), "a clean full run marks the week checked"
 for name, fn in real_fns.items():
     setattr(fetch, name, fn)
 sys.argv = real_argv
+fetch.get = real_get
 
 saved = os.path.join(os.path.dirname(os.path.abspath(fetch.__file__)), "prophets.db")
 if os.path.exists(saved):

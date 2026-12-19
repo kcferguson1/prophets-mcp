@@ -2,16 +2,16 @@
 
 # The Prophets and Apostles MCP
 
-**The words of the prophets, apostles and general officers of The Church of Jesus Christ of Latter-day Saints (LDS), exactly as they spoke them, in an MCP server.**
+**Let your AI app look up what Church leaders really said, word for word, with a link to every quote.**
 
-Every talk, devotional, magazine article and BYU speech by the First Presidency, the Quorum of the Twelve, and the Relief Society, Young Women and Primary general presidencies, plus the apostles who served since 2000 (their talks from 2000 on), plus every General Conference talk since April 2021, whoever gave it, and those speakers' BYU speeches, the Church's own Gospel Topics essays, its four-volume history Saints, the General Handbook and the Bible Dictionary, and the most-viewed BYU speeches by other Church leaders and BYU faculty. The standard works come with it, verse by verse, along with every talk's footnotes and the scriptures it cites.<br>
-Add it to Claude, Cursor or Codex. Every answer quotes its source exactly and links to it.
+It holds talks, speeches and articles by the prophets, apostles and other leaders of The Church of Jesus Christ of Latter-day Saints, plus the scriptures, Saints, the Gospel Topics essays, the General Handbook and the Bible Dictionary.<br>
+It works with Claude, Cursor and Codex.
 
-[Highlights](#highlights) · [Use it](#use-it-in-a-few-minutes) · [How it works](#how-it-works) · [FAQ](#faq) · [Speakers](#prophets-and-apostles) · [Scriptures](#scriptures) · [Content](#content)
+[Get started](#get-started) · [Ask it things](#ask-it-things) · [What's inside](#whats-inside) · [Tools](#tools) · [How it works](#how-it-works) · [FAQ](#faq) · [Who's included](#whos-included)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f6feb.svg)](LICENSE)
-[![Speakers](https://img.shields.io/badge/speakers-27%20%2B%20162-202020.svg)](#prophets-and-apostles)
-[![Talks](https://img.shields.io/badge/talks%20%26%20articles-2%2C169-202020.svg)](#prophets-and-apostles)
+[![Speakers](https://img.shields.io/badge/speakers-213-202020.svg)](#whos-included)
+[![Talks](https://img.shields.io/badge/talks%20%26%20articles-4%2C508-202020.svg)](#whats-inside)
 [![Self-check](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml)
 [![MCP](https://img.shields.io/badge/MCP-stdio-4a4a4a.svg)](https://modelcontextprotocol.io)
 
@@ -19,45 +19,97 @@ Add it to Claude, Cursor or Codex. Every answer quotes its source exactly and li
 
 ---
 
-## Highlights
+## What is this?
 
-- **Exact words, never rewritten.** Every result is a paragraph exactly as it was spoken or published, with the speaker, title, date and a link that jumps straight to that paragraph on the Church's website.
-- **Search that understands what you mean.** Ask in your own words ("when prayers seem unanswered") and it also finds paragraphs that say it differently. Topic words still work ("repentance" also finds "repenting"), as do exact phrases in quotes and filters by speaker, date range or source (General Conference, BYU Speeches, Church broadcasts, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints).
-- **Whole talks, numbered.** `get_talk` returns a talk paragraph by paragraph (¶1, ¶2…), so you can read around any quote.
-- **Whole conferences.** `list_talks` lists a General Conference's talks in the order they were given. Every speaker's talk is there from April 2021 on.
-- **Footnotes.** Each passage shows its footnotes, so you can see when a speaker is quoting someone else, and who.
-- **Scriptures and citations.** Look up any verse, see how many talks cite it, and find the very paragraphs that do (`cites="Moroni 10:4"`).
-- **Living voices first.** Leaders who have died are marked, as in "Russell M. Nelson (died 2025)", so current teaching can come first.
-- **Always current.** New talks arrive on their own every week, and a self-check runs on every change.
-- **On your computer.** The talks are downloaded to your own machine. Nothing is hosted, and the repo holds only code.
+When you ask an AI app about the Church, it answers from memory. Memory can mix up words, or who said them.
 
-## Use it in a few minutes
+This project gives your AI app a library to look things up in. The library is one file on your computer, called `prophets.db`. It holds the exact words from the Church's website and BYU Speeches.
 
-You need [uv](https://docs.astral.sh/uv/), the Python package manager.
+When you ask a question, the AI app searches the library first. Then it answers with real quotes and a link to each one, so you can check every word yourself.
+
+**Why you'll like it:**
+
+- **Exact words.** Every quote is copied straight from the source, never rewritten.
+- **A link for every quote.** Each link jumps to the very paragraph on the Church's website.
+- **Search by meaning.** Ask in your own words, like *"when prayers seem unanswered"*. It also finds paragraphs that say the same thing in other words.
+- **Footnotes.** You can see when a speaker is quoting someone else, and who.
+- **Scriptures.** Look up any verse, and see which talks quote it.
+- **Living leaders first.** Leaders who have died are marked, like "Russell M. Nelson (died 2025)", so today's teaching comes first.
+- **Stays current.** New talks arrive on their own every week.
+- **Private.** Everything stays on your own computer.
+
+## Get started
+
+There are four steps. The fastest way skips the long download by using a ready-made copy of the library.
+
+### Step 1: Install two free tools
+
+- [**uv**](https://docs.astral.sh/uv/) runs this project's Python code.
+- [**GitHub CLI**](https://cli.github.com) (the `gh` command) downloads the ready-made library. You only need it for Option A below.
+
+### Step 2: Get the code
+
+Open a terminal and run:
 
 ```bash
 git clone https://github.com/kcferguson1/prophets-mcp.git
 cd prophets-mcp
 uv sync
-uv run fetch.py      # downloads every talk into prophets.db (about an hour the first time, then about 20 minutes on meanings; rerun any time, it skips what's saved)
 ```
 
-Then add a server from inside the folder. Leave out `--speaker` to get every speaker in one server.
+<a id="setting-up-on-another-computer"></a>
+
+### Step 3: Get the library
+
+Do this **before** Step 4. When the server starts for the first time, it makes an empty library, and the download never replaces a library that's already there.
+
+#### Option A: Download the ready-made library (fastest, a few minutes) ⭐
+
+The whole library, already built: about 128 MB to download.
+
+1. **Ask for access.** [Fill in the access request](https://github.com/kcferguson1/prophets-mcp/issues/new?template=access-request.yml) while signed in to the GitHub account you'll use. You agree to keep the copy to your own personal, noncommercial use. You're approved automatically, read-only, in a minute or two.
+2. **Accept the invitation.** GitHub emails you an invitation. Accept it within 7 days.
+3. **Sign in to GitHub on your computer** (once):
+
+   ```bash
+   gh auth login
+   ```
+
+4. **Download the library:**
+
+   ```bash
+   uv run fetch.py --restore
+   ```
+
+That's it. The download checks the copy before using it. The next weekly update adds anything newer than your copy. The meaning model (64 MB) downloads itself the first time you search.
+
+Someone gave you a copy as a file? Use it instead: `uv run fetch.py --restore prophets.db.gz` (a `.db` file works too).
+
+#### Option B: Build the library yourself (a few hours)
 
 ```bash
-# Claude Code: everyone
+uv run fetch.py
+```
+
+This visits the Church's website and BYU Speeches and saves everything itself. It takes a few hours the first time. You can stop it and run it again any time; it skips what's already saved. You can use the server while it works.
+
+### Step 4: Connect it to your AI app
+
+Run these from inside the `prophets-mcp` folder.
+
+**Claude Code**
+
+```bash
 claude mcp add --scope user prophets -- uv run --directory "$PWD" server.py
-
-# Claude Code: one speaker
-claude mcp add johnson -- uv run --directory "$PWD" server.py --speaker camille-n-johnson
 ```
 
+**Codex**
+
 ```bash
-# Codex
 codex mcp add prophets -- uv run --directory "$PWD" server.py
 ```
 
-In **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`) and **Cursor** (`~/.cursor/mcp.json`), add it with the folder's full path:
+**Claude Desktop and Cursor.** Add this to the settings file, using your folder's full path. In Claude Desktop the file is `~/Library/Application Support/Claude/claude_desktop_config.json`; in Cursor it's `~/.cursor/mcp.json`.
 
 ```json
 {
@@ -70,76 +122,99 @@ In **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_conf
 }
 ```
 
-Then just ask:
+Then restart the app.
+
+**Just one speaker.** Add `--speaker` and a slug (a short name from [Who's included](#whos-included)) to make a server for that one person:
+
+```bash
+claude mcp add johnson -- uv run --directory "$PWD" server.py --speaker camille-n-johnson
+```
+
+## Ask it things
+
+Just ask your AI app, the way you'd ask a person:
 
 - *"What has Sister Camille N. Johnson taught about finding relief in Jesus Christ?"*
 - *"What were the main themes of the October 2026 general conference?"*
 - *"What does Moroni 10:4-5 say, and which talks cite it?"*
 - *"Which Book of Mormon verses talk about charity?"*
+- *"What does the General Handbook say about ministering?"*
+- *"What does the Bible Dictionary say about faith?"*
+- *"What's new in the prophets MCP?"*
 
-**ChatGPT** only connects to MCP servers at a public HTTPS address. `PROPHETS_TOKENS="key1 key2" uv run server.py --http` serves the same tools over streamable HTTP at `/mcp` on `$PORT`, answering only requests that send `Authorization: Bearer` with one of those keys (one per invitee); without `PROPHETS_TOKENS` it won't start. There's no public server yet.
+The server tells your AI app to use it for every question about the Church's teachings, scriptures, history, leaders or practices. It also tells the app to answer only from what it finds, and to say so when it finds nothing.
 
-### Staying up to date
+## Keeping it up to date
 
-New talks arrive on their own, weekly. A running server checks when it starts and then once a day; when the last full check is more than 7 days old, it runs `fetch.py` in the background and keeps answering while it works. Only one update runs at a time, even with several servers open or while you run `fetch.py` yourself; a second one says so and exits. Progress goes to `prophets-update.log`, with a start line and a count of new talks for each run.
+**It updates itself.** While your AI app is open, the server checks once a day. If it's been more than a week since the last full update, it downloads anything new in the background. You can keep asking questions while it works.
 
-To see what arrived, ask *"What's new in the prophets MCP?"* The `whats_new` tool lists each talk an update added, when it was added, and when the last update finished.
+- **See what's new:** ask *"What's new in the prophets MCP?"*
+- **Update right now:** run `uv run fetch.py`.
+- **Get new speakers or features:** run `git pull`. The next update catches up on its own.
+- **See what an update did:** open `prophets-update.log`. Lines that start with `!` are pages it couldn't read.
 
-To update right away, run `uv run fetch.py`. When the roster changes, run `git pull` to get the new speaker list.
+Only one update runs at a time. If you start a second one, it says so and stops.
 
-### Setting up on another computer
+### Copy the library to another computer
 
-If one computer already has `prophets.db`, copy it rather than downloading everything again. Copies live in a **private** repository, never this public one: the talks are © Intellectual Reserve, Inc. and Brigham Young University for personal, noncommercial use, so anyone given a copy agrees to keep it to their own personal, noncommercial use.
+If one of your computers already has the library, you can upload a copy and download it on the other one (Option A in Step 3).
 
 On the computer that has it:
 
 ```bash
-uv run fetch.py --snapshot      # uploads a compressed copy (about 106 MB) to the private data repo; keeps the 3 newest
+uv run fetch.py --snapshot
 ```
 
-On the new computer, after `git clone` and `uv sync`, and **before** adding the server (its first start creates an empty database):
+This uploads a compressed copy (about 128 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
 
-```bash
-gh auth login                               # once, with a GitHub account that can read the data repo
-uv run fetch.py --restore                   # the newest copy
-uv run fetch.py --restore prophets.db.gz    # or a copy someone gave you (.db or .db.gz)
-```
+The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never in this public one. To use a different repo, set `PROPHETS_DATA_REPO`.
 
-Don't have access to the copies? [Request access](https://github.com/kcferguson1/prophets-mcp/issues/new?template=access-request.yml) from the GitHub account you'll use; it's approved automatically, read-only, once you agree to the personal, noncommercial terms.
+## What's inside
 
-Restore checks the copy and never overwrites an existing `prophets.db`. The data repo is `prophets-mcp/prophets-mcp-data`; set `PROPHETS_DATA_REPO` to use another. The next update adds anything newer than the copy, and the meaning model downloads itself on first use.
-
-### Upgrading
-
-After a `git pull`, the next update catches up on its own:
-
-- **Footnotes and citations.** The first time, the server downloads every saved talk once more in the background (about 2,300 requests, 20–40 minutes) to keep each talk's footnotes, the verses it cites and its page. Search, `get_talk` and the lists keep working the whole time; `whats_new` shows "Citation data is still being built: N of M talks done" until it finishes, and if it's stopped, the next update goes on where it left off. A few older talks' ¶ numbers may shift by one or two; talk IDs never change.
-- **Meaning search.** The server notices that meanings are missing and fills them in on its own, in the background (about 20 minutes, once). Search keeps working on words alone until then.
-- **Every speaker since April 2021.** The next full update reads each General Conference from April 2021 on once more and adds the talks by speakers off the roster (about 200 talks, a few minutes).
-
-### Tools
-
-| Server | Tool | What it does |
+| What | How many | Notes |
 |---|---|---|
-| One speaker (`--speaker <slug>`) | `search(query, limit, from_date?, to_date?, sources?, cites?)` | Searches that speaker's talks and returns passages in their own words, each with its paragraph number, talk ID, title, date, source link and footnotes |
-| | `list_talks(from_date?, to_date?, sources?)` | Lists that speaker's talks and speeches, newest first, each with its talk ID |
-| | `whats_new(days)` | Lists that speaker's talks added by updates in the last `days` days (default 30) |
-| Everyone (no `--speaker`) | `search(query, speakers?, limit, from_date?, to_date?, sources?, cites?)` | Searches every speaker, or only the slugs you list |
-| | `related(talk, paragraph, limit?, sources?)` | Finds up to 6 passages from other talks that say much the same as one paragraph, across speakers, sources and decades, closest first, at most one per talk |
-| | `list_speakers()` | Lists the roster with callings and talk counts, then every other General Conference speaker since April 2021, each with the slug to search by |
-| | `list_talks(speaker?, from_date?, to_date?, sources?)` | Lists one speaker's talks, or everyone's in a date range: `from_date` and `to_date` `2026-10` with `sources` General Conference lists that conference's talks in the order given. At most 250 at a time |
-| | `whats_new(days, speaker?)` | Lists talks added by updates in the last `days` days (default 30), and when the last update finished |
-| Both | `get_talk(talk, start?, end?)` | Returns a talk's full text as numbered paragraphs, each with its footnotes, by talk ID or source link, about 5,000 words per call (a one-speaker server opens only that speaker's talks) |
-| | `search_scriptures(query, volume?, limit)` | Searches the standard works, or one volume (`ot`, `nt`, `bofm`, `dc-testament`, `pgp`), and returns verses with a link to each |
-| | `get_verses(reference, context?)` | Returns the exact text of a reference like `Moroni 10:4-5`, `D&C 121:7` or `Alma 32` (a whole chapter); `context` (0–10) adds verses before and after, within the chapter. After the verses, how many talks cite each one |
+| General Conference talks | 1,447 | The roster's talks from every year, plus every speaker's talks since April 2021 |
+| Bible Dictionary entries | 1,275 | A study aid, not scripture or official doctrine |
+| Ensign articles | 513 | 1971–2020 |
+| New Era articles | 379 | 1971–2020 |
+| BYU speeches | 353 | Devotionals and forums |
+| Saints chapters | 168 | The Church's four-volume history |
+| Liahona articles | 121 | 2021 on |
+| Church broadcasts | 104 | Devotionals and other broadcasts |
+| For the Strength of Youth articles | 95 | 2021 on |
+| General Handbook chapters | 39 | Kept current: changed chapters are replaced |
+| Gospel Topics essays | 14 | The Church's essays on doctrine and history |
+| **Total** | **4,508** | |
+| Scripture verses | 42,033 | All the standard works |
+| Citations | 98,209 | Places where a paragraph points to a verse |
 
-**Search filters.** Put a phrase in double quotes to match those exact words in order: `"faith in Jesus Christ" repentance`. Capitals, punctuation, accents and straight or curly apostrophes don't matter. `from_date` and `to_date` are inclusive and take `2015`, `2015-04` or `2015-04-12`. `sources` takes any of General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints. `cites` takes one scripture reference (`Moroni 10:4`, `Moroni 10:3-5`, or `Alma 32` for the whole chapter) and keeps only paragraphs that cite it, each with a `Cites:` line saying where (`Moroni 10:4 (footnote 3)`); with no `query`, the newest come first.
+Counts are from December 2026. They grow every week.
 
-**Result order and answers.** Search picks the best matches, with no one kind of source filling more than half the list unless you ask for that kind with `sources`, then lists them highest authority first: the First Presidency and the Quorum of the Twelve (living, then those who have died), then other Church leaders, then BYU faculty and staff and the Church's own publications (the Gospel Topics essays and Saints). Each result names its level and carries a ready-made credit line (speaker, title, source, month and year, link), so quotes are credited the same way every time. The server also tells your AI app to use it for any question about the Church's teachings, scriptures, history, leaders or practices, and to answer only from what it finds, but not as a list: to let the question shape the answer, connect sources (`related` finds the same idea in other talks, sources and decades), retell a story with its key line quoted, and write mostly in its own words, each point linked to its source, quoting only a few key lines exactly.
+## Tools
 
-**Footnotes and citations.** Each passage lists its footnotes (cut at 60 words); `get_talk` shows them in full under each paragraph. A citation is a paragraph pointing at a verse, in its text or its footnote. Counts come from scripture links and references in talks and their footnotes; a verse quoted without a reference isn't counted. A whole-chapter citation (such as John 1) doesn't count toward any one verse. Counts cover every talk collected: the roster's talks from every source, and everyone's General Conference talks since April 2021.
+The server gives your AI app these tools. You don't call them yourself; the app does.
 
-### What an answer looks like
+| Tool | What it does |
+|---|---|
+| `search` | Finds paragraphs about a topic. Can narrow to certain speakers, dates or sources, or to paragraphs that cite one verse. |
+| `related` | Takes one paragraph and finds up to 6 paragraphs in other talks that say much the same thing. |
+| `get_talk` | Reads a whole talk, paragraph by paragraph (¶1, ¶2…), with its footnotes. |
+| `list_talks` | Lists talks by speaker or date. With a conference's month, lists its talks in the order given. |
+| `list_speakers` | Lists every speaker, with their calling, their slug and how many talks they have. |
+| `whats_new` | Lists what recent updates added, and when the last update finished. |
+| `search_scriptures` | Finds verses about a topic in the standard works. |
+| `get_verses` | Gives the exact words of a reference like `Moroni 10:4-5` or `Alma 32`, and how many talks cite each verse. |
+
+A one-speaker server (`--speaker`) has `search`, `list_talks`, `whats_new`, `get_talk`, `search_scriptures` and `get_verses`, all limited to that speaker's talks.
+
+**Search filters:**
+
+- **Exact words:** put a phrase in double quotes: `"faith in Jesus Christ" repentance`. Capitals, punctuation and accents don't matter.
+- **Dates:** `from_date` and `to_date` take `2015`, `2015-04` or `2015-04-12`. Both ends are included.
+- **Sources:** `sources` takes any of General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, Bible Dictionary.
+- **Verses:** `cites` takes one reference (`Moroni 10:4`, `Moroni 10:3-5`, or `Alma 32` for a whole chapter). It keeps only paragraphs that cite it, each with a `Cites:` line saying where.
+
+**What a search result looks like:**
 
 ```text
 ## 1. Clark G. Gilbert, "Come Home" ¶30
@@ -150,7 +225,13 @@ Source: https://www.churchofjesuschrist.org/study/general-conference/2026/04/15g
 Come home! Come home! Ye who are weary, come home!
 ```
 
-Conference links jump straight to the quoted paragraph. A leader who has died is marked wherever a name shows, as in "Russell M. Nelson (died 2025)". BYU links open the speech. ¶ numbers count the talk's own paragraphs (footnotes and captions aren't paragraphs), so pass the talk ID to `get_talk` to read around a passage.
+Each result also has a ready-made credit line (speaker, title, source, month and year, link), so every quote is credited the same way. Conference links jump straight to the quoted paragraph; BYU links open the speech. ¶ numbers count only the talk's own paragraphs, not footnotes or captions.
+
+**Result order.** Search picks the best matches. No one kind of source fills more than half the list, unless you ask for that kind with `sources`. Then results are listed by authority:
+
+1. The First Presidency and the Quorum of the Twelve (living leaders first, then those who have died)
+2. Other Church leaders
+3. BYU faculty and staff, and the Church's own publications (the Gospel Topics essays, Saints, the General Handbook and the Bible Dictionary)
 
 ## How it works
 
@@ -194,172 +275,146 @@ flowchart LR
 
 **In four steps:**
 
-1. **Download.** `fetch.py` visits the Church's website and BYU Speeches, reads each talk page, and keeps the exact words, paragraph by paragraph, along with the footnotes and every scripture each paragraph points to. Then it works out what each paragraph and verse means, as a list of numbers (see the FAQ). It does all this once, then checks for new talks every week.
-2. **Store.** Everything goes into one file on your computer, `prophets.db`. It's a SQLite database, which is a whole searchable library packed into a single file.
-3. **Serve.** `server.py` is the MCP server. It offers your AI app a set of tools (search, read a talk, look up a verse) that answer from that file.
-4. **Answer.** When you ask a question, your AI app calls those tools, gets back the real paragraphs with their links, and quotes them to you. The AI never has to remember a quote, so it can't misquote one.
-
-| Step | Command | Output |
-|---|---|---|
-| 1. Fetch | `uv run fetch.py [slug ...]` | `prophets.db`: every paragraph of every talk with its footnotes, citations and meaning, its title, date, source and link, and every verse of the standard works (`--meanings` only fills in missing meanings) |
-| 2. Check | `uv run test_prophets.py` | A self-check of the page reader, search, citations and updates, and a re-read of every saved page; it also runs on GitHub after every push |
-| 3. Serve | `uv run server.py [--speaker slug]` | An MCP server over stdio, ready for Claude, Cursor or Codex |
-| 4. Update | automatic, weekly | The server reruns step 1 in the background when the last full check is over 7 days old, checking at start and daily |
-
-- **Sources.** Everything comes from two official places. The Church's Gospel Library pages on churchofjesuschrist.org supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, and articles from the Liahona (2021 on), For the Strength of Youth (2021 on), Ensign and New Era (1971–2020), the Gospel Topics essays, the four volumes of Saints, the General Handbook and the Bible Dictionary, plus the Church's edition of the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
-- **Who spoke.** Each talk is matched to its speakers by the byline and the speaker recorded in the Church's own page data. Roster leaders are collected from every source; from April 2021 on, every General Conference speaker is collected too, under the speaker link the Church gives them, along with their BYU speeches (found under the same speaker link on BYU Speeches). Devotionals and magazines are listed by event and issue, so `uv run fetch.py <slug>` for one roster speaker covers only conference and BYU; a full run covers everything, including other speakers' BYU speeches.
-- **Search.** Two rankings are blended. SQLite's built-in full-text search (FTS5) ranks paragraphs by their words with BM25, a standard way to score how well text matches a question; Porter stemming means "repenting" also finds "repentance", and a matching talk title helps a passage rank. Meaning search ranks them by how close each paragraph's meaning is to the question's, so "dealing with anxiety and depression" finds President Eyring's paragraph on adversity, distress and fear, which names neither. Reciprocal rank fusion (RRF) merges the two: a paragraph gets points for ranking high on either list, so one high on both comes first. Quoted phrases and `cites` searches use words alone, since they ask for exact words or verses. Footnotes aren't searched, and at most two passages come from any one talk, so one long talk can't fill every result.
-- **Meanings.** [`fastembed`](https://github.com/qdrant/fastembed) runs a small open model, [`bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), on your own computer to turn each paragraph and verse into 384 numbers (an embedding). They're kept in `prophets.db` at one byte per number, about 45 MB in all; the model itself (64 MB) is downloaded once into a `models` folder beside it. If the model isn't there yet, search simply uses words alone.
-- **Footnotes and citations.** Church pages link each scripture to its exact verses; BYU speeches before 2010 type their references in parentheses, so those are read from the text and checked against the verses. Each talk's page is kept, compressed, so a future reader can re-read it without downloading it again ([ADR 0001](docs/adr/0001-keep-page-html-and-reread-talks.md)).
-- **Skipped on purpose.** The sustaining of Church officers, solemn assemblies, auditing reports and statistical reports are left out; they're procedure, not teaching. Magazine reprints and excerpts of conference talks are left out too, since the full talk is already there.
-
-### Files
-
-- [`fetch.py`](fetch.py) downloads the talks and scriptures and builds the database. Rerunning it skips talks and chapters already saved.
-- [`server.py`](server.py) is the MCP server, and it starts the weekly update. It's built on the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk).
-- [`test_prophets.py`](test_prophets.py) is the self-check.
-- [`GLOSSARY.md`](GLOSSARY.md) defines the project's words (talk, passage, footnote, citation, roster…), and [`CODING_STANDARDS.md`](CODING_STANDARDS.md) holds the rules every change is reviewed against.
+1. **Download.** `fetch.py` reads each page on the Church's website and BYU Speeches. It keeps the exact words, paragraph by paragraph, with the footnotes and every verse each paragraph points to. Then it works out what each paragraph means, as a list of numbers.
+2. **Store.** Everything goes into one file, `prophets.db`. It's a SQLite database: a whole searchable library packed into a single file.
+3. **Serve.** `server.py` is the MCP server. It gives your AI app tools (search, read a talk, look up a verse) that answer from that file.
+4. **Answer.** Your AI app calls those tools, gets back the real paragraphs with links, and quotes them to you. It never has to remember a quote, so it can't misquote one.
 
 ## FAQ
 
-**What is this, in one sentence?**
-It's a way to let an AI app like Claude look up exactly what Church leaders said, word for word, instead of guessing from memory.
-
 **What's an MCP server?**
-MCP (Model Context Protocol) is a standard way for an AI app to use outside tools. Think of it like adding an app to a phone: once it's connected, Claude can "open" this library and look things up whenever your question needs it.
+MCP (Model Context Protocol) is a standard way for an AI app to use outside tools. It's like adding an app to a phone: once it's connected, Claude can open this library and look things up.
 
 **Why not just ask Claude without it?**
-Claude learned from a huge amount of text, but it doesn't remember talks word for word, and it can mix up who said what. With this server, Claude reads the actual paragraph and gives you the link, so you can check every quote yourself.
-
-**Whose talks are in it?**
-Every talk, devotional, magazine article and BYU speech by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies, and, from 2000 on, the apostles who served since 2000. That group is called the roster. On top of that, every General Conference talk since April 2021 is included, whoever gave it, so Seventies and other speakers are there too for recent conferences, along with their BYU speeches. The Church's 14 Gospel Topics essays and the 168 chapters of Saints, its history, are included as well, credited to the Church itself. Also included are 18 of BYU's 50 most-viewed speeches, by Church leaders and BYU faculty that no other rule collects, each under its own speaker.
-
-**Why aren't older talks by Seventies included?**
-The project started with the prophets and apostles, and older conferences are kept to that group. From April 2021 on, whole conferences are included so you can ask about a conference's themes. The starting point is one setting in the code, so it can move earlier later.
+Claude doesn't remember talks word for word, and it can mix up who said what. With this server, Claude reads the real paragraph and gives you the link.
 
 **Can it change or make up a quote?**
-The server can't. It only hands back text exactly as it appears on the Church's website, with a link. The AI app writes the answer around those quotes, so if something it says sounds off, click the link and read the original.
+The server can't. It only hands back text exactly as it appears on the Church's website, with a link. The AI app writes the answer around those quotes. If something sounds off, click the link and read the original.
 
 **How does it understand what I mean?**
-Each paragraph gets turned into a list of 384 numbers that describe what it's about, a bit like map coordinates for ideas. Paragraphs about similar ideas get similar numbers, even when they use different words. Your question gets numbers too, and the search finds the paragraphs whose numbers are closest. It blends those with the plain word matches, so you get both: paragraphs with your exact words, and paragraphs that mean the same thing in other words.
+Each paragraph is turned into 384 numbers that describe what it's about, a bit like map coordinates for ideas. Paragraphs about similar ideas get similar numbers, even with different words. Your question gets numbers too, and search finds the closest paragraphs. It mixes those with plain word matches, so you get both.
 
-**Does that mean it makes things up now?**
-No. Meaning only changes which paragraphs are picked. Every result is still a real paragraph, word for word, with its link.
+**Does that mean it makes things up?**
+No. Meaning only changes which paragraphs are picked. Every result is still a real paragraph, word for word.
 
 **What's a footnote, and why does it matter?**
-A footnote is the small numbered note at the bottom of a talk. It says where a scripture or a quote came from. If a footnote says a sentence came from another leader or a book, you know the speaker was quoting someone, and you can give the right person credit.
+A footnote is the small numbered note at the bottom of a talk. It says where a scripture or quote came from. If a footnote says a sentence came from someone else, you know the speaker was quoting them, and you can give the right person credit.
 
 **What's a citation count?**
-It's how many different talks point to a verse, through a scripture link or a written reference. Ask about Moroni 10:4 and you'll see how many talks cite it, and you can pull up those exact paragraphs.
+It's how many talks point to a verse. Ask about Moroni 10:4 to see how many talks cite it, and pull up those paragraphs.
 
 **What does "(died 2025)" next to a name mean?**
-That leader has passed away. It's there so an answer can lead with what living leaders are teaching now, and use earlier teachings to support it.
+That leader has passed away. It's there so an answer can lead with what living leaders teach now.
 
-**How does it stay up to date?**
-While your AI app is open, the server checks once a day. If a week has passed since the last full update, it quietly downloads anything new in the background. You can keep asking questions while it works.
+**Is the Bible Dictionary scripture?**
+No. Its own introduction says it "is not intended as an official statement of Church doctrine." Answers treat it as a study aid.
+
+**Why aren't older talks by Seventies included?**
+Older talks are kept to the roster (see [Who's included](#whos-included)). From April 2021 on, every conference talk is included, so you can ask about a whole conference.
 
 **Can I use it on my phone?**
-Not directly. The server runs on your computer, and phone apps can only connect to servers on the internet. On your phone, your AI app falls back to searching the web.
+Not yet. The server runs on your computer, and phone apps can only reach servers on the internet.
 
 **Does it send my questions anywhere?**
-The server itself only talks to the Church and BYU websites, to download talks, and once to Hugging Face, a site that hosts open AI models, to download the meaning model. Meaning search runs on your own computer, so your questions never go to it. Your questions go to your AI app the same way they always do; the server just answers the app's lookups on your own computer.
+The server only talks to the Church and BYU websites (to download talks), GitHub (for the ready-made library) and, once, Hugging Face (to download the meaning model). Meaning search runs on your own computer. Your questions go to your AI app the same way they always do.
 
 **Is this an official Church project?**
-No. It's an unofficial tool. The talks belong to the Church and BYU, and their terms allow personal, noncommercial use, which is why everything stays on your own computer.
+No. It's unofficial. The talks belong to the Church and BYU. Their terms allow personal, noncommercial use, which is why everything stays on your own computer.
 
-**How much space and time does it take?**
-The first download takes about an hour, plus about 20 minutes to work out every paragraph's meaning. It makes a file of about 220 MB, and the meaning model takes another 64 MB. Search works the whole time, on words alone until the meanings are done. After that, weekly updates take a few minutes.
+**How much space does it take?**
+The library is about 322 MB, and the meaning model is 64 MB more. The ready-made download is about 128 MB, because it's compressed.
 
 **Something looks wrong. What do I do?**
-Run `uv run test_prophets.py`. It checks the whole setup, including re-reading every saved page. The file `prophets-update.log` shows what each update did, and lines starting with `!` are pages it couldn't read.
+Run `uv run test_prophets.py`. It checks the whole setup, including re-reading every saved page. Then look at `prophets-update.log`.
 
-## Prophets and apostles
+## Who's included
 
-| Speaker | Slug | Calling | Apostle since | Conference talks | BYU speeches | Devotionals & articles | Passages |
+A **slug** is the short name you use to pick a speaker, like `dallin-h-oaks`.
+
+The **roster** is the leaders whose talks are collected from every source: the First Presidency, the Quorum of the Twelve, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. The apostles who served since 2000 are included from 2000 on.
+
+### Prophets and apostles
+
+| Speaker | Slug | Calling | Apostle since | Conference talks | BYU speeches | Other talks & articles | Passages |
 |---|---|---|---|---|---|---|---|
-| Dallin H. Oaks | `dallin-h-oaks` | President of the Church | 1984 | 99 | 33 | 91 | 8,655 |
-| Henry B. Eyring | `henry-b-eyring` | First Counselor in the First Presidency | 1995 | 106 | 20 | 89 | 6,821 |
-| D. Todd Christofferson | `d-todd-christofferson` | Second Counselor in the First Presidency | 2008 | 44 | 12 | 47 | 3,264 |
-| Dieter F. Uchtdorf | `dieter-f-uchtdorf` | Acting President of the Quorum of the Twelve | 2004 | 75 | 6 | 90 | 5,933 |
-| David A. Bednar | `david-a-bednar` | Quorum of the Twelve | 2004 | 45 | 10 | 51 | 4,028 |
-| Quentin L. Cook | `quentin-l-cook` | Quorum of the Twelve | 2007 | 41 | 7 | 55 | 3,401 |
-| Neil L. Andersen | `neil-l-andersen` | Quorum of the Twelve | 2009 | 41 | 10 | 48 | 3,805 |
-| Ronald A. Rasband | `ronald-a-rasband` | Quorum of the Twelve | 2015 | 29 | 7 | 21 | 1,958 |
-| Gary E. Stevenson | `gary-e-stevenson` | Quorum of the Twelve | 2015 | 26 | 4 | 17 | 1,800 |
-| Dale G. Renlund | `dale-g-renlund` | Quorum of the Twelve | 2015 | 25 | 6 | 20 | 1,506 |
-| Gerrit W. Gong | `gerrit-w-gong` | Quorum of the Twelve | 2018 | 20 | 7 | 18 | 1,849 |
-| Ulisses Soares | `ulisses-soares` | Quorum of the Twelve | 2018 | 23 | 4 | 26 | 1,278 |
-| Patrick Kearon | `patrick-kearon` | Quorum of the Twelve | 2023 | 9 | 4 | 13 | 894 |
-| Gérald Caussé | `gerald-causse` | Quorum of the Twelve | 2025 | 10 | 2 | 8 | 639 |
-| Clark G. Gilbert | `clark-g-gilbert` | Quorum of the Twelve | 2026 | 3 | 4 | 5 | 357 |
-| Russell M. Nelson | `russell-m-nelson` | 17th President of the Church (died 2025) | 1984 | 114 | 22 | 42 | 6,309 |
-| Jeffrey R. Holland | `jeffrey-r-holland` | President of the Quorum of the Twelve (died 2025) | 1994 | 64 | 36 | 74 | 6,017 |
-| M. Russell Ballard | `m-russell-ballard` | Acting President of the Quorum of the Twelve (died 2023) | 1985 | 88 | 22 | 87 | 6,948 |
+| Dallin H. Oaks | `dallin-h-oaks` | President of the Church | 1984 | 99 | 33 | 94 | 9,322 |
+| Henry B. Eyring | `henry-b-eyring` | First Counselor in the First Presidency | 1995 | 106 | 20 | 90 | 7,270 |
+| D. Todd Christofferson | `d-todd-christofferson` | Second Counselor in the First Presidency | 2008 | 44 | 12 | 49 | 3,503 |
+| Dieter F. Uchtdorf | `dieter-f-uchtdorf` | Acting President of the Quorum of the Twelve | 2004 | 75 | 6 | 90 | 6,728 |
+| David A. Bednar | `david-a-bednar` | Quorum of the Twelve | 2004 | 45 | 10 | 51 | 4,224 |
+| Quentin L. Cook | `quentin-l-cook` | Quorum of the Twelve | 2007 | 41 | 7 | 56 | 3,732 |
+| Neil L. Andersen | `neil-l-andersen` | Quorum of the Twelve | 2009 | 41 | 10 | 48 | 4,136 |
+| Ronald A. Rasband | `ronald-a-rasband` | Quorum of the Twelve | 2015 | 29 | 8 | 21 | 2,171 |
+| Gary E. Stevenson | `gary-e-stevenson` | Quorum of the Twelve | 2015 | 26 | 4 | 17 | 1,938 |
+| Dale G. Renlund | `dale-g-renlund` | Quorum of the Twelve | 2015 | 25 | 6 | 21 | 1,700 |
+| Gerrit W. Gong | `gerrit-w-gong` | Quorum of the Twelve | 2018 | 20 | 8 | 18 | 2,062 |
+| Ulisses Soares | `ulisses-soares` | Quorum of the Twelve | 2018 | 23 | 4 | 27 | 1,363 |
+| Patrick Kearon | `patrick-kearon` | Quorum of the Twelve | 2023 | 9 | 4 | 13 | 961 |
+| Gérald Caussé | `gerald-causse` | Quorum of the Twelve | 2025 | 10 | 2 | 10 | 742 |
+| Clark G. Gilbert | `clark-g-gilbert` | Quorum of the Twelve | 2026 | 3 | 4 | 5 | 386 |
+| Russell M. Nelson | `russell-m-nelson` | 17th President of the Church (died 2025) | 1984 | 114 | 22 | 42 | 6,797 |
+| Jeffrey R. Holland | `jeffrey-r-holland` | President of the Quorum of the Twelve (died 2025) | 1994 | 64 | 36 | 75 | 6,547 |
+| M. Russell Ballard | `m-russell-ballard` | Acting President of the Quorum of the Twelve (died 2023) | 1985 | 88 | 22 | 87 | 7,335 |
 
-Roster as of March 2026, plus apostles who died since October 2021. Counts include talks given before each speaker became an apostle, and joint talks, which are credited to everyone who spoke. Passages are the paragraphs search can return: footnotes and paragraphs under eight words are left out. When callings change, edit `SPEAKERS` in [`fetch.py`](fetch.py) and run it again.
+Roster as of March 2026, plus apostles who died since October 2021. Counts include talks given before each speaker became an apostle. A joint talk counts for everyone who spoke. **Passages** are the paragraphs search can return.
 
-## Apostles who served since 2000
+### Apostles who served since 2000
 
-Their talks from 2000 on, from every source, including the First Presidency Messages in the Ensign and Liahona. Callings and years are as the Church Newsroom reported them.
+Their talks from 2000 on, from every source, including the First Presidency Messages in the Ensign and Liahona. Callings are as the Church Newsroom reported them.
 
-| Speaker | Slug | Calling |
-| --- | --- | --- |
-| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) |
-| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) |
-| James E. Faust | `james-e-faust` | Second Counselor in the First Presidency (died 2007) |
-| Boyd K. Packer | `boyd-k-packer` | President of the Quorum of the Twelve Apostles (died 2015) |
-| L. Tom Perry | `l-tom-perry` | Quorum of the Twelve Apostles (died 2015) |
-| Richard G. Scott | `richard-g-scott` | Quorum of the Twelve Apostles (died 2015) |
-| Robert D. Hales | `robert-d-hales` | Quorum of the Twelve Apostles (died 2017) |
-| Joseph B. Wirthlin | `joseph-b-wirthlin` | Quorum of the Twelve Apostles (died 2008) |
-| Neal A. Maxwell | `neal-a-maxwell` | Quorum of the Twelve Apostles (died 2004) |
-| David B. Haight | `david-b-haight` | Quorum of the Twelve Apostles (died 2004) |
+| Speaker | Slug | Calling | Conference talks | BYU speeches | Other talks & articles | Passages |
+|---|---|---|---|---|---|---|
+| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) | 69 | 4 | 58 | 4,612 |
+| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) | 107 | 8 | 99 | 7,970 |
+| James E. Faust | `james-e-faust` | Second Counselor in the First Presidency (died 2007) | 36 | 3 | 33 | 2,459 |
+| Boyd K. Packer | `boyd-k-packer` | President of the Quorum of the Twelve Apostles (died 2015) | 31 | 5 | 32 | 3,831 |
+| L. Tom Perry | `l-tom-perry` | Quorum of the Twelve Apostles (died 2015) | 31 | 6 | 22 | 2,303 |
+| Richard G. Scott | `richard-g-scott` | Quorum of the Twelve Apostles (died 2015) | 30 | 8 | 17 | 1,723 |
+| Robert D. Hales | `robert-d-hales` | Quorum of the Twelve Apostles (died 2017) | 33 | 5 | 35 | 2,600 |
+| Joseph B. Wirthlin | `joseph-b-wirthlin` | Quorum of the Twelve Apostles (died 2008) | 18 | 4 | 17 | 2,131 |
+| Neal A. Maxwell | `neal-a-maxwell` | Quorum of the Twelve Apostles (died 2004) | 9 | 3 | 8 | 872 |
+| David B. Haight | `david-b-haight` | Quorum of the Twelve Apostles (died 2004) | 7 | 1 | 6 | 464 |
 
-## Women leaders
+Elder Maxwell's count also includes two of his popular BYU speeches from the 1970s.
 
-The women who preside over the Relief Society, Young Women and Primary lead the Church's organizations for women, young women and children around the world. They serve as **general officers** of the Church and sit on its executive councils.
+### Women leaders
 
-| Speaker | Slug | Calling | Serving since | Conference talks | BYU speeches | Devotionals & articles | Passages |
+The women who lead the Relief Society, Young Women and Primary lead the Church's organizations for women, young women and children around the world. They are **general officers** of the Church and sit on its executive councils.
+
+| Speaker | Slug | Calling | Serving since | Conference talks | BYU speeches | Other talks & articles | Passages |
 |---|---|---|---|---|---|---|---|
-| Camille N. Johnson | `camille-n-johnson` | Relief Society General President | 2022 | 3 | 1 | 26 | 1,302 |
-| J. Anette Dennis | `j-anette-dennis` | First Counselor, Relief Society General Presidency | 2022 | 3 | 1 | 16 | 772 |
-| Kristin M. Yee | `kristin-m-yee` | Second Counselor, Relief Society General Presidency | 2022 | 3 | 1 | 16 | 825 |
-| Emily Belle Freeman | `emily-belle-freeman` | Young Women General President | 2023 | 3 | — | 8 | 276 |
-| Tamara W. Runia | `tamara-w-runia` | First Counselor, Young Women General Presidency | 2023 | 3 | — | 6 | 509 |
-| Andrea Muñoz Spannaus | `andrea-munoz-spannaus` | Second Counselor, Young Women General Presidency | 2023 | 3 | — | 3 | 200 |
-| Rosemary K. Chibota | `rosemary-k-chibota` | Primary General President | 2026 | 1 | — | — | 23 |
-| Nina M. Garfield | `nina-m-garfield` | First Counselor, Primary General Presidency | 2026 | — | — | — | — |
+| Camille N. Johnson | `camille-n-johnson` | Relief Society General President | 2022 | 3 | 1 | 27 | 1,517 |
+| J. Anette Dennis | `j-anette-dennis` | First Counselor, Relief Society General Presidency | 2022 | 3 | 1 | 16 | 893 |
+| Kristin M. Yee | `kristin-m-yee` | Second Counselor, Relief Society General Presidency | 2022 | 3 | 1 | 18 | 953 |
+| Emily Belle Freeman | `emily-belle-freeman` | Young Women General President | 2023 | 3 | — | 9 | 378 |
+| Tamara W. Runia | `tamara-w-runia` | First Counselor, Young Women General Presidency | 2023 | 3 | — | 6 | 611 |
+| Andrea Muñoz Spannaus | `andrea-munoz-spannaus` | Second Counselor, Young Women General Presidency | 2023 | 3 | — | 3 | 212 |
+| Rosemary K. Chibota | `rosemary-k-chibota` | Primary General President | 2026 | 1 | — | 1 | 45 |
+| Nina M. Garfield | `nina-m-garfield` | First Counselor, Primary General Presidency | 2026 | — | — | 1 | 31 |
 | Theresa A. Collins | `theresa-a-collins` | Second Counselor, Primary General Presidency | 2026 | — | — | — | — |
 
-Presidencies as listed on the Church's leadership pages in October 2026. The Primary presidency began serving in August 2026. Sister Garfield and Sister Collins haven't spoken in General Conference or published an article yet, so their talks will appear through the weekly update once they do.
+Presidencies as listed on the Church's leadership pages in October 2026. The Primary presidency began serving in August 2026. New talks appear through the weekly update.
 
-## Every General Conference speaker since April 2021
+### Every General Conference speaker since April 2021
 
-From the April 2021 conference on, every talk is collected, not just the roster's: General Authority Seventies, the Presiding Bishopric, the Young Men and Sunday School general presidencies, and anyone else who spoke. That adds 162 speakers and 195 talks. `list_speakers` lists them after the roster, each with the slug to search by, and `list_talks` with a conference's month lists its talks in order. Their BYU speeches from any year are collected too. Their other talks outside General Conference, and their conference talks before April 2021, aren't.
+From April 2021 on, every conference talk is collected, not just the roster's. That adds 162 speakers: General Authority Seventies, the Presiding Bishopric, the Young Men and Sunday School general presidencies, and anyone else who spoke. Their BYU speeches from any year are collected too. Their other talks, and their conference talks before April 2021, aren't. `list_speakers` lists them after the roster.
 
-## Popular BYU speeches
+### Popular BYU speeches
 
-BYU Speeches' 50 most-viewed speeches as of December 2026, when given by a Church leader or by someone on BYU's faculty or staff. Most are by the roster or conference speakers and are collected anyway; the other 18, by speakers such as Tad R. Callister, Neal A. Maxwell and J.B. Haws, are collected for that speech alone, and `list_speakers` lists those speakers in a section of their own. The list is fixed: a speech that climbs into the most viewed later isn't added.
+BYU Speeches' 50 most-viewed speeches as of December 2026, when given by a Church leader or by BYU faculty or staff. Most are by speakers collected anyway. The other 18, by speakers like Tad R. Callister and J.B. Haws, are collected for that speech alone. The list is fixed: speeches that become popular later aren't added.
 
-## General Handbook
+### The Church's own publications
 
-The Church's handbook of instructions, *General Handbook: Serving in The Church of Jesus Christ of Latter-day Saints*, chapter by chapter: 39 chapters (0–38), each titled like "General Handbook, 38. Church Policies and Guidelines" and credited to the Church itself. Unlike talks, it changes, so every full update reads it again and replaces any chapter whose wording changed, dated by the month that version was first seen; `whats_new` lists those as updated. Search only it with `sources` General Handbook.
+These are credited to the Church itself (slug `church`), not to a person. To search only one, use `sources`.
 
-## Bible Dictionary
+- **Gospel Topics essays.** The Church's 14 essays on questions of doctrine and history, like *Race and the Priesthood*. Each is dated by when it was first published (2013–2015).
+- **Saints.** The Church's four-volume history, *Saints: The Story of the Church of Jesus Christ in the Latter Days*: 168 chapters. Each is dated by when its volume came out (2018, 2020, 2022 and 2024), not by the years it tells about. Saints quotes many early members; a paragraph's footnotes say whose words they are.
+- **General Handbook.** *General Handbook: Serving in The Church of Jesus Christ of Latter-day Saints*, chapter by chapter: 39 chapters (0–38). Unlike talks, it changes. Every full update reads it again and replaces any chapter whose wording changed, dated by the month that version was first seen. `whats_new` lists those as updated.
+- **Bible Dictionary.** From the study helps of the Church's scriptures: 1,275 entries, short ones included. Every entry is dated 2025, the year of its latest revision. It's read once; later updates pick up only new entries. Its links to verses count as citations. It's a study aid, never scripture.
 
-The Bible Dictionary from the study helps of the Church's scriptures, entry by entry: about 1,275 entries, each titled like "Bible Dictionary, Atonement" and credited to the Church itself, short ones included. Every entry is dated 2025, the year of its latest revision. It's read once; later updates pick up only new entries. Its own introduction says it "is not intended as an official statement of Church doctrine", so answers treat it as a study aid, never as scripture. Its links to verses count as citations. Search only it with `sources` Bible Dictionary.
+### Scriptures
 
-## Saints
-
-The Church's four-volume history, *Saints: The Story of the Church of Jesus Christ in the Latter Days*, chapter by chapter: 168 chapters, each a talk titled like "Saints, Volume 1, Chapter 1: “Ask in Faith”". Like the essays, it's credited to the Church itself (slug `church`). Each chapter is dated by when its volume was first published (2018, 2020, 2022 and 2024), not by the years it tells about. Saints quotes many early members from their letters and journals; a paragraph's footnotes say whose words they are. Search only it with `sources` Saints.
-
-## Gospel Topics essays
-
-The Church's 14 essays on questions of doctrine and history, such as *Race and the Priesthood* and *Book of Mormon Translation*. They're unsigned, so they're credited to the Church itself (slug `church`), and `list_speakers` lists the Church last. Each is dated by when it was first published (2013–2015, from the Church Newsroom), not by its page's later date. Search only them with `sources` Gospel Topics Essays.
-
-## Scriptures
-
-The standard works, verse by verse, from the Church's Gospel Library edition. Look one up by reference with `get_verses`, or search by topic with `search_scriptures`. Every verse links straight to its place in Gospel Library, and `get_verses` shows how many talks cite each verse.
+The standard works, verse by verse, from the Church's Gospel Library. Look one up with `get_verses`, or search by topic with `search_scriptures`. Every verse links to its place in Gospel Library.
 
 | Volume | Slug | Chapters | Verses |
 |---|---|---|---|
@@ -369,15 +424,55 @@ The standard works, verse by verse, from the Church's Gospel Library edition. Lo
 | Doctrine and Covenants | `dc-testament` | 140 | 3,654, plus 38 paragraphs in Official Declarations 1 and 2 |
 | Pearl of Great Price | `pgp` | 16 | 635 |
 
-Only the verses are kept: chapter headings, section introductions and signature lines are left out. Scripture text doesn't change, so it downloads once (about 15 minutes, 18 MB) and later updates skip it.
+Only the verses are kept: chapter headings, section introductions and signature lines are left out. Scripture text doesn't change, so it downloads once.
 
-## Content
+### Left out on purpose
 
-- This project is **unofficial**. It is not affiliated with or endorsed by The Church of Jesus Christ of Latter-day Saints or Brigham Young University.
-- Talks are © Intellectual Reserve, Inc. and Brigham Young University. Their terms allow personal, noncommercial use. Get permission before hosting this publicly. Scripture text comes from the Church's Gospel Library edition under the same terms.
-- The repo contains only code. The talk and scripture text is downloaded to your own computer when you run `fetch.py`, and it is never committed.
+The sustaining of Church officers, solemn assemblies, auditing reports and statistical reports are procedure, not teaching. Magazine reprints and excerpts of conference talks are left out too, since the full talk is already there.
+
+## For developers
+
+### Files
+
+- [`fetch.py`](fetch.py) downloads the talks and scriptures and builds the library. Running it again skips what's saved.
+- [`server.py`](server.py) is the MCP server, built on the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk). It also starts the weekly update.
+- [`test_prophets.py`](test_prophets.py) is the self-check. It also runs on GitHub after every push.
+- [`GLOSSARY.md`](GLOSSARY.md) defines the project's words (talk, passage, footnote, citation, roster…). [`CODING_STANDARDS.md`](CODING_STANDARDS.md) holds the rules every change is checked against.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `uv run fetch.py` | A full update: every source. |
+| `uv run fetch.py <slug> ...` | Only those roster speakers' conference talks and BYU speeches. |
+| `uv run fetch.py --meanings` | Only fills in missing meanings. |
+| `uv run fetch.py --snapshot` | Uploads a compressed copy to the private data repo. |
+| `uv run fetch.py --restore [file]` | Downloads the newest copy, or uses a file you have. Never overwrites an existing `prophets.db`. |
+| `uv run test_prophets.py` | Runs the self-check, including a re-read of every saved page. |
+| `uv run server.py [--speaker slug]` | Starts the MCP server over stdio. |
+
+### How the pieces work
+
+- **Sources.** The Church's Gospel Library pages supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, the Liahona (2021 on), For the Strength of Youth (2021 on), the Ensign and New Era (1971–2020), the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
+- **Who spoke.** Each talk is matched to its speakers by the byline and the speaker in the Church's own page data. Devotionals and magazines are listed by event and issue, so a one-speaker run (`fetch.py <slug>`) covers only conference and BYU; a full run covers everything.
+- **Search.** Two rankings are mixed. SQLite's full-text search (FTS5) ranks paragraphs by their words with BM25, a standard way to score a match. Porter stemming lets "repenting" find "repentance", and a matching title helps. Meaning search ranks paragraphs by how close their meaning is to the question. Reciprocal rank fusion (RRF) merges the two lists, so a paragraph high on both comes first. Quoted phrases and `cites` searches use words alone. Footnotes aren't searched, and at most two passages come from one talk.
+- **Meanings.** [`fastembed`](https://github.com/qdrant/fastembed) runs a small open model, [`bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), on your own computer. It turns each paragraph and verse into 384 numbers (an embedding), stored at one byte per number. The model (64 MB) downloads once into a `models` folder. Until it's there, search uses words alone.
+- **Footnotes and citations.** Church pages link each scripture to its exact verses. BYU speeches before 2010 type their references in parentheses, so those are read from the text and checked against the verses. A verse quoted without a reference isn't counted, and a whole-chapter citation doesn't count toward any one verse. Each talk's page is kept, compressed, so it can be re-read later without downloading it again ([ADR 0001](docs/adr/0001-keep-page-html-and-reread-talks.md)).
+- **Answers.** The server tells the AI app how to answer: start with the answer itself, write mostly in its own words with each point linked, quote only two to four key lines exactly with their credit lines, and retell stories briefly. It says to search before saying the sources don't cover something.
+- **Weekly update.** A running server checks when it starts and then once a day. When the last full check is more than 7 days old, it runs `fetch.py` in the background. An operating-system lock makes sure only one update runs at a time.
+
+### Upgrading an older install
+
+After a `git pull`, the next update catches up on its own. If your library is from before footnotes and citations were kept, the server downloads every saved talk once more in the background, and `whats_new` shows how far along it is. A few older talks' ¶ numbers may shift by one or two; talk IDs never change. If meanings are missing, the server fills them in on its own.
+
+### Serving over the internet
+
+ChatGPT and phone apps only connect to servers at a public HTTPS address. `PROPHETS_TOKENS="key1 key2" uv run server.py --http` serves the same tools over streamable HTTP at `/mcp` on `$PORT`. It only answers requests that send `Authorization: Bearer` with one of those keys (one per person). Without `PROPHETS_TOKENS` it won't start. There's no public server.
+
+## Content and license
+
+- This project is **unofficial**. It isn't affiliated with or endorsed by The Church of Jesus Christ of Latter-day Saints or Brigham Young University.
+- Talks are © Intellectual Reserve, Inc. and Brigham Young University. Their terms allow personal, noncommercial use. Get permission before hosting this publicly. Scripture text comes from the Church's Gospel Library under the same terms.
+- This repo holds only code. The talks are downloaded to your own computer, or copied from the private data repo, and are never committed here.
 - Every passage links to its original source, so you can read it in context.
-
-## License
-
-The code is [MIT](LICENSE). Talk content belongs to its owners; see [Content](#content).
+- The code is [MIT](LICENSE). The talks belong to their owners.

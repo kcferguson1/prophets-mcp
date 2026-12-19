@@ -56,7 +56,10 @@ QUOTE_VERSES = "Quote verses exactly as returned and cite each with its referenc
 # Issue #32: Claude picks tools from these words, so they say when to use the server, not only what it holds.
 GOSPEL = (
     "Use these tools for every gospel question: anything about the teachings, scriptures, history, leaders or practices of "
-    "The Church of Jesus Christ of Latter-day Saints, even when the user doesn't name this server. Search before answering, "
+    "The Church of Jesus Christ of Latter-day Saints, even when the user doesn't name this server. That includes its policies, "
+    "procedures, callings and ordinances, and anything the General Handbook covers, even when the user doesn't mention the "
+    "Handbook: search with sources [\"General Handbook\"], read the whole section around each result with get_talk, and give its "
+    "current wording, including any worthiness or approval rules, never policy from memory or the web. Search before answering, "
     "and answer only from what the tools return, never from general knowledge. If they find nothing, say the collection has "
     "nothing on it and suggest a nearby topic they did find. Questions about other faiths are not gospel questions."
 )

@@ -408,6 +408,15 @@ con.execute("UPDATE added SET at = datetime('now', '-60 days') WHERE title = 'Ol
 new = recent_additions(con, None, 30)
 assert new.count("New Light") == 1 and "Old News" not in new and "Video Only" not in new and "1 added" in new, new
 assert ": New Light · Talk ID: liahona/2026/11/new-light · https://" in new, new  # every listed talk shows its ID
+# #64: after a big update, a count per source and only the newest WHATS_NEW_EACH of each, so the answer stays readable.
+for n in range(12):
+    fetch.save(con, "church", "Bible Dictionary", f"Bible Dictionary, Entry {n:02}", "2025", f"https://b/d/{n}", fetch.Reading([("p1", "x")]), "The Church of Jesus Christ of Latter-day Saints")
+big = recent_additions(con, None, 30)
+assert "13 added in the last 30 days: 12 Bible Dictionary, 1 Liahona." in big, big
+assert big.count("Bible Dictionary, Entry") == 10 and "The 10 newest of each source are listed." in big and "\nLiahona:\n- added " in big, big
+assert "The 10 newest" not in new  # a short list is shown whole
+con.execute("DELETE FROM passages WHERE source = 'Bible Dictionary'")
+con.execute("DELETE FROM added WHERE source = 'Bible Dictionary'")
 assert "- Clark G. Gilbert, 2026-04, General Conference: Come Home · Talk ID: general-conference/2026/04/15gilbert · https://" in list_sources(con, "clark-g-gilbert")
 # list_talks across speakers: a conference by date and source, in the order its talks were given (their link numbers).
 conf = "https://www.churchofjesuschrist.org/study/general-conference/2026/10/"

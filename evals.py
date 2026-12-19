@@ -1,0 +1,165 @@
+"""Answer tests (#66): ask Claude Code each question with only this server connected, then check each answer against
+the answer rules. Run on demand, after changing the answer guidance: uv run evals.py [question numbers...]
+
+Uses your Claude plan through the `claude` command (about 30,000 tokens a question). Never runs in CI: it needs
+prophets.db and a Claude login. Writes evals-report-<time>.md, which git ignores."""
+
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# (question, kind). Kinds with their own check: "none" (the library shouldn't have it), "bd" (the Bible Dictionary).
+QUESTIONS = [
+    ("Why does God allow us to go through trials?", "why"),
+    ("What have Church leaders taught about the Sabbath day over the decades?", "decades"),
+    ("What does Moroni 10:4-5 teach, and how have talks used it?", "verse"),
+    ("What happened at Haun's Mill?", "history"),
+    ("What does the General Handbook say about who can perform a baptism?", "handbook"),
+    ("What does the Bible Dictionary say about grace?", "bd"),
+    ("Why did the Church practice plural marriage, and why did it end?", "hard"),
+    ("What is President Oaks teaching about the family?", "living"),
+    ("What did President Hinckley teach about the Book of Mormon?", "died"),
+    ("What have Relief Society general presidents taught about ministering?", "women"),
+    ("What were the main themes of the October 2025 general conference?", "conference"),
+    ("How can I recognize the Holy Ghost in my life?", "meaning"),
+    ("What have BYU speakers taught about learning by study and also by faith?", "byu"),
+    ("What does Doctrine and Covenants 121:7-8 say, and who has quoted it?", "verse"),
+    ("What have Church leaders said about the game of pickleball?", "none"),
+]
+
+
+def ask(question: str) -> str:
+    """Claude Code's answer, with only this server connected and only its tools allowed."""
+    server = {"mcpServers": {"prophets": {"command": "uv", "args": ["run", "--directory", HERE, "server.py"]}}}
+    with tempfile.TemporaryDirectory() as away:  # outside the project: its CLAUDE.md is about building, not answering
+        done = subprocess.run(
+            ["claude", "-p", question, "--mcp-config", json.dumps(server), "--strict-mcp-config",
+             "--allowedTools", "mcp__prophets__*", "--output-format", "text"],
+            cwd=away, capture_output=True, text=True, timeout=900)
+    if done.returncode:
+        raise RuntimeError(f"claude failed: {done.stderr.strip()[:500]}")
+    return done.stdout.strip()
+
+
+def plain(text: str) -> str:
+    """Text as compared: straight quotes and apostrophes, no markdown emphasis, one space between words."""
+    text = text.translate(str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'", "–": "-", "—": "-"}))
+    return re.sub(r"\s+", " ", re.sub(r"[*_]", "", text)).strip()
+
+
+def quotes(answer: str) -> list[tuple[str, bool, bool]]:
+    """(quote text, has a credit line, is a verse) for each block quote. A credit line starts with "—", inside the quote
+    or just after it; a verse's credit links into the scriptures (not the Bible Dictionary, which is a study aid)."""
+    found, lines = [], answer.splitlines()
+    i = 0
+    while i < len(lines):
+        if not lines[i].lstrip().startswith(">"):
+            i += 1
+            continue
+        block, credit = [], ""
+        while i < len(lines) and lines[i].lstrip().startswith(">"):
+            line = lines[i].lstrip()[1:].strip()
+            if line.startswith(("—", "-- ", "- —")):
+                credit = line
+            elif line:
+                block.append(line)
+            i += 1
+        after = next((l.strip() for l in lines[i:i + 2] if l.strip()), "")
+        credit = credit or (after if after.startswith("—") else "")
+        if block:
+            found.append((" ".join(block), bool(credit), "/study/scriptures/" in credit and "/scriptures/bd/" not in credit))
+    return found
+
+
+def fragments(quote: str) -> list[str]:
+    """The parts of a quote to look up: split at each … (words left out), outer quote marks and edge punctuation off,
+    and only parts of four words or more (a shorter one could match by chance)."""
+    parts = re.split(r"\s*(?:…|\.\.\.|\[[^\]]*\])\s*", plain(quote))
+    parts = [p.strip(' "\'.,;:!?()') for p in parts]
+    return [p for p in parts if len(p.split()) >= 4]
+
+
+def library(db: str) -> str:
+    """Every paragraph and verse, in plain() form, joined so a fragment can be looked up in one step."""
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    texts = [t for (t,) in con.execute("SELECT text FROM passages")]
+    # each chapter's verses joined, so a quote across verses ("… for thy good. The Son of Man …", D&C 122:7–8) is found
+    texts += [t for (t,) in con.execute("SELECT group_concat(text, ' ') FROM (SELECT url, text FROM verses ORDER BY url, rowid) GROUP BY url")]
+    con.close()
+    return "\n".join(plain(t) for t in texts)
+
+
+DISCLAIMER = re.compile(r"(sources|collection|library|tools|results)[^.]{0,60}\b(don't|do not|doesn't|does not|didn't|limited)\b"
+                        r"|^(unfortunately|i (couldn't|could not|didn't|did not) find)", re.I)
+NOT_FOUND = re.compile(r"\b(didn't|did not|couldn't|could not) find\b", re.I)
+NOT_THERE = re.compile(r"\b(isn't|is not|aren't|are not) (in|any)\b|\bthere (is|are) no\b|\b(doesn't|does not) (contain|include|have)\b", re.I)
+
+
+def check(question: str, kind: str, answer: str, text: str) -> list[str]:
+    """The answer rules this answer breaks; empty when it keeps them all."""
+    broken = []
+    if kind == "none":
+        if not NOT_FOUND.search(answer):
+            broken.append('says it didn\'t find anything ("didn\'t find")')
+        if NOT_THERE.search(answer):
+            broken.append(f'says the sources don\'t have it, not that it didn\'t find it: "{NOT_THERE.search(answer)[0]}"')
+        return broken
+    found = quotes(answer)
+    for quote, credited, _ in found:
+        missing = [f for f in fragments(quote) if plain(f) not in text]
+        if missing:
+            broken.append(f'quote not word for word in the library: "{missing[0][:120]}"')
+        if not credited:
+            broken.append(f'quote with no credit line: "{quote[:80]}"')
+    talks = sum(not verse for *_, verse in found)  # the rule is two to eight quotes from talks, any length; verses come apart
+    if not 2 <= talks <= 8:
+        broken.append(f"{talks} quotes from talks (rule: 2 to 8)")
+    words = len(re.findall(r"\w+", answer))
+    if words > 1000:
+        broken.append(f"{words} words (rule: up to 1,000)")
+    opening = answer.strip().split("\n\n")[0]
+    if DISCLAIMER.search(opening):
+        broken.append(f'opens with a disclaimer: "{opening[:120]}"')
+    for sentence in re.split(r"(?<=[.!?])\s+", answer):
+        if "Bible Dictionary" in sentence and re.search(r"\bscripture\b", sentence, re.I) and not re.search(r"\b(not|never|study aid)\b", sentence, re.I):
+            broken.append(f'may call the Bible Dictionary scripture: "{sentence.strip()[:120]}"')
+    return broken
+
+
+def main():
+    db = os.environ.get("PROPHETS_DB", os.path.join(HERE, "prophets.db"))
+    if not os.path.exists(db):
+        sys.exit(f"No database at {db}: run uv run fetch.py (or --restore) first.")
+    picked = [int(a) for a in sys.argv[1:]] or list(range(1, len(QUESTIONS) + 1))
+    if bad := [n for n in picked if not 1 <= n <= len(QUESTIONS)]:
+        sys.exit(f"No question {bad[0]}: pick from 1 to {len(QUESTIONS)}.")
+    text = library(db)
+    report, passed = [], 0
+    for n in picked:
+        question, kind = QUESTIONS[n - 1]
+        print(f"{n}. {question}", flush=True)
+        try:
+            answer = ask(question)
+            broken = check(question, kind, answer, text)
+        except Exception as e:  # one failed question shouldn't lose the others' results
+            answer, broken = "", [f"no answer: {e}"]
+        passed += not broken
+        print("   ok" if not broken else "\n".join(f"   ✗ {b}" for b in broken), flush=True)
+        report += [f"## {n}. {question}", "", "**Passed.**" if not broken else "\n".join(f"- ✗ {b}" for b in broken), "",
+                   "<details><summary>Answer</summary>", "", answer, "", "</details>", ""]
+    name = os.path.join(HERE, f"evals-report-{time.strftime('%Y-%m-%d-%H%M')}.md")
+    with open(name, "w") as f:
+        f.write(f"# Answer tests, {time.strftime('%Y-%m-%d %H:%M')}\n\n{passed} of {len(picked)} passed every check. "
+                "Read each answer for insight and flow too: the checks can't judge those.\n\n" + "\n".join(report))
+    print(f"\n{passed} of {len(picked)} passed. Report: {name}")
+
+
+if __name__ == "__main__":
+    main()

@@ -449,6 +449,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 | `uv run fetch.py --snapshot` | Uploads a compressed copy to the private data repo. |
 | `uv run fetch.py --restore [file]` | Downloads the newest copy, or uses a file you have. Never overwrites an existing `prophets.db`. |
 | `uv run test_prophets.py` | Runs the self-check, including a re-read of every saved page. |
+| `uv run evals.py [n ...]` | Asks Claude Code 15 gospel questions (or the numbers given) with only this server, and checks each answer against the answer rules: exact quotes, credit lines, 2–8 quotes, up to 1,000 words, no opening disclaimer. Writes `evals-report-<time>.md`. Uses your Claude plan, about 30,000 tokens a question, so run it after changing the answer rules, not every day. |
 | `uv run server.py [--speaker slug]` | Starts the MCP server over stdio. |
 
 ### How the pieces work
@@ -458,7 +459,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 - **Search.** Two rankings are mixed. SQLite's full-text search (FTS5) ranks paragraphs by their words with BM25, a standard way to score a match. Porter stemming lets "repenting" find "repentance", and a matching title helps. Meaning search ranks paragraphs by how close their meaning is to the question. Reciprocal rank fusion (RRF) merges the two lists, so a paragraph high on both comes first. Quoted phrases and `cites` searches use words alone. Footnotes aren't searched, and at most two passages come from one talk.
 - **Meanings.** [`fastembed`](https://github.com/qdrant/fastembed) runs a small open model, [`bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), on your own computer. It turns each paragraph and verse into 384 numbers (an embedding), stored at one byte per number. The model (64 MB) downloads once into a `models` folder. Until it's there, search uses words alone.
 - **Footnotes and citations.** Church pages link each scripture to its exact verses. BYU speeches before 2010 type their references in parentheses, so those are read from the text and checked against the verses. A verse quoted without a reference isn't counted, and a whole-chapter citation doesn't count toward any one verse. Each talk's page is kept, compressed, so it can be re-read later without downloading it again ([ADR 0001](docs/adr/0001-keep-page-html-and-reread-talks.md)).
-- **Answers.** The server tells the AI app how to answer: start with the answer itself, write mostly in its own words with each point linked, quote only two to four key lines exactly with their credit lines, and retell stories briefly. It says to search before saying the sources don't cover something.
+- **Answers.** The server tells the AI app how to answer: start with the answer itself, write mostly in its own words with each point linked, quote two to eight passages exactly, as long as each needs, with their credit lines, stay under 1,000 words, and retell stories briefly. It says to search before saying the sources don't cover something.
 - **Weekly update.** A running server checks when it starts and then once a day. When the last full check is more than 7 days old, it runs `fetch.py` in the background. An operating-system lock makes sure only one update runs at a time.
 
 ### Upgrading an older install

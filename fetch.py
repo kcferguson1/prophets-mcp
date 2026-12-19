@@ -215,7 +215,8 @@ VERSION = 2
 SKIP_P_CLASSES = {"author-name", "author-role", "reference", "series-title", "subtitle", "title-number"}
 SKIP_P_IDS = ("note", "figure")  # footnotes and image captions
 # Labels, not teaching: "From a devotional address, '…,' delivered at BYU on April 10, 2018." says where a reprint came
-# from, and "CES Devotional for Young Adults • May 4, 2014 • San Diego, California" heads a BYU Speeches transcript.
+# from, "CES Devotional for Young Adults • May 4, 2014 • San Diego, California" heads a BYU Speeches transcript, and
+# "© Intellectual Reserve, Inc. All rights reserved." or an image credit ("© alphafoto.com") is small print (#72).
 SOURCE_NOTE = re.compile(
     r"^(?:Adapted |Excerpted |Taken )?from (?:a|an) .*\b(?:address|devotional|talk|fireside|speech|remarks|commencement|broadcast)", re.I
 )
@@ -234,7 +235,7 @@ def book_key(name: str) -> str:
 
 def is_source_note(text: str) -> bool:
     words = len(text.split())
-    return (words < 60 and bool(SOURCE_NOTE.match(text))) or (words < 30 and " • " in text)
+    return (words < 60 and bool(SOURCE_NOTE.match(text))) or (words < 30 and " • " in text) or (words < 40 and text.startswith("©"))
 
 
 def hold_lock():
@@ -878,6 +879,21 @@ def rescan_listings(con) -> None:
     print(f"  reading {len(old):,} listings again for the apostles back to 2000 (once)")
 
 
+RECOPYRIGHT = "reread:copyright-lines"  # a marker in seen: talks saved with copyright lines were marked for re-reading
+
+
+def reread_copyright_lines(con) -> None:
+    """Once: mark the talks saved with a copyright line or image credit as a paragraph (#72) for the re-read, which
+    reads them again with today's reader and replaces their paragraphs, footnotes and citations together."""
+    if con.execute("SELECT 1 FROM seen WHERE uri = ?", (RECOPYRIGHT,)).fetchone():
+        return
+    urls = {url for url, text in con.execute("SELECT url, text FROM passages WHERE text LIKE '©%'") if is_source_note(text)}
+    with con:
+        con.executemany("DELETE FROM reread WHERE url = ?", [(u,) for u in urls])
+        con.execute("INSERT INTO seen VALUES (?)", (RECOPYRIGHT,))
+    print(f"  reading {len(urls):,} talks again without their copyright lines (once)")
+
+
 def handbook_chapters() -> list[str]:
     """The General Handbook's chapter uris, from its contents page, read on every full run because it changes (#55)."""
     index = get(f"{CHURCH}/study{HANDBOOK}?lang=eng")
@@ -1231,6 +1247,7 @@ def main():
     # These sources are listed by event or issue, not by speaker, so they run only on a full run.
     if full:
         rescan_listings(con)
+        reread_copyright_lines(con)  # the re-read itself runs near the end of this run
         seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
         saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
         seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}

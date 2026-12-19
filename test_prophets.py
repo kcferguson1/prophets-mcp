@@ -1142,6 +1142,15 @@ guarded = TestClient(server.require_keys(Starlette(routes=[Route("/", lambda r: 
 assert guarded.get("/").status_code == 401
 assert guarded.get("/", headers={"Authorization": "Bearer nope"}).status_code == 401
 assert guarded.get("/", headers={"Authorization": "Bearer key-two"}).text == "tools"
+# A POST is logged by tool name, and the app still gets the whole body after the wrapper has read it.
+async def echo_body(request):
+    return PlainTextResponse((await request.body()).decode())
+echoed = TestClient(server.require_keys(Starlette(routes=[Route("/", echo_body, methods=["POST"])]), ["k"]))
+call = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search","arguments":{"query":"temple"}}}'
+assert echoed.post("/", content=call, headers={"Authorization": "Bearer k"}).text == call
+assert server.called(call.encode()) == 'search {"query": "temple"}'
+assert server.called(b'[{"method":"initialize"},{"method":"notifications/initialized"}]') == "initialize; notifications/initialized"
+assert server.called(b"not json") == "unreadable request (8 bytes)"
 
 # Apostles back to 2000 (#55). Speaker pages link with ?lang=eng now; a talk before a speaker's start isn't fetched.
 asked = []

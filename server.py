@@ -3,7 +3,10 @@
 Usage: uv run server.py --speaker dallin-h-oaks   (leave out --speaker for one server covering everyone)
 """
 import argparse
+import copy
 import hmac
+import json
+import logging
 import os
 import re
 import sqlite3
@@ -779,8 +782,32 @@ def require_keys(app, keys: list[str]):
                             "headers": [(b"www-authenticate", b"Bearer"), (b"content-type", b"text/plain")]})
                 await send({"type": "http.response.body", "body": b"Missing or wrong key."})
                 return
+            if scope["method"] == "POST":  # read the body once to log the call, then hand the same body on
+                body, more = b"", True
+                while more:
+                    message = await receive()
+                    body, more = body + message.get("body", b""), message.get("more_body", False)
+                logging.getLogger("uvicorn.error").info(called(body))
+                messages = [{"type": "http.request", "body": body, "more_body": False}]
+                async def replay():
+                    return messages.pop() if messages else await receive()
+                await app(scope, replay, send)
+                return
         await app(scope, receive, send)
     return guarded
+
+
+def called(body: bytes) -> str:
+    """One log line for an MCP request: each tool call's name and arguments (cut short), or the method's name.
+    Never the key: that travels in a header, not in the body."""
+    try:
+        sent = json.loads(body)
+    except ValueError:
+        return f"unreadable request ({len(body)} bytes)"
+    return "; ".join(
+        f"{m['params'].get('name')} {json.dumps(m['params'].get('arguments', {}), ensure_ascii=False)[:200]}"
+        if m.get("method") == "tools/call" and isinstance(m.get("params"), dict) else str(m.get("method", "reply"))
+        for m in (sent if isinstance(sent, list) else [sent]) if isinstance(m, dict)) or "empty request"
 
 
 def keep_updated():
@@ -898,7 +925,10 @@ def main():
             sys.exit("--http needs PROPHETS_TOKENS: one or more keys, separated by spaces, one per invitee.")
         import uvicorn  # installed with mcp
         app = require_keys(mcp.streamable_http_app(stateless_http=True, host="0.0.0.0"), keys)
-        uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8000)))
+        logs = copy.deepcopy(uvicorn.config.LOGGING_CONFIG)
+        for form in logs["formatters"].values():  # a time on every line, so a call can be matched to a question
+            form["fmt"], form["datefmt"] = "%(asctime)s " + form["fmt"], "%Y-%m-%d %H:%M:%S"
+        uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8000)), log_config=logs)
     else:
         mcp.run()
 

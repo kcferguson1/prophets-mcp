@@ -1,5 +1,6 @@
 """Answer tests (#66): ask Claude Code each question with only this server connected, then check each answer against
 the answer rules. Run on demand, after changing the answer guidance: uv run evals.py [question numbers...]
+Grade an answer saved from another app, with no Claude call: uv run evals.py --grade <number or "question"> <file>
 
 Uses your Claude plan through the `claude` command (about 30,000 tokens a question). Never runs in CI: it needs
 prophets.db and a Claude login. Writes evals-report-<time>.md, which git ignores."""
@@ -74,8 +75,25 @@ def quotes(answer: str) -> list[tuple[str, bool, bool]]:
         after = next((l.strip() for l in lines[i:i + 2] if l.strip()), "")
         credit = credit or (after if after.startswith("—") else "")
         if block:
-            found.append((" ".join(block), bool(credit), "/study/scriptures/" in credit and "/scriptures/bd/" not in credit))
+            verse = ("/study/scriptures/" in credit and "/scriptures/bd/" not in credit) or bool(REFERENCE.match(credit))
+            found.append((" ".join(block), bool(credit), verse))
     return found
+
+
+# A credit that is only a scripture reference ("— 2 Nephi 2:11", "— Joseph Smith—History 1:17"): how a verse's credit
+# reads once a plain-text copy has dropped its link.
+REFERENCE = re.compile(r"^—\s*(\d )?[A-Z][A-Za-z&.— ]*? \d+:\d+([–-]\d+)?$")
+
+
+def pasted(answer: str) -> str:
+    """An answer copied as plain text from another app, with its block quotes marked again: the copy drops the > marks,
+    so a paragraph whose next line is a credit (—) is a quote. An answer that still has > marks is returned as is."""
+    lines = answer.splitlines()
+    if any(l.lstrip().startswith(">") for l in lines):
+        return answer
+    # shortcut: only the paragraph just above a credit becomes the quote; a quote of several paragraphs loses its first ones
+    return "\n".join("> " + l if l.strip() and not l.startswith("—") and i + 1 < len(lines) and lines[i + 1].startswith("—") else l
+                     for i, l in enumerate(lines))
 
 
 def fragments(quote: str) -> list[str]:
@@ -139,6 +157,17 @@ def main():
     db = os.environ.get("PROPHETS_DB", os.path.join(HERE, "prophets.db"))
     if not os.path.exists(db):
         sys.exit(f"No database at {db}: run uv run fetch.py (or --restore) first.")
+    if sys.argv[1:2] == ["--grade"]:  # an answer saved from any app (Muse, ChatGPT…), checked without asking Claude
+        if len(sys.argv) != 4:
+            sys.exit('Usage: uv run evals.py --grade <question number, or the question in quotes> <answer file>')
+        asked, path = sys.argv[2:]
+        if asked.isdigit() and not 1 <= int(asked) <= len(QUESTIONS):
+            sys.exit(f"No question {asked}: pick from 1 to {len(QUESTIONS)}, or give the question in quotes.")
+        question, kind = QUESTIONS[int(asked) - 1] if asked.isdigit() else (asked, "asked")
+        with open(path, encoding="utf-8") as f:
+            broken = check(question, kind, pasted(f.read()), library(db))
+        print(question + ("\n   ok" if not broken else "".join(f"\n   ✗ {b}" for b in broken)))
+        sys.exit(1 if broken else 0)
     picked = [int(a) for a in sys.argv[1:]] or list(range(1, len(QUESTIONS) + 1))
     if bad := [n for n in picked if not 1 <= n <= len(QUESTIONS)]:
         sys.exit(f"No question {bad[0]}: pick from 1 to {len(QUESTIONS)}.")

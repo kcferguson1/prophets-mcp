@@ -11,7 +11,7 @@ It works with Claude, Cursor and Codex.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f6feb.svg)](LICENSE)
 [![Speakers](https://img.shields.io/badge/speakers-213-202020.svg)](#whos-included)
-[![Talks](https://img.shields.io/badge/talks%20%26%20articles-4%2C508-202020.svg)](#whats-inside)
+[![Talks](https://img.shields.io/badge/talks%20%26%20articles-4%2C768-202020.svg)](#whats-inside)
 [![Self-check](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml)
 [![MCP](https://img.shields.io/badge/MCP-stdio-4a4a4a.svg)](https://modelcontextprotocol.io)
 
@@ -65,7 +65,7 @@ Do this **before** Step 4. When the server starts for the first time, it makes a
 
 #### Option A: Download the ready-made library (fastest, a few minutes) ⭐
 
-The whole library, already built: about 128 MB to download.
+The whole library, already built: about 143 MB to download.
 
 1. **Ask for access.** [Fill in the access request](https://github.com/kcferguson1/prophets-mcp/issues/new?template=access-request.yml) while signed in to the GitHub account you'll use. You agree to keep the copy to your own personal, noncommercial use. You're approved automatically, read-only, in a minute or two.
 2. **Accept the invitation.** GitHub emails you an invitation. Accept it within 7 days.
@@ -166,7 +166,7 @@ On the computer that has it:
 uv run fetch.py --snapshot
 ```
 
-This uploads a compressed copy (about 128 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
+This uploads a compressed copy (about 143 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
 
 The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never in this public one. To use a different repo, set `PROPHETS_DATA_REPO`.
 
@@ -179,15 +179,16 @@ The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never i
 | Ensign articles | 513 | 1971–2020 |
 | New Era articles | 379 | 1971–2020 |
 | BYU speeches | 353 | Devotionals and forums |
+| Come, Follow Me lessons and pages | 260 | The 2024–2027 manuals, one item per week's lesson |
 | Saints chapters | 168 | The Church's four-volume history |
 | Liahona articles | 121 | 2021 on |
 | Church broadcasts | 104 | Devotionals and other broadcasts |
 | For the Strength of Youth articles | 95 | 2021 on |
 | General Handbook chapters | 39 | Kept current: changed chapters are replaced |
 | Gospel Topics essays | 14 | The Church's essays on doctrine and history |
-| **Total** | **4,508** | |
+| **Total** | **4,768** | |
 | Scripture verses | 42,033 | All the standard works |
-| Citations | 98,209 | Places where a paragraph points to a verse |
+| Citations | 138,265 | Places where a paragraph points to a verse |
 
 Counts are from December 2026. They grow every week.
 
@@ -326,7 +327,7 @@ The server only talks to the Church and BYU websites (to download talks), GitHub
 No. It's unofficial. The talks belong to the Church and BYU. Their terms allow personal, noncommercial use, which is why everything stays on your own computer.
 
 **How much space does it take?**
-The library is about 322 MB, and the meaning model is 64 MB more. The ready-made download is about 128 MB, because it's compressed.
+The library is about 360 MB, and the meaning model is 64 MB more. The ready-made download is about 143 MB, because it's compressed.
 
 **Something looks wrong. What do I do?**
 Run `uv run test_prophets.py`. It checks the whole setup, including re-reading every saved page. Then look at `prophets-update.log`.
@@ -341,24 +342,24 @@ The **roster** is the leaders whose talks are collected from every source: the F
 
 | Speaker | Slug | Calling | Apostle since | Conference talks | BYU speeches | Other talks & articles | Passages |
 |---|---|---|---|---|---|---|---|
-| Dallin H. Oaks | `dallin-h-oaks` | President of the Church | 1984 | 99 | 33 | 94 | 9,322 |
-| Henry B. Eyring | `henry-b-eyring` | First Counselor in the First Presidency | 1995 | 106 | 20 | 90 | 7,270 |
-| D. Todd Christofferson | `d-todd-christofferson` | Second Counselor in the First Presidency | 2008 | 44 | 12 | 49 | 3,503 |
-| Dieter F. Uchtdorf | `dieter-f-uchtdorf` | Acting President of the Quorum of the Twelve | 2004 | 75 | 6 | 90 | 6,728 |
-| David A. Bednar | `david-a-bednar` | Quorum of the Twelve | 2004 | 45 | 10 | 51 | 4,224 |
-| Quentin L. Cook | `quentin-l-cook` | Quorum of the Twelve | 2007 | 41 | 7 | 56 | 3,732 |
-| Neil L. Andersen | `neil-l-andersen` | Quorum of the Twelve | 2009 | 41 | 10 | 48 | 4,136 |
-| Ronald A. Rasband | `ronald-a-rasband` | Quorum of the Twelve | 2015 | 29 | 8 | 21 | 2,171 |
-| Gary E. Stevenson | `gary-e-stevenson` | Quorum of the Twelve | 2015 | 26 | 4 | 17 | 1,938 |
-| Dale G. Renlund | `dale-g-renlund` | Quorum of the Twelve | 2015 | 25 | 6 | 21 | 1,700 |
-| Gerrit W. Gong | `gerrit-w-gong` | Quorum of the Twelve | 2018 | 20 | 8 | 18 | 2,062 |
-| Ulisses Soares | `ulisses-soares` | Quorum of the Twelve | 2018 | 23 | 4 | 27 | 1,363 |
-| Patrick Kearon | `patrick-kearon` | Quorum of the Twelve | 2023 | 9 | 4 | 13 | 961 |
-| Gérald Caussé | `gerald-causse` | Quorum of the Twelve | 2025 | 10 | 2 | 10 | 742 |
-| Clark G. Gilbert | `clark-g-gilbert` | Quorum of the Twelve | 2026 | 3 | 4 | 5 | 386 |
-| Russell M. Nelson | `russell-m-nelson` | 17th President of the Church (died 2025) | 1984 | 114 | 22 | 42 | 6,797 |
-| Jeffrey R. Holland | `jeffrey-r-holland` | President of the Quorum of the Twelve (died 2025) | 1994 | 64 | 36 | 75 | 6,547 |
-| M. Russell Ballard | `m-russell-ballard` | Acting President of the Quorum of the Twelve (died 2023) | 1985 | 88 | 22 | 87 | 7,335 |
+| Dallin H. Oaks | `dallin-h-oaks` | President of the Church | 1984 | 99 | 33 | 94 | 9,290 |
+| Henry B. Eyring | `henry-b-eyring` | First Counselor in the First Presidency | 1995 | 106 | 20 | 90 | 7,252 |
+| D. Todd Christofferson | `d-todd-christofferson` | Second Counselor in the First Presidency | 2008 | 44 | 12 | 49 | 3,490 |
+| Dieter F. Uchtdorf | `dieter-f-uchtdorf` | Acting President of the Quorum of the Twelve | 2004 | 75 | 6 | 90 | 6,720 |
+| David A. Bednar | `david-a-bednar` | Quorum of the Twelve | 2004 | 45 | 10 | 51 | 4,213 |
+| Quentin L. Cook | `quentin-l-cook` | Quorum of the Twelve | 2007 | 41 | 7 | 56 | 3,723 |
+| Neil L. Andersen | `neil-l-andersen` | Quorum of the Twelve | 2009 | 41 | 10 | 48 | 4,126 |
+| Ronald A. Rasband | `ronald-a-rasband` | Quorum of the Twelve | 2015 | 29 | 8 | 21 | 2,163 |
+| Gary E. Stevenson | `gary-e-stevenson` | Quorum of the Twelve | 2015 | 26 | 4 | 17 | 1,934 |
+| Dale G. Renlund | `dale-g-renlund` | Quorum of the Twelve | 2015 | 25 | 6 | 21 | 1,693 |
+| Gerrit W. Gong | `gerrit-w-gong` | Quorum of the Twelve | 2018 | 20 | 8 | 18 | 2,054 |
+| Ulisses Soares | `ulisses-soares` | Quorum of the Twelve | 2018 | 23 | 4 | 27 | 1,359 |
+| Patrick Kearon | `patrick-kearon` | Quorum of the Twelve | 2023 | 9 | 4 | 13 | 956 |
+| Gérald Caussé | `gerald-causse` | Quorum of the Twelve | 2025 | 10 | 2 | 10 | 740 |
+| Clark G. Gilbert | `clark-g-gilbert` | Quorum of the Twelve | 2026 | 3 | 4 | 5 | 382 |
+| Russell M. Nelson | `russell-m-nelson` | 17th President of the Church (died 2025) | 1984 | 114 | 22 | 42 | 6,775 |
+| Jeffrey R. Holland | `jeffrey-r-holland` | President of the Quorum of the Twelve (died 2025) | 1994 | 64 | 36 | 75 | 6,511 |
+| M. Russell Ballard | `m-russell-ballard` | Acting President of the Quorum of the Twelve (died 2023) | 1985 | 88 | 22 | 87 | 7,314 |
 
 Roster as of March 2026, plus apostles who died since October 2021. Counts include talks given before each speaker became an apostle. A joint talk counts for everyone who spoke. **Passages** are the paragraphs search can return.
 
@@ -368,15 +369,15 @@ Their talks from 2000 on, from every source, including the First Presidency Mess
 
 | Speaker | Slug | Calling | Conference talks | BYU speeches | Other talks & articles | Passages |
 |---|---|---|---|---|---|---|
-| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) | 69 | 4 | 58 | 4,612 |
-| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) | 107 | 8 | 99 | 7,970 |
-| James E. Faust | `james-e-faust` | Second Counselor in the First Presidency (died 2007) | 36 | 3 | 33 | 2,459 |
-| Boyd K. Packer | `boyd-k-packer` | President of the Quorum of the Twelve Apostles (died 2015) | 31 | 5 | 32 | 3,831 |
-| L. Tom Perry | `l-tom-perry` | Quorum of the Twelve Apostles (died 2015) | 31 | 6 | 22 | 2,303 |
-| Richard G. Scott | `richard-g-scott` | Quorum of the Twelve Apostles (died 2015) | 30 | 8 | 17 | 1,723 |
-| Robert D. Hales | `robert-d-hales` | Quorum of the Twelve Apostles (died 2017) | 33 | 5 | 35 | 2,600 |
-| Joseph B. Wirthlin | `joseph-b-wirthlin` | Quorum of the Twelve Apostles (died 2008) | 18 | 4 | 17 | 2,131 |
-| Neal A. Maxwell | `neal-a-maxwell` | Quorum of the Twelve Apostles (died 2004) | 9 | 3 | 8 | 872 |
+| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) | 69 | 4 | 58 | 4,608 |
+| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) | 107 | 8 | 99 | 7,962 |
+| James E. Faust | `james-e-faust` | Second Counselor in the First Presidency (died 2007) | 36 | 3 | 33 | 2,457 |
+| Boyd K. Packer | `boyd-k-packer` | President of the Quorum of the Twelve Apostles (died 2015) | 31 | 5 | 32 | 3,827 |
+| L. Tom Perry | `l-tom-perry` | Quorum of the Twelve Apostles (died 2015) | 31 | 6 | 22 | 2,297 |
+| Richard G. Scott | `richard-g-scott` | Quorum of the Twelve Apostles (died 2015) | 30 | 8 | 17 | 1,716 |
+| Robert D. Hales | `robert-d-hales` | Quorum of the Twelve Apostles (died 2017) | 33 | 5 | 35 | 2,595 |
+| Joseph B. Wirthlin | `joseph-b-wirthlin` | Quorum of the Twelve Apostles (died 2008) | 18 | 4 | 17 | 2,127 |
+| Neal A. Maxwell | `neal-a-maxwell` | Quorum of the Twelve Apostles (died 2004) | 9 | 3 | 8 | 869 |
 | David B. Haight | `david-b-haight` | Quorum of the Twelve Apostles (died 2004) | 7 | 1 | 6 | 464 |
 
 Elder Maxwell's count also includes two of his popular BYU speeches from the 1970s.
@@ -387,11 +388,11 @@ The women who lead the Relief Society, Young Women and Primary lead the Church's
 
 | Speaker | Slug | Calling | Serving since | Conference talks | BYU speeches | Other talks & articles | Passages |
 |---|---|---|---|---|---|---|---|
-| Camille N. Johnson | `camille-n-johnson` | Relief Society General President | 2022 | 3 | 1 | 27 | 1,517 |
-| J. Anette Dennis | `j-anette-dennis` | First Counselor, Relief Society General Presidency | 2022 | 3 | 1 | 16 | 893 |
-| Kristin M. Yee | `kristin-m-yee` | Second Counselor, Relief Society General Presidency | 2022 | 3 | 1 | 18 | 953 |
+| Camille N. Johnson | `camille-n-johnson` | Relief Society General President | 2022 | 3 | 1 | 27 | 1,516 |
+| J. Anette Dennis | `j-anette-dennis` | First Counselor, Relief Society General Presidency | 2022 | 3 | 1 | 16 | 892 |
+| Kristin M. Yee | `kristin-m-yee` | Second Counselor, Relief Society General Presidency | 2022 | 3 | 1 | 18 | 952 |
 | Emily Belle Freeman | `emily-belle-freeman` | Young Women General President | 2023 | 3 | — | 9 | 378 |
-| Tamara W. Runia | `tamara-w-runia` | First Counselor, Young Women General Presidency | 2023 | 3 | — | 6 | 611 |
+| Tamara W. Runia | `tamara-w-runia` | First Counselor, Young Women General Presidency | 2023 | 3 | — | 6 | 609 |
 | Andrea Muñoz Spannaus | `andrea-munoz-spannaus` | Second Counselor, Young Women General Presidency | 2023 | 3 | — | 3 | 212 |
 | Rosemary K. Chibota | `rosemary-k-chibota` | Primary General President | 2026 | 1 | — | 1 | 45 |
 | Nina M. Garfield | `nina-m-garfield` | First Counselor, Primary General Presidency | 2026 | — | — | 1 | 31 |

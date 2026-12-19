@@ -1297,6 +1297,13 @@ assert evals.check("q", "bd", good + numbered.split("\n\n— ")[0] + "\n\n— **
 linked = good + " [link](https://www.churchofjesuschrist.org/study/general-conference/2026/04/15gilbert?lang=eng&id=p_vO6YV#p_vO6YV)" * 60
 assert evals.check("q", "bd", linked, lib) == [], evals.check("q", "bd", linked, lib)  # link addresses aren't words
 assert evals.quotes(good + verse)[-1] == ("Wherefore, men are free.", True, True) and evals.quotes(good)[0][2] is False  # a Bible Dictionary quote isn't a verse
+# --grade: an answer copied as plain text from another app has lost its > marks and its links (Muse does this)
+copied = ("Faith looks forward.\n\nComing home is the point.\n— Clark G. Gilbert, Come Home, General Conference, April 2026 · Source\n\n"
+          "Scriptures\n\n27 Wherefore, men are free.\n— 2 Nephi 2:27\n\n17 I saw a pillar of light.\n— Joseph Smith—History 1:17")
+assert [(q, c, v) for q, c, v in evals.quotes(evals.pasted(copied))] == [
+    ("Coming home is the point.", True, False), ("27 Wherefore, men are free.", True, True), ("17 I saw a pillar of light.", True, True)]
+assert evals.pasted(good) == good  # an answer that kept its > marks is left alone
+assert not evals.REFERENCE.match("— General Handbook, 18. Performing Priesthood Ordinances, December 2026")
 three = good + verse * 3  # verses in a Scriptures section don't count toward the 2 to 8
 assert not [b for b in evals.check("q", "bd", three, lib + "\nWherefore, men are free.") if "quotes from talks" in b]
 assert evals.check("q", "none", "I didn't find anything on pickleball.", lib) == []

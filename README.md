@@ -479,7 +479,7 @@ Each January brings a new manual (2028 is the Book of Mormon again). Add one lin
 
 ### Serving over the internet
 
-ChatGPT and phone apps only connect to servers at a public HTTPS address. `PROPHETS_TOKENS="key1 key2" uv run server.py --http` serves the same tools over streamable HTTP at `/mcp` on `$PORT`. It only answers requests that send `Authorization: Bearer` with one of those keys (one per person). Without `PROPHETS_TOKENS` it won't start. There's no public server.
+ChatGPT and phone apps only connect to servers at a public HTTPS address. `PROPHETS_TOKENS="key1 key2" uv run server.py --http` serves the same tools over streamable HTTP at `/mcp` on `$PORT`. It only answers requests that send `Authorization: Bearer` with one of those keys (one per person). Without `PROPHETS_TOKENS` it won't start. There's no public server. Its log lists the time, tool and search words of every call, so the log is as private as the questions people ask. Tell anyone you give a key to.
 
 ### Using it from Muse
 

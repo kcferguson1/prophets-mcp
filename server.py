@@ -787,7 +787,11 @@ def require_keys(app, keys: list[str]):
                 while more:
                     message = await receive()
                     body, more = body + message.get("body", b""), message.get("more_body", False)
-                logging.getLogger("uvicorn.error").info(called(body))
+                try:
+                    line = called(body)
+                except Exception:  # deeply nested JSON (RecursionError) or anything odd: the request still goes through
+                    line = f"unloggable request ({len(body)} bytes)"
+                logging.getLogger("uvicorn.error").info(line)
                 messages = [{"type": "http.request", "body": body, "more_body": False}]
                 async def replay():
                     return messages.pop() if messages else await receive()
@@ -799,15 +803,17 @@ def require_keys(app, keys: list[str]):
 
 def called(body: bytes) -> str:
     """One log line for an MCP request: each tool call's name and arguments (cut short), or the method's name.
-    Never the key: that travels in a header, not in the body."""
+    Never the key: that travels in a header, not in the body. Non-printable characters are escaped, so a name with a
+    line break in it can't write a fake line into the log."""
     try:
         sent = json.loads(body)
     except ValueError:
         return f"unreadable request ({len(body)} bytes)"
-    return "; ".join(
+    line = "; ".join(
         f"{m['params'].get('name')} {json.dumps(m['params'].get('arguments', {}), ensure_ascii=False)[:200]}"
         if m.get("method") == "tools/call" and isinstance(m.get("params"), dict) else str(m.get("method", "reply"))
         for m in (sent if isinstance(sent, list) else [sent]) if isinstance(m, dict)) or "empty request"
+    return "".join(c if c.isprintable() else repr(c)[1:-1] for c in line[:500])
 
 
 def keep_updated():

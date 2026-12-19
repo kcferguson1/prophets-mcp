@@ -722,6 +722,9 @@ def speaker_list(con: sqlite3.Connection) -> str:
     return "\n".join(lines)
 
 
+WHATS_NEW_EACH = 10  # items listed per source by whats_new; the rest are counted (#64)
+
+
 def recent_additions(con: sqlite3.Connection, speaker: str | None, days: int = 30) -> str:
     if speaker and isinstance(unknown := talk_filters(con, [speaker], None, None, None), str):
         return unknown  # a mistyped slug isn't "nothing added"
@@ -743,8 +746,19 @@ def recent_additions(con: sqlite3.Connection, speaker: str | None, days: int = 3
     ).fetchall()
     if not rows:
         return f"{status}\nNothing added in the last {days} days."
-    lines = [f"- added {added}: {named(name)}, {date}, {source}: {title} · Talk ID: {talk_id(url)} · {url}" for added, name, date, source, title, url in rows]
-    return f"{status}\n{len(rows)} added in the last {days} days, newest first:\n" + "\n".join(lines)
+    by_source: dict[str, list[tuple]] = {}
+    for row in rows:  # newest first, so each source's list is too
+        by_source.setdefault(row[3], []).append(row)
+    counts = ", ".join(f"{len(r):,} {src}" for src, r in sorted(by_source.items(), key=lambda kv: -len(kv[1])))
+    out = [f"{status}\n{len(rows):,} added in the last {days} days: {counts}."]
+    if len(rows) > WHATS_NEW_EACH:  # a big update added thousands (#64): a sample of each source, not all of them
+        out.append(f"The {WHATS_NEW_EACH} newest of each source are listed. For more, ask about one speaker or fewer days, "
+                   "or use list_talks for a speaker's full list.")
+    for src, r in by_source.items():
+        out.append(f"\n{src}:")
+        out += [f"- added {added}: {named(name)}, {date}: {title} · Talk ID: {talk_id(url)} · {url}"
+                for added, name, date, _, title, url in r[:WHATS_NEW_EACH]]
+    return "\n".join(out)
 
 
 def require_keys(app, keys: list[str]):

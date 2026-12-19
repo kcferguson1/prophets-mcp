@@ -849,8 +849,8 @@ def bible_dictionary(seen: set[str]):
         data = page(uri)
         if not data:
             continue
-        talk = read_talk(data["content"]["body"])
-        talk = talk._replace(paras=[p for p in talk.paras if not p[1].startswith("©")])  # the introduction's copyright line
+        # the introduction's copyright line, out of the saved page too so re-reading it gives the same paragraphs (#59)
+        talk = read_talk(re.sub(r"<p\b[^>]*>(?:<span\b[^>]*>)?©.*?</p>", "", data["content"]["body"], flags=re.S))
         yield uri, ([CHURCH_SLUG], CHURCH_NAME, "Bible Dictionary", f"Bible Dictionary, {data['meta']['title']}",
                     BIBLE_DICTIONARY_DATE, f"{CHURCH}/study{uri}?lang=eng", talk)
 

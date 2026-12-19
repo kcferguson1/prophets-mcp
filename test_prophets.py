@@ -1126,6 +1126,22 @@ rs.execute("INSERT INTO seen VALUES ('/ensign/2006/01')")
 fetch.rescan_listings(rs)  # once only
 assert rs.execute("SELECT 1 FROM seen WHERE uri = '/ensign/2006/01'").fetchone()
 
+# Copyright lines and image credits (#72): small print, not paragraphs; a long paragraph that starts with © stays.
+assert fetch.is_source_note("© by Intellectual Reserve, Inc. All rights reserved.") and fetch.is_source_note("© alphafoto.com")
+assert not fetch.is_source_note("© " + "word " * 40)
+assert fetch.read_talk('<p id="p1">The Savior heals the brokenhearted.</p><p id="p2"><span>© Brigham Young University. All rights reserved.</span></p>').paras == [("p1", "The Savior heals the brokenhearted.")]
+# Once, talks saved with one are marked for the re-read; others, and a second run, leave the marks alone.
+cc = connect(":memory:")
+for url, text in (("https://c/a", "A talk."), ("https://c/a", "© Intellectual Reserve, Inc. All rights reserved."), ("https://c/b", "Another talk."),
+                  ("https://c/c", "© " + "word " * 40)):
+    cc.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("T", text, "dallin-h-oaks", "Dallin H. Oaks", "BYU Speeches", "2020-01-01", url, None))
+cc.executemany("INSERT INTO reread VALUES (?)", [("https://c/a",), ("https://c/b",), ("https://c/c",)])
+fetch.reread_copyright_lines(cc)
+assert sorted(u for (u,) in cc.execute("SELECT url FROM reread")) == ["https://c/b", "https://c/c"]
+cc.execute("INSERT INTO reread VALUES ('https://c/a')")
+fetch.reread_copyright_lines(cc)  # done already
+assert sorted(u for (u,) in cc.execute("SELECT url FROM reread")) == ["https://c/a", "https://c/b", "https://c/c"]
+
 # The General Handbook (#55): chapters saved, kept when unchanged, replaced when changed, never by an empty reading.
 gh_pages = {}
 def handbook_site(url):

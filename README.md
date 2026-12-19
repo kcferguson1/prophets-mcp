@@ -318,7 +318,7 @@ It's a study guide. It points you to the scriptures and the prophets, so answers
 Older talks are kept to the roster (see [Who's included](#whos-included)). From April 2021 on, every conference talk is included, so you can ask about a whole conference.
 
 **Can I use it on my phone?**
-Not yet. The server runs on your computer, and phone apps can only reach servers on the internet.
+Yes, with some setup, if your phone app can join a private network you make with Tailscale (a free app that links your own devices). The library stays on your computer, which has to be awake. Muse, Meta's AI app, works this way: see [Using it from Muse](#using-it-from-muse).
 
 **Does it send my questions anywhere?**
 The server only talks to the Church and BYU websites (to download talks), GitHub (for the ready-made library) and, once, Hugging Face (to download the meaning model). Meaning search runs on your own computer. Your questions go to your AI app the same way they always do.
@@ -479,6 +479,48 @@ Each January brings a new manual (2028 is the Book of Mormon again). Add one lin
 ### Serving over the internet
 
 ChatGPT and phone apps only connect to servers at a public HTTPS address. `PROPHETS_TOKENS="key1 key2" uv run server.py --http` serves the same tools over streamable HTTP at `/mcp` on `$PORT`. It only answers requests that send `Authorization: Bearer` with one of those keys (one per person). Without `PROPHETS_TOKENS` it won't start. There's no public server.
+
+### Using it from Muse
+
+Muse, Meta's AI app, can use your library from your Mac and your phone. It joins a small private network made with [Tailscale](https://tailscale.com), a free app that links your own devices. Your computer must be on and awake.
+
+1. **Make a key** and keep it in the Mac's Keychain (its built-in password store). It never shows on screen:
+   ```bash
+   security add-generic-password -a muse -s prophets-mcp -w "$(openssl rand -hex 32)"
+   ```
+2. **Start the server at login.** Save this as `~/Library/LaunchAgents/com.prophets.http.plist`, with your folder's full path, then run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.prophets.http.plist`. launchd (the Mac's built-in program starter) runs it at login and restarts it if it stops.
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0">
+   <dict>
+     <key>Label</key><string>com.prophets.http</string>
+     <key>WorkingDirectory</key><string>/full/path/to/prophets-mcp</string>
+     <key>ProgramArguments</key>
+     <array>
+       <string>/bin/zsh</string><string>-c</string>
+       <string>PROPHETS_TOKENS="$(security find-generic-password -s prophets-mcp -a muse -w)" PORT=8000 exec /opt/homebrew/bin/uv run server.py --http</string>
+     </array>
+     <key>RunAtLoad</key><true/>
+     <key>KeepAlive</key><true/>
+     <key>StandardOutPath</key><string>/tmp/prophets-http.log</string>
+     <key>StandardErrorPath</key><string>/tmp/prophets-http.log</string>
+   </dict>
+   </plist>
+   ```
+3. **Install Tailscale and share the server on your private network.** Run `brew install --cask tailscale-app`, open it, and sign in. Then run `tailscale serve --bg 8000`. It prints an address like `https://your-mac.tail1234.ts.net`. Only your own devices can reach it.
+4. **Connect Muse.** Tell Muse: *connect prophets-mcp at https://your-mac.tail1234.ts.net/mcp, auth is a Bearer token in the Authorization header.* Muse asks you to approve it into your Tailscale network, then shows a box for the key. Copy the key with `security find-generic-password -s prophets-mcp -a muse -w | pbcopy` and paste it there, never in the chat. Muse saves it once for your Meta account, so it works on your phone too.
+5. **Fence Muse in.** Muse shows up in Tailscale as its own device. In the Tailscale admin page, under Access controls → JSON editor, add a tag for it and let it reach only your server. Use your Mac's Tailscale address (`tailscale ip -4`):
+   ```jsonc
+   "tagOwners": {"tag:muse": ["autogroup:admin"]},
+   "grants": [
+       {"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]},
+       {"src": ["tag:muse"], "dst": ["100.x.y.z"], "ip": ["tcp:443"]},
+   ],
+   ```
+   Then, under Machines, give the `muse` device the `tag:muse` tag.
+
+Muse answers through Meta's servers, so they hold the key and see what your searches return.
 
 ## Content and license
 

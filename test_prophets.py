@@ -1178,6 +1178,27 @@ for name, fn in real_fns.items():
 sys.argv = real_argv
 fetch.get = real_get
 
+# Answer tests (#66): the checks on a saved answer, without asking Claude. A quote must be word for word in the library
+# (… marks words left out), credited, 2 to 4 of them; no opening disclaimer; "didn't find", not "isn't there".
+import evals  # noqa: E402
+lib = evals.plain("Faith is to hope for things which are not seen, but which are true.\nCome home! Come home! Ye who are weary, come home!")
+filler = " ".join(["word"] * 300)
+good = (f"Faith looks forward to what is true. {filler}\n\n> “Faith is to hope for things … which are true.”\n>\n> — *Bible Dictionary*, Faith, 2025\n\n"
+        "> Come home! Come home! Ye who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026")
+assert evals.check("q", "bd", good, lib) == [], evals.check("q", "bd", good, lib)
+bad = good.replace("Ye who are weary", "You who are weary").replace("— **Clark", "**Clark")
+found = evals.check("q", "bd", "The sources don't say much about this. " + bad, lib)
+assert [f.split(":")[0] for f in found] == ["quote not word for word in the library", "quote with no credit line", "opens with a disclaimer"], found
+assert '"Come home! Come home! You who are weary, come home"' in found[0], found
+assert evals.check("q", "bd", "The Bible Dictionary, our scripture, says it. " + good, lib) == ['may call the Bible Dictionary scripture: "The Bible Dictionary, our scripture, says it."']
+assert evals.check("q", "why", "Short.", lib) == ["0 quotes from talks (rule: 2 to 4)", "1 words (rule: near 300 to 600)"]
+verse = "\n\n> Wherefore, men are free.\n\n— [2 Nephi 2:27](https://www.churchofjesuschrist.org/study/scriptures/bofm/2-ne/2?lang=eng&id=p27#p27)"
+assert evals.quotes(good + verse)[-1] == ("Wherefore, men are free.", True, True) and evals.quotes(good)[0][2] is False  # a Bible Dictionary quote isn't a verse
+three = good + verse * 3  # verses in a Scriptures section don't count toward the 2 to 4
+assert not [b for b in evals.check("q", "bd", three, lib + "\nWherefore, men are free.") if "quotes from talks" in b]
+assert evals.check("q", "none", "I didn't find anything on pickleball.", lib) == []
+assert evals.check("q", "none", "There is no talk on pickleball.", lib) == ['says it didn\'t find anything ("didn\'t find")', 'says the sources don\'t have it, not that it didn\'t find it: "There is no"']
+
 saved = os.path.join(os.path.dirname(os.path.abspath(fetch.__file__)), "prophets.db")
 if os.path.exists(saved):
     with closing(sqlite3.connect(f"file:{saved}?mode=ro", uri=True, timeout=10)) as db:  # read-only: an update may be writing

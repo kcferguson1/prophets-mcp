@@ -449,6 +449,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 | `uv run fetch.py --snapshot` | Uploads a compressed copy to the private data repo. |
 | `uv run fetch.py --restore [file]` | Downloads the newest copy, or uses a file you have. Never overwrites an existing `prophets.db`. |
 | `uv run test_prophets.py` | Runs the self-check, including a re-read of every saved page. |
+| `uv run evals.py [n ...]` | Asks Claude Code 15 gospel questions (or the numbers given) with only this server, and checks each answer against the answer rules: exact quotes, credit lines, 2–4 quotes, length, no opening disclaimer. Writes `evals-report-<time>.md`. Uses your Claude plan, about 30,000 tokens a question, so run it after changing the answer rules, not every day. |
 | `uv run server.py [--speaker slug]` | Starts the MCP server over stdio. |
 
 ### How the pieces work

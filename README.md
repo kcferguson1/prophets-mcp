@@ -519,6 +519,18 @@ Muse, Meta's AI app, can use your library from your Mac and your phone. It joins
    ],
    ```
    Then, under Machines, give the `muse` device the `tag:muse` tag.
+6. **Teach Muse when to use it.** Muse doesn't always read the rules the server sends, so save them as a preference. Paste this to Muse, then check that its quote-back matches:
+   > Save this as a permanent preference for every conversation, on every device:
+   >
+   > **Gospel questions.** For any question about the teachings, scriptures, history, leaders or practices of The Church of Jesus Christ of Latter-day Saints, use the prophets-mcp connector (search, search_scriptures, get_verses, get_talk, related, list_talks, list_speakers) before answering, even when I don't name it.
+   >
+   > This includes Church policies, procedures, callings, ordinances, and anything the General Handbook covers, even when I don't mention the Handbook. For these, search prophets-mcp with sources ["General Handbook"] and quote the Handbook's current wording. Never answer policy questions from memory or the web, because the Handbook changes. For policy questions, read the whole Handbook section around each result with get_talk before answering, and include any worthiness or approval rules.
+   >
+   > Answer only from what it returns. Don't add general knowledge or search the web for these. If it finds nothing, say so.
+   >
+   > Follow the answer rules its results give, and use this format: a short summary, then 2–8 quotes of any length, each word for word as a block quote with the credit line from its result under it, then a Scriptures section. Up to 1,000 words.
+   >
+   > Confirm you've saved it, and quote back what you saved.
 
 Muse answers through Meta's servers, so they hold the key and see what your searches return.
 

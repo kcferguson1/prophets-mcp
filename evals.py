@@ -112,7 +112,9 @@ def check(question: str, kind: str, answer: str, text: str) -> list[str]:
             broken.append(f'says the sources don\'t have it, not that it didn\'t find it: "{NOT_THERE.search(answer)[0]}"')
         return broken
     found = quotes(answer)
-    for quote, credited, _ in found:
+    for quote, credited, verse in found:
+        if verse:  # get_verses numbers each verse ("9 And that thou…", "faith, 23 Meekness"); the library's verses aren't
+            quote = re.sub(r"(^|\s)\d{1,3}\s+(?=[A-Z\"“'(])", r"\1", quote)
         missing = [f for f in fragments(quote) if plain(f) not in text]
         if missing:
             broken.append(f'quote not word for word in the library: "{missing[0][:120]}"')
@@ -121,7 +123,7 @@ def check(question: str, kind: str, answer: str, text: str) -> list[str]:
     talks = sum(not verse for *_, verse in found)  # the rule is two to eight quotes from talks, any length; verses come apart
     if not 2 <= talks <= 8:
         broken.append(f"{talks} quotes from talks (rule: 2 to 8)")
-    words = len(re.findall(r"\w+", answer))
+    words = len(re.findall(r"\w+", re.sub(r"\]\([^)]*\)", "]", answer)))  # the words a reader sees, not link addresses
     if words > 1000:
         broken.append(f"{words} words (rule: up to 1,000)")
     opening = answer.strip().split("\n\n")[0]

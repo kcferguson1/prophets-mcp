@@ -1206,6 +1206,11 @@ assert evals.check("q", "bd", good + " more" * 600, lib) == []  # about 940 word
 many = good + ("\n\n> Come home! Come home! Ye who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026") * 7
 assert [b for b in evals.check("q", "bd", many, lib) if "quotes from talks" in b] == ["9 quotes from talks (rule: 2 to 8)"]
 verse = "\n\n> Wherefore, men are free.\n\n— [2 Nephi 2:27](https://www.churchofjesuschrist.org/study/scriptures/bofm/2-ne/2?lang=eng&id=p27#p27)"
+numbered = "\n\n> 27 Wherefore, men are free, 28 And now, my sons.\n\n— [2 Nephi 2:27–28](https://www.churchofjesuschrist.org/study/scriptures/bofm/2-ne/2?lang=eng&id=p27#p27)"
+assert evals.check("q", "bd", good + numbered, lib + "\nWherefore, men are free, And now, my sons.") == []  # verse numbers aren't the verse's words
+assert evals.check("q", "bd", good + numbered.split("\n\n— ")[0] + "\n\n— **X**, *T*, General Conference, April 2026", lib + "\nWherefore, men are free, And now, my sons.")  # a talk quote keeps its numbers
+linked = good + " [link](https://www.churchofjesuschrist.org/study/general-conference/2026/04/15gilbert?lang=eng&id=p_vO6YV#p_vO6YV)" * 60
+assert evals.check("q", "bd", linked, lib) == [], evals.check("q", "bd", linked, lib)  # link addresses aren't words
 assert evals.quotes(good + verse)[-1] == ("Wherefore, men are free.", True, True) and evals.quotes(good)[0][2] is False  # a Bible Dictionary quote isn't a verse
 three = good + verse * 3  # verses in a Scriptures section don't count toward the 2 to 8
 assert not [b for b in evals.check("q", "bd", three, lib + "\nWherefore, men are free.") if "quotes from talks" in b]

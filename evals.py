@@ -118,12 +118,12 @@ def check(question: str, kind: str, answer: str, text: str) -> list[str]:
             broken.append(f'quote not word for word in the library: "{missing[0][:120]}"')
         if not credited:
             broken.append(f'quote with no credit line: "{quote[:80]}"')
-    talks = sum(not verse for *_, verse in found)  # the rule is two to four key lines from talks; verses come apart
-    if not 2 <= talks <= 4:
-        broken.append(f"{talks} quotes from talks (rule: 2 to 4)")
+    talks = sum(not verse for *_, verse in found)  # the rule is two to eight quotes from talks, any length; verses come apart
+    if not 2 <= talks <= 8:
+        broken.append(f"{talks} quotes from talks (rule: 2 to 8)")
     words = len(re.findall(r"\w+", answer))
-    if not 250 <= words <= 700:
-        broken.append(f"{words} words (rule: near 300 to 600)")
+    if words > 1000:
+        broken.append(f"{words} words (rule: up to 1,000)")
     opening = answer.strip().split("\n\n")[0]
     if DISCLAIMER.search(opening):
         broken.append(f'opens with a disclaimer: "{opening[:120]}"')

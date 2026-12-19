@@ -67,9 +67,9 @@ ANSWER = (
     "have used it. Draw on several kinds of source where they speak to it: scripture, the First Presidency and the Quorum "
     "of the Twelve, other Church leaders, Saints, Gospel Topics essays and BYU speeches. Make connections with related "
     "(parallels to a passage in other talks, sources and decades), cites (talks resting on the same verse) and the sources "
-    "filter. Write mostly in your own words, each point linked to the passages it rests on, and quote exactly only two to "
-    "four key lines. Retell a story in three to five sentences (read around it with get_talk) and quote its key line rather "
-    "than quoting it paragraph by paragraph. Stay near 300 to 600 words and offer more at the end instead of including it. "
+    "filter. Write mostly in your own words, each point linked to the passages it rests on, and quote exactly two to "
+    "eight passages, each as long as it needs to be. Retell a story in three to five sentences (read around it with get_talk) and quote its key line rather "
+    "than quoting it paragraph by paragraph. Stay under 1,000 words and offer more at the end instead of including it. "
     "Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
     "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, with any words left out marked …, as a block quote with "
     "the Credit line its result gives placed under it as is; verse text quoted from get_verses; and when Saints or an "
@@ -105,12 +105,12 @@ MAX_TERMS = 64  # distinct words a search uses; FTS5's cost grows faster than th
 # The answer shape again, under every result list: clients weigh what tools return far above server instructions (#45).
 HOW_TO_ANSWER = (
     "\n\n---\n\nHow to answer a gospel question with these: start with the answer itself, no opening disclaimer. Write mostly "
-    "in your own words, each point linked to its passage, and quote exactly only two to four key lines, each as a block "
+    "in your own words, each point linked to its passage, and quote exactly two to eight passages, as long as each needs, each as a block "
     "quote with its result's Credit line under it as is. Retell a story briefly (read around its ¶ with get_talk) and quote "
     "its key line. Connect sources: related finds parallels to any passage above in other talks, sources and decades. "
     "Search before saying the sources don't cover something, and then say you didn't find it, not that it isn't there. "
     "Mark any words left out of a quote or verse with …. Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
-    "are; the Bible Dictionary is a study aid, never scripture or doctrine. Stay near 300 to 600 words and offer more at the end."
+    "are; the Bible Dictionary is a study aid, never scripture or doctrine. Stay under 1,000 words and offer more at the end."
 )
 
 

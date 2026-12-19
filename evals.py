@@ -30,7 +30,7 @@ QUESTIONS = [
     ("What were the main themes of the October 2025 general conference?", "conference"),
     ("How can I recognize the Holy Ghost in my life?", "meaning"),
     ("What have BYU speakers taught about learning by study and also by faith?", "byu"),
-    ("What does Doctrine and Covenants 121:7-8 say, and who has quoted it?", "verse"),
+    ("What have Church leaders taught about artificial intelligence as it relates to knowledge gained by the Holy Ghost?", "meaning"),
     ("What have Church leaders said about the game of pickleball?", "none"),
 ]
 

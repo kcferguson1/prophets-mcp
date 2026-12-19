@@ -192,6 +192,8 @@ assert talk.paras == [("p1", "A personal, familial term for “father” as used
 intro = found[0][1][6]
 assert [t for _, t in intro.paras] == ["This dictionary provides a concise collection of definitions."], intro.paras
 assert "©" not in intro.html, intro.html  # #59: the saved page agrees with the saved paragraphs
+again = fetch.fresh(f"{fetch.CHURCH}/study/scriptures/bd/introduction?lang=eng")  # #70: the one-time re-read reads it the same way
+assert again.paras == intro.paras and again.html == intro.html, again.paras
 fetch.get = fake_site({"/scriptures/bd": '<html><main><a href="/study/scriptures/study-helps?lang=eng">Study Helps</a></main></html>'})
 try:
     list(fetch.bible_dictionary(set()))
@@ -959,6 +961,8 @@ today = time.strftime("db-%Y-%m-%d")
 assert sorted(tags) == sorted(["db-2026-11-01", "db-2026-12-01", today]), tags  # the 3 newest kept
 created = next(c for c in calls if c[:2] == ("release", "create"))
 assert created[2] == today and created[3].endswith(fetch.SNAPSHOT_FILE) and "--repo" in created, created
+fetch.snapshot()  # #70: a second copy the same day replaces the file, and the talk count in its notes
+assert any(c[:3] == ("release", "upload", today) for c in calls) and any(c[:3] == ("release", "edit", today) and "1 talks. Personal, noncommercial use only." in c for c in calls), calls
 # Restore: newest release into an empty place; never over an existing file; a damaged copy changes nothing.
 fetch.DB = box / "new" / "prophets.db"
 fetch.DB.parent.mkdir()
@@ -1152,6 +1156,19 @@ assert [t for (t,) in hc.execute(f"SELECT text FROM passages WHERE url = '{fetch
 assert hc.execute("SELECT title FROM added ORDER BY rowid DESC LIMIT 1").fetchone()[0] == "General Handbook, 7. Bishopric (updated)"
 gh_pages[f"{hb}/7"] = chapter(f"{hb}/7", "7. Bishopric", "")  # an empty reading
 assert fetch.update_handbook(hc) == 0 and hc.execute(f"SELECT COUNT(*) FROM passages WHERE url = '{fetch.CHURCH}/study{hb}/7?lang=eng'").fetchone()[0] == 1
+# #70: a chapter dropped from the contents page goes, with its meanings, footnotes and page; one still listed stays,
+# even when its page can't be read this time.
+hb0, hb7 = f"{fetch.CHURCH}/study{hb}/0-introductory-overview?lang=eng", f"{fetch.CHURCH}/study{hb}/7?lang=eng"
+gone_row = hc.execute("SELECT rowid FROM passages WHERE url = ?", (hb7,)).fetchone()[0]
+hc.execute("INSERT INTO meanings VALUES ('passages', ?, ?)", (gone_row, b"x"))
+hc.execute("INSERT INTO footnotes VALUES (?, 1, 1, 'A note.')", (hb7,))
+hc.commit()
+gh_pages[hb] = f'<html><main><a href="/study{hb}/0-introductory-overview?lang=eng">0</a></main></html>'
+del gh_pages[f"{hb}/0-introductory-overview"]  # listed, but its page can't be read this time
+assert fetch.update_handbook(hc) == 0
+assert [u for (u,) in hc.execute("SELECT DISTINCT url FROM passages")] == [hb0]
+assert not any(hc.execute(f"SELECT 1 FROM {t} WHERE url = ?", (hb7,)).fetchone() for t in ("footnotes", "citations", "pages", "reread"))
+assert not hc.execute("SELECT 1 FROM meanings WHERE tbl = 'passages' AND id = ?", (gone_row,)).fetchone()
 fetch.get = real_get
 
 # 11: the update loop. A failing source leaves the week unchecked, so the next start tries again; a listing it read
@@ -1215,6 +1232,8 @@ assert evals.quotes(good + verse)[-1] == ("Wherefore, men are free.", True, True
 three = good + verse * 3  # verses in a Scriptures section don't count toward the 2 to 8
 assert not [b for b in evals.check("q", "bd", three, lib + "\nWherefore, men are free.") if "quotes from talks" in b]
 assert evals.check("q", "none", "I didn't find anything on pickleball.", lib) == []
+nearby = "I didn't find anything on pickleball. A nearby teaching:\n\n> Come home! Come home! You who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026"
+assert evals.check("q", "none", nearby, lib) == ['quote not word for word in the library: "Come home! Come home! You who are weary, come home"'], evals.check("q", "none", nearby, lib)  # #70
 assert evals.check("q", "none", "There is no talk on pickleball.", lib) == ['says it didn\'t find anything ("didn\'t find")', 'says the sources don\'t have it, not that it didn\'t find it: "There is no"']
 
 saved = os.path.join(os.path.dirname(os.path.abspath(fetch.__file__)), "prophets.db")

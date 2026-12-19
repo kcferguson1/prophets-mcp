@@ -835,6 +835,12 @@ BIBLE_DICTIONARY = "/scriptures/bd"
 BIBLE_DICTIONARY_DATE = "2025"  # its introduction: "© 2013, 2025", the year of its latest revision (#57)
 
 
+def bible_dictionary_entry(body: str) -> Reading:
+    """An entry's text without the introduction's copyright line, out of the saved page too, so re-reading it gives the
+    same paragraphs (#59). Used both when an entry is first read and by fresh() (#70)."""
+    return read_talk(re.sub(r"<p\b[^>]*>(?:<span\b[^>]*>)?©.*?</p>", "", body, flags=re.S))
+
+
 def bible_dictionary(seen: set[str]):
     """The Bible Dictionary's entries, credited to the Church, whatever their length (#57). Read once: a revision is
     picked up only by a one-time re-read. Yields (uri to mark seen, record or None)."""
@@ -849,8 +855,7 @@ def bible_dictionary(seen: set[str]):
         data = page(uri)
         if not data:
             continue
-        # the introduction's copyright line, out of the saved page too so re-reading it gives the same paragraphs (#59)
-        talk = read_talk(re.sub(r"<p\b[^>]*>(?:<span\b[^>]*>)?©.*?</p>", "", data["content"]["body"], flags=re.S))
+        talk = bible_dictionary_entry(data["content"]["body"])
         yield uri, ([CHURCH_SLUG], CHURCH_NAME, "Bible Dictionary", f"Bible Dictionary, {data['meta']['title']}",
                     BIBLE_DICTIONARY_DATE, f"{CHURCH}/study{uri}?lang=eng", talk)
 
@@ -873,37 +878,54 @@ def rescan_listings(con) -> None:
     print(f"  reading {len(old):,} listings again for the apostles back to 2000 (once)")
 
 
-def handbook():
-    """The General Handbook's chapters as (uri, title, Reading), read on every full run because it changes (#55)."""
+def handbook_chapters() -> list[str]:
+    """The General Handbook's chapter uris, from its contents page, read on every full run because it changes (#55)."""
     index = get(f"{CHURCH}/study{HANDBOOK}?lang=eng")
     main = re.search(r"<main\b.*</main>", index, re.S)
     links = dict.fromkeys(re.findall(rf'href="/study({re.escape(HANDBOOK)}/[^"?#]+)', main[0] if main else ""))
     chapters = [u for u in links if not u.endswith("/summary-of-recent-updates")]  # a list of changes, not the handbook
     if not chapters:  # the layout changed: stop loudly, keeping the saved chapters
         raise ValueError(f"no chapters on {HANDBOOK}")
-    for uri in chapters:
-        data = page(uri)
-        if data:
-            body, _ = citation_lines(data["content"]["body"])
-            yield uri, f"General Handbook, {data['meta']['title']}", read_talk(body)
+    return chapters
+
+
+def drop_talk(con, url: str) -> None:
+    """Remove a saved talk's paragraphs, meanings, footnotes, citations and page. The caller holds the transaction."""
+    # SQLite can hand a deleted row's id to the next row inserted, so its meaning must go with it.
+    con.execute("DELETE FROM meanings WHERE tbl = 'passages' AND id IN (SELECT rowid FROM passages WHERE url = ?)", (url,))
+    for table in ("passages", "footnotes", "citations", "pages", "reread"):
+        con.execute(f"DELETE FROM {table} WHERE url = ?", (url,))
 
 
 def update_handbook(con) -> int:
     """Save new chapters and replace any whose wording changed, dated by the month this version was first seen; an
-    empty reading (a layout change) never replaces a saved chapter. Returns how many were new or changed."""
+    empty reading (a layout change) never replaces a saved chapter. A saved chapter no longer on the contents page
+    (dropped, or moved to a new address) is removed, so retired policy isn't searched as current (#70). Returns how
+    many were new or changed."""
+    chapters = handbook_chapters()
     changed = 0
-    for uri, title, talk in handbook():
+    for uri in chapters:
+        data = page(uri)
+        if not data:
+            continue
+        body, _ = citation_lines(data["content"]["body"])
+        title, talk = f"General Handbook, {data['meta']['title']}", read_talk(body)
         url = f"{CHURCH}/study{uri}?lang=eng"
         old = [t for (t,) in con.execute("SELECT text FROM passages WHERE url = ? ORDER BY rowid", (url,))]
         if not talk.paras or old == [t for _, t in talk.paras]:
             continue
         with con:  # old wording out and new in together, so search sees one or the other
-            con.execute("DELETE FROM meanings WHERE tbl = 'passages' AND id IN (SELECT rowid FROM passages WHERE url = ?)", (url,))
-            con.execute("DELETE FROM passages WHERE url = ?", (url,))
+            drop_talk(con, url)
             save(con, CHURCH_SLUG, "General Handbook", title, time.strftime("%Y-%m"), url, talk, CHURCH_NAME)
             if old:  # whats_new shows it as an update, not a new chapter
                 con.execute("UPDATE added SET title = title || ' (updated)' WHERE rowid = last_insert_rowid()")
         changed += 1
+    listed = {f"{CHURCH}/study{uri}?lang=eng" for uri in chapters}
+    gone = con.execute("SELECT DISTINCT url, title FROM passages WHERE source = 'General Handbook'").fetchall()
+    for url, title in [(u, t) for u, t in gone if u not in listed]:
+        with con:
+            drop_talk(con, url)
+        print(f"  removed {title}: no longer in the handbook")
     return changed
 
 
@@ -978,8 +1000,13 @@ def fresh(url: str) -> Reading | None:
     if url.startswith(BYU):
         hit = speech(url)
         return byu_talk(url, hit["content"]["rendered"]) if hit else None
-    data = page(url.split("/study", 1)[1].split("?")[0])
-    return read_talk(citation_lines(data["content"]["body"])[0]) if data else None  # as essays() and saints() read them
+    uri = url.split("/study", 1)[1].split("?")[0]
+    data = page(uri)
+    if not data:
+        return None
+    if uri.startswith(BIBLE_DICTIONARY + "/"):  # as bible_dictionary() reads it (#70)
+        return bible_dictionary_entry(data["content"]["body"])
+    return read_talk(citation_lines(data["content"]["body"])[0])  # as essays() and saints() read them
 
 
 def reread(con) -> bool:
@@ -1097,6 +1124,7 @@ def snapshot() -> None:
         notes = f"{talks:,} talks. Personal, noncommercial use only."
         if tag in releases():
             gh("release", "upload", tag, str(packed), "--clobber", "--repo", DATA_REPO)  # a second copy the same day replaces the first
+            gh("release", "edit", tag, "--notes", notes, "--repo", DATA_REPO)  # and its talk count with it (#70)
         else:
             gh("release", "create", tag, str(packed), "--repo", DATA_REPO, "--title", tag, "--notes", notes)
         print(f"Uploaded {tag} ({packed.stat().st_size / 1e6:.0f} MB, {talks:,} talks) to {DATA_REPO}")

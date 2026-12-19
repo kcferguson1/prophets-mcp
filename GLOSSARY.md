@@ -31,7 +31,7 @@ The Church's four-volume narrative history of the Church; each chapter is a talk
 _Avoid_: Saints as a name for Church members (say Latter-day Saints or members), Church history (a wider field)
 
 **General Handbook**:
-The Church's handbook of instructions for leaders and members, chapter by chapter; each chapter is a talk, credited to the Church itself. Unlike talks, it changes, so the collection keeps each chapter's current wording.
+The Church's handbook of instructions for leaders and members, chapter by chapter; each chapter is a talk, credited to the Church itself. Unlike talks, it changes, so the collection keeps each chapter's current wording and drops chapters no longer in it.
 _Avoid_: Handbook 1, Handbook 2 (its former volumes), policy manual
 
 **Bible Dictionary**:

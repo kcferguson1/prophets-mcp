@@ -110,8 +110,7 @@ def check(question: str, kind: str, answer: str, text: str) -> list[str]:
             broken.append('says it didn\'t find anything ("didn\'t find")')
         if NOT_THERE.search(answer):
             broken.append(f'says the sources don\'t have it, not that it didn\'t find it: "{NOT_THERE.search(answer)[0]}"')
-        return broken
-    found = quotes(answer)
+    found = quotes(answer)  # a "nothing found" answer may still quote nearby teachings, and those must be exact too (#70)
     for quote, credited, verse in found:
         if verse:  # get_verses numbers each verse ("9 And that thou…", "faith, 23 Meekness"); the library's verses aren't
             quote = re.sub(r"(^|\s)\d{1,3}\s+(?=[A-Z\"“'(])", r"\1", quote)
@@ -121,13 +120,14 @@ def check(question: str, kind: str, answer: str, text: str) -> list[str]:
         if not credited:
             broken.append(f'quote with no credit line: "{quote[:80]}"')
     talks = sum(not verse for *_, verse in found)  # the rule is two to eight quotes from talks, any length; verses come apart
-    if not 2 <= talks <= 8:
-        broken.append(f"{talks} quotes from talks (rule: 2 to 8)")
+    fewest = 0 if kind == "none" else 2  # with nothing found, quoting nothing is right
+    if not fewest <= talks <= 8:
+        broken.append(f"{talks} quotes from talks (rule: {fewest} to 8)")
     words = len(re.findall(r"\w+", re.sub(r"\]\([^)]*\)", "]", answer)))  # the words a reader sees, not link addresses
     if words > 1000:
         broken.append(f"{words} words (rule: up to 1,000)")
     opening = answer.strip().split("\n\n")[0]
-    if DISCLAIMER.search(opening):
+    if kind != "none" and DISCLAIMER.search(opening):  # with nothing found, saying so first is the answer
         broken.append(f'opens with a disclaimer: "{opening[:120]}"')
     for sentence in re.split(r"(?<=[.!?])\s+", answer):
         if "Bible Dictionary" in sentence and re.search(r"\bscripture\b", sentence, re.I) and not re.search(r"\b(not|never|study aid)\b", sentence, re.I):

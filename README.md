@@ -409,7 +409,7 @@ These are credited to the Church itself (slug `church`), not to a person. To sea
 
 - **Gospel Topics essays.** The Church's 14 essays on questions of doctrine and history, like *Race and the Priesthood*. Each is dated by when it was first published (2013–2015).
 - **Saints.** The Church's four-volume history, *Saints: The Story of the Church of Jesus Christ in the Latter Days*: 168 chapters. Each is dated by when its volume came out (2018, 2020, 2022 and 2024), not by the years it tells about. Saints quotes many early members; a paragraph's footnotes say whose words they are.
-- **General Handbook.** *General Handbook: Serving in The Church of Jesus Christ of Latter-day Saints*, chapter by chapter: 39 chapters (0–38). Unlike talks, it changes. Every full update reads it again and replaces any chapter whose wording changed, dated by the month that version was first seen. `whats_new` lists those as updated.
+- **General Handbook.** *General Handbook: Serving in The Church of Jesus Christ of Latter-day Saints*, chapter by chapter: 39 chapters (0–38). Unlike talks, it changes. Every full update reads it again and replaces any chapter whose wording changed, dated by the month that version was first seen. A chapter the Church removes from the handbook is removed here too. `whats_new` lists those as updated.
 - **Bible Dictionary.** From the study helps of the Church's scriptures: 1,275 entries, short ones included. Every entry is dated 2025, the year of its latest revision. It's read once; later updates pick up only new entries. Its links to verses count as citations. It's a study aid, never scripture.
 
 ### Scriptures

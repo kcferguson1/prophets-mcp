@@ -1,7 +1,9 @@
 name: test
 
+# Once per change: on its pull request, and on main after it merges (#70). A branch push alone runs nothing.
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:

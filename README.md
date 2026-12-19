@@ -4,7 +4,7 @@
 
 **Let your AI app look up what Church leaders really said, word for word, with a link to every quote.**
 
-It holds talks, speeches and articles by the prophets, apostles and other leaders of The Church of Jesus Christ of Latter-day Saints, plus the scriptures, Saints, the Gospel Topics essays, the General Handbook and the Bible Dictionary.<br>
+It holds talks, speeches and articles by the prophets, apostles and other leaders of The Church of Jesus Christ of Latter-day Saints, plus the scriptures, Saints, the Gospel Topics essays, the General Handbook, the Bible Dictionary and the Come, Follow Me manuals.<br>
 It works with Claude, Cursor and Codex.
 
 [Get started](#get-started) · [Ask it things](#ask-it-things) · [What's inside](#whats-inside) · [Tools](#tools) · [How it works](#how-it-works) · [FAQ](#faq) · [Who's included](#whos-included)
@@ -140,6 +140,7 @@ Just ask your AI app, the way you'd ask a person:
 - *"Which Book of Mormon verses talk about charity?"*
 - *"What does the General Handbook say about ministering?"*
 - *"What does the Bible Dictionary say about faith?"*
+- *"What's this week's Come, Follow Me lesson about?"*
 - *"What's new in the prophets MCP?"*
 
 The server tells your AI app to use it for every question about the Church's teachings, scriptures, history, leaders or practices. It also tells the app to answer only from what it finds, and to say so when it finds nothing.
@@ -211,7 +212,7 @@ A one-speaker server (`--speaker`) has `search`, `list_talks`, `whats_new`, `get
 
 - **Exact words:** put a phrase in double quotes: `"faith in Jesus Christ" repentance`. Capitals, punctuation and accents don't matter.
 - **Dates:** `from_date` and `to_date` take `2015`, `2015-04` or `2015-04-12`. Both ends are included.
-- **Sources:** `sources` takes any of General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, Bible Dictionary.
+- **Sources:** `sources` takes any of these: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me. (They're split by semicolons here because one name has a comma.)
 - **Verses:** `cites` takes one reference (`Moroni 10:4`, `Moroni 10:3-5`, or `Alma 32` for a whole chapter). It keeps only paragraphs that cite it, each with a `Cites:` line saying where.
 
 **What a search result looks like:**
@@ -231,7 +232,7 @@ Each result also has a ready-made credit line (speaker, title, source, month and
 
 1. The First Presidency and the Quorum of the Twelve (living leaders first, then those who have died)
 2. Other Church leaders
-3. BYU faculty and staff, and the Church's own publications (the Gospel Topics essays, Saints, the General Handbook and the Bible Dictionary)
+3. BYU faculty and staff, and the Church's own publications (the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me)
 
 ## How it works
 
@@ -308,6 +309,9 @@ That leader has passed away. It's there so an answer can lead with what living l
 
 **Is the Bible Dictionary scripture?**
 No. Its own introduction says it "is not intended as an official statement of Church doctrine." Answers treat it as a study aid.
+
+**Is Come, Follow Me doctrine?**
+It's a study guide. It points you to the scriptures and the prophets, so answers treat it that way and quote those for doctrine.
 
 **Why aren't older talks by Seventies included?**
 Older talks are kept to the roster (see [Who's included](#whos-included)). From April 2021 on, every conference talk is included, so you can ask about a whole conference.
@@ -411,6 +415,7 @@ These are credited to the Church itself (slug `church`), not to a person. To sea
 - **Saints.** The Church's four-volume history, *Saints: The Story of the Church of Jesus Christ in the Latter Days*: 168 chapters. Each is dated by when its volume came out (2018, 2020, 2022 and 2024), not by the years it tells about. Saints quotes many early members; a paragraph's footnotes say whose words they are.
 - **General Handbook.** *General Handbook: Serving in The Church of Jesus Christ of Latter-day Saints*, chapter by chapter: 39 chapters (0–38). Unlike talks, it changes. Every full update reads it again and replaces any chapter whose wording changed, dated by the month that version was first seen. A chapter the Church removes from the handbook is removed here too. `whats_new` lists those as updated.
 - **Bible Dictionary.** From the study helps of the Church's scriptures: 1,275 entries, short ones included. Every entry is dated 2025, the year of its latest revision. It's read once; later updates pick up only new entries. Its links to verses count as citations. It's a study aid, never scripture.
+- **Come, Follow Me.** The Church's *Come, Follow Me—For Home and Church* manuals for a full turn through the scriptures: Book of Mormon (2024), Doctrine and Covenants (2025), Old Testament (2026) and New Testament (2027). Each week's lesson is one item, dated by the first day of its week, so you can ask for this week's lesson. The introductions and the pages for parents and Primary are included; the instructions for singing time and class meeting agendas are left out, since they're about running a meeting. Each manual is read once.
 
 ### Scriptures
 
@@ -454,7 +459,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 
 ### How the pieces work
 
-- **Sources.** The Church's Gospel Library pages supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, the Liahona (2021 on), For the Strength of Youth (2021 on), the Ensign and New Era (1971–2020), the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
+- **Sources.** The Church's Gospel Library pages supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, the Liahona (2021 on), For the Strength of Youth (2021 on), the Ensign and New Era (1971–2020), the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals and the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
 - **Who spoke.** Each talk is matched to its speakers by the byline and the speaker in the Church's own page data. Devotionals and magazines are listed by event and issue, so a one-speaker run (`fetch.py <slug>`) covers only conference and BYU; a full run covers everything.
 - **Search.** Two rankings are mixed. SQLite's full-text search (FTS5) ranks paragraphs by their words with BM25, a standard way to score a match. Porter stemming lets "repenting" find "repentance", and a matching title helps. Meaning search ranks paragraphs by how close their meaning is to the question. Reciprocal rank fusion (RRF) merges the two lists, so a paragraph high on both comes first. Quoted phrases and `cites` searches use words alone. Footnotes aren't searched, and at most two passages come from one talk.
 - **Meanings.** [`fastembed`](https://github.com/qdrant/fastembed) runs a small open model, [`bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), on your own computer. It turns each paragraph and verse into 384 numbers (an embedding), stored at one byte per number. The model (64 MB) downloads once into a `models` folder. Until it's there, search uses words alone.
@@ -465,6 +470,10 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 ### Upgrading an older install
 
 After a `git pull`, the next update catches up on its own. If your library is from before footnotes and citations were kept, the server downloads every saved talk once more in the background, and `whats_new` shows how far along it is. A few older talks' ¶ numbers may shift by one or two; talk IDs never change. If meanings are missing, the server fills them in on its own.
+
+### Adding next year's Come, Follow Me manual
+
+Each January brings a new manual (2028 is the Book of Mormon again). Add one line to `COME_FOLLOW_ME` in [`fetch.py`](fetch.py): the manual's contents address from Gospel Library, such as `/manual/come-follow-me-for-home-and-church-book-of-mormon-2028`, with its book and year. The next full update reads it. Lessons get their dates from their titles, so nothing else changes.
 
 ### Serving over the internet
 

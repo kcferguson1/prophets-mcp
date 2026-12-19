@@ -7,7 +7,7 @@ Cited search over the words of Church leaders and over the standard works, so ev
 ### Talks
 
 **Talk**:
-One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, a chapter of Saints, or an entry in the Bible Dictionary.
+One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, a chapter of Saints, an entry in the Bible Dictionary, or a Come, Follow Me lesson.
 _Avoid_: Article, speech, document (except when naming that specific kind)
 
 **Speaker**:
@@ -37,6 +37,10 @@ _Avoid_: Handbook 1, Handbook 2 (its former volumes), policy manual
 **Bible Dictionary**:
 The Church's dictionary of Bible topics in the study helps of its scriptures, entry by entry; each entry is a talk, credited to the Church itself, whatever its length, and dated 2025, the year of its latest revision. It is a study aid, not scripture and not an official statement of doctrine.
 _Avoid_: Guide to the Scriptures, Topical Guide (separate study helps), scripture
+
+**Come, Follow Me lesson**:
+One week's lesson in the Church's Come, Follow Me—For Home and Church manual for a year of scripture study (2024 Book of Mormon, 2025 Doctrine and Covenants, 2026 Old Testament, 2027 New Testament), or one of that manual's introduction or Primary pages; each is a talk, credited to the Church itself and dated by the first day of its week (other pages by the manual's year). It is a study guide that points to the scriptures and the prophets, not doctrine on its own.
+_Avoid_: Sunday School lesson, curriculum, Come Follow Me (without the comma, as the Church writes it)
 
 **Popular BYU speech**:
 One of the 50 speeches BYU Speeches listed as most viewed in December 2026, given by a Church leader or by someone on BYU's faculty or staff; guests from outside BYU are left out. The list is fixed: a speech that later climbs into the most viewed is not added.

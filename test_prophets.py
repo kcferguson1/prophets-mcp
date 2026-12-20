@@ -1322,6 +1322,8 @@ assert not [b for b in evals.check("q", "bd", three, lib + "\nWherefore, men are
 assert evals.check("q", "none", "I didn't find anything on pickleball.", lib) == []
 nearby = "I didn't find anything on pickleball. A nearby teaching:\n\n> Come home! Come home! You who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026"
 assert evals.check("q", "none", nearby, lib) == ['quote not word for word in the library: "Come home! Come home! You who are weary, come home"'], evals.check("q", "none", nearby, lib)  # #70
+assert evals.check("q", "none", "I found no leader who speaks about cryptocurrency.", lib) == []  # same meaning as didn't find
+assert evals.check("q", "none", "I didn't find it.\n\nElder Ballard taught that there is no shortcut to wealth.", lib) == []  # a teaching's own words, not the opening
 assert evals.check("q", "none", "There is no talk on pickleball.", lib) == ['says it didn\'t find anything ("didn\'t find")', 'says the sources don\'t have it, not that it didn\'t find it: "There is no"']
 
 saved = os.path.join(os.path.dirname(os.path.abspath(fetch.__file__)), "prophets.db")

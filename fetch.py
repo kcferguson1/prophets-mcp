@@ -572,7 +572,9 @@ def embed(texts: list[str], query: bool = False) -> np.ndarray:
         from fastembed import TextEmbedding  # here, not at the top: loading it takes a second the server shouldn't spend at startup
 
         _model = TextEmbedding(MODEL, cache_dir=str(MODELS), local_files_only=query)
-    found = _model.query_embed(texts) if query else _model.embed(texts, batch_size=256)
+    # batch 8: each batch is padded to its longest text, so small batches use far less memory and run faster too
+    # (1,024 longest paragraphs: 580 MB in 34 s, against 6.8 GB in 54 s at 256; research/fly-memory-fit.md)
+    found = _model.query_embed(texts) if query else _model.embed(texts, batch_size=8)
     return np.array(list(found), dtype=np.float32)
 
 

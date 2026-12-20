@@ -489,7 +489,7 @@ Muse, Meta's AI app, can use your library from your Mac and your phone. It joins
    ```bash
    security add-generic-password -a muse -s prophets-mcp -w "$(openssl rand -hex 32)"
    ```
-2. **Start the server at login.** Save this as `~/Library/LaunchAgents/com.prophets.http.plist`, with your folder's full path, then run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.prophets.http.plist`. launchd (the Mac's built-in program starter) runs it at login and restarts it if it stops.
+2. **Start the server at login.** Save this as `~/Library/LaunchAgents/com.prophets.http.plist`, with your folder's full path and your Mac user name in place of `you`, then run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.prophets.http.plist`. launchd (the Mac's built-in program starter) runs it at login and restarts it if it stops. Its log goes to `~/Library/Logs/prophets-http.log`.
    ```xml
    <?xml version="1.0" encoding="UTF-8"?>
    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -504,8 +504,8 @@ Muse, Meta's AI app, can use your library from your Mac and your phone. It joins
      </array>
      <key>RunAtLoad</key><true/>
      <key>KeepAlive</key><true/>
-     <key>StandardOutPath</key><string>/tmp/prophets-http.log</string>
-     <key>StandardErrorPath</key><string>/tmp/prophets-http.log</string>
+     <key>StandardOutPath</key><string>/Users/you/Library/Logs/prophets-http.log</string>
+     <key>StandardErrorPath</key><string>/Users/you/Library/Logs/prophets-http.log</string>
    </dict>
    </plist>
    ```

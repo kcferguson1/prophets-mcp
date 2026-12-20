@@ -32,7 +32,7 @@ QUESTIONS = [
     ("How can I recognize the Holy Ghost in my life?", "meaning"),
     ("What have BYU speakers taught about learning by study and also by faith?", "byu"),
     ("What have Church leaders taught about artificial intelligence as it relates to knowledge gained by the Holy Ghost?", "meaning"),
-    ("What have Church leaders said about the game of pickleball?", "none"),
+    ("What have Church leaders said about cryptocurrency?", "none"),  # 0 mentions of crypto, bitcoin or blockchain on 2026-12-19; pickleball got one in 2023
 ]
 
 

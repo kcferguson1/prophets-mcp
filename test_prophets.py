@@ -570,7 +570,7 @@ assert server.related_passages(rel, "t/A", 1, sources=["Conference"]).startswith
 server._meanings.clear()
 # The answer shape: a literal credit-line example, exact words only, month-and-year dates.
 assert "every quote exact" in server.ANSWER and "Credit line" in server.ANSWER and "your own words" in server.ANSWER
-assert "two to eight passages" in server.ANSWER and "under 1,000 words" in server.ANSWER and "two to eight passages" in server.HOW_TO_ANSWER and "under 1,000 words" in server.HOW_TO_ANSWER and "two to four" not in server.ANSWER + server.HOW_TO_ANSWER and "never as an opening disclaimer" in server.ANSWER and "offer more at the end" in server.ANSWER
+assert "two to eight passages" in server.ANSWER and "about 1,000 words" in server.ANSWER and "two to eight passages" in server.HOW_TO_ANSWER and "about 1,000 words" in server.HOW_TO_ANSWER and "two to four" not in server.ANSWER + server.HOW_TO_ANSWER and "never as an opening disclaimer" in server.ANSWER and "offer more at the end" in server.ANSWER
 # Credit lines are written by the server (#49): month and year, the speaker in bold, the title in italics, and for the
 # Church's own publications the work alone.
 assert server.month_year("2021-09-14") == "September 2021" and server.month_year("2025-10") == "October 2025" and server.month_year("1990") == "1990"
@@ -1286,7 +1286,7 @@ sys.argv = real_argv
 fetch.get = real_get
 
 # Answer tests (#66): the checks on a saved answer, without asking Claude. A quote must be word for word in the library
-# (… marks words left out), credited, 2 to 8 of them, up to 1,000 words; no opening disclaimer; "didn't find", not "isn't there".
+# (… marks words left out), credited, 2 to 8 of them, about 1,000 words (at most 1,100); no opening disclaimer; "didn't find", not "isn't there".
 import evals  # noqa: E402
 lib = evals.plain("Faith is to hope for things which are not seen, but which are true.\nCome home! Come home! Ye who are weary, come home!")
 filler = " ".join(["word"] * 300)
@@ -1299,8 +1299,8 @@ assert [f.split(":")[0] for f in found] == ["quote not word for word in the libr
 assert '"Come home! Come home! You who are weary, come home"' in found[0], found
 assert evals.check("q", "bd", "The Bible Dictionary, our scripture, says it. " + good, lib) == ['may call the Bible Dictionary scripture: "The Bible Dictionary, our scripture, says it."']
 assert evals.check("q", "why", "Short.", lib) == ["0 quotes from talks (rule: 2 to 8)"]  # short is fine
-assert [b.split(" ", 1)[1] for b in evals.check("q", "bd", good + " more" * 700, lib)] == ["words (rule: up to 1,000)"]
-assert evals.check("q", "bd", good + " more" * 600, lib) == []  # about 940 words: within the rule
+assert [b.split(" ", 1)[1] for b in evals.check("q", "bd", good + " more" * 800, lib)] == ["words (rule: about 1,000, at most 1,100)"]
+assert evals.check("q", "bd", good + " more" * 700, lib) == []  # about 1,040 words: a little over 1,000 is fine
 many = good + ("\n\n> Come home! Come home! Ye who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026") * 7
 assert [b for b in evals.check("q", "bd", many, lib) if "quotes from talks" in b] == ["9 quotes from talks (rule: 2 to 8)"]
 verse = "\n\n> Wherefore, men are free.\n\n— [2 Nephi 2:27](https://www.churchofjesuschrist.org/study/scriptures/bofm/2-ne/2?lang=eng&id=p27#p27)"

@@ -75,7 +75,7 @@ ANSWER = (
     "(parallels to a passage in other talks, sources and decades), cites (talks resting on the same verse) and the sources "
     "filter. Write mostly in your own words, each point linked to the passages it rests on, and quote exactly two to "
     "eight passages, each as long as it needs to be. Retell a story in three to five sentences (read around it with get_talk) and quote its key line rather "
-    "than quoting it paragraph by paragraph. Stay under 1,000 words and offer more at the end instead of including it. "
+    "than quoting it paragraph by paragraph. Aim for about 1,000 words and offer more at the end instead of including it. "
     "Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
     "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, with any words left out marked …, as a block quote with "
     "the Credit line its result gives placed under it as is; verse text quoted from get_verses; and when Saints or an "
@@ -118,7 +118,7 @@ HOW_TO_ANSWER = (
     "Search before saying the sources don't cover something, and then say you didn't find it, not that it isn't there. "
     "Mark any words left out of a quote or verse with …. Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
     "are; the Bible Dictionary is a study aid, never scripture or doctrine; Come, Follow Me is a study guide, not doctrine "
-    "on its own. Stay under 1,000 words and offer more at the end."
+    "on its own. Aim for about 1,000 words and offer more at the end."
 )
 
 

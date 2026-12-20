@@ -116,7 +116,7 @@ def library(db: str) -> str:
 
 DISCLAIMER = re.compile(r"(sources|collection|library|tools|results)[^.]{0,60}\b(don't|do not|doesn't|does not|didn't|limited)\b"
                         r"|^(unfortunately|i (couldn't|could not|didn't|did not) find)", re.I)
-NOT_FOUND = re.compile(r"\b(didn't|did not|couldn't|could not) find\b", re.I)
+NOT_FOUND = re.compile(r"\b(didn't|did not|couldn't|could not) find\b|\bfound (no|nothing)\b", re.I)
 NOT_THERE = re.compile(r"\b(isn't|is not|aren't|are not) (in|any)\b|\bthere (is|are) no\b|\b(doesn't|does not) (contain|include|have)\b", re.I)
 
 
@@ -126,8 +126,9 @@ def check(question: str, kind: str, answer: str, text: str) -> list[str]:
     if kind == "none":
         if not NOT_FOUND.search(answer):
             broken.append('says it didn\'t find anything ("didn\'t find")')
-        if NOT_THERE.search(answer):
-            broken.append(f'says the sources don\'t have it, not that it didn\'t find it: "{NOT_THERE.search(answer)[0]}"')
+        claim = NOT_THERE.search(answer.strip().split("\n\n")[0])  # the opening only: later text may be a teaching's own "there is no"
+        if claim:
+            broken.append(f'says the sources don\'t have it, not that it didn\'t find it: "{claim[0]}"')
     found = quotes(answer)  # a "nothing found" answer may still quote nearby teachings, and those must be exact too (#70)
     for quote, credited, verse in found:
         if verse:  # get_verses numbers each verse ("9 And that thou…", "faith, 23 Meekness"); the library's verses aren't

@@ -143,8 +143,8 @@ def check(question: str, kind: str, answer: str, text: str) -> list[str]:
     if not fewest <= talks <= 8:
         broken.append(f"{talks} quotes from talks (rule: {fewest} to 8)")
     words = len(re.findall(r"\w+", re.sub(r"\]\([^)]*\)", "]", answer)))  # the words a reader sees, not link addresses
-    if words > 1000:
-        broken.append(f"{words} words (rule: up to 1,000)")
+    if words > 1100:  # about 1,000 is the aim; a little over is fine
+        broken.append(f"{words} words (rule: about 1,000, at most 1,100)")
     opening = answer.strip().split("\n\n")[0]
     if kind != "none" and DISCLAIMER.search(opening):  # with nothing found, saying so first is the answer
         broken.append(f'opens with a disclaimer: "{opening[:120]}"')

@@ -483,7 +483,7 @@ ChatGPT and phone apps only connect to servers at a public HTTPS address. `PROPH
 
 ### Using it from Muse
 
-Muse, Meta's AI app, can use your library from your Mac and your phone. It joins a small private network made with [Tailscale](https://tailscale.com), a free app that links your own devices. Your computer must be on and awake.
+Muse, Meta's AI app, can use your library from your Mac and your phone. It joins a small private network made with [Tailscale](https://tailscale.com), a free app that links your own devices. Your computer must be on and awake, unless you add [a second Mac as a backup](#a-second-mac-as-a-backup).
 
 1. **Make a key** and keep it in the Mac's Keychain (its built-in password store). It never shows on screen:
    ```bash
@@ -534,6 +534,27 @@ Muse, Meta's AI app, can use your library from your Mac and your phone. It joins
    > Confirm you've saved it, and quote back what you saved.
 
 Muse answers through Meta's servers, so they hold the key and see what your searches return.
+
+#### A second Mac as a backup
+
+Two Macs can share one address with a Tailscale Service (one name that several of your devices can answer for). One Mac answers at a time. If it turns off, falls asleep or leaves Tailscale, Tailscale sends Muse to the other Mac in about 15 seconds. It needs Tailscale 1.86 or newer on both Macs.
+
+1. **Set up the second Mac** with steps 1 and 2 above, but use the same key. On the first Mac, copy it with `security find-generic-password -s prophets-mcp -a muse -w | pbcopy`. On the second Mac, run `security add-generic-password -a muse -s prophets-mcp -w` and paste the key when it asks. The key stays hidden. Get the library with `uv run fetch.py --restore` or build it.
+2. **Tag both Macs and let Muse reach the Service.** In the JSON editor, add a tag for the Macs, a rule that lets Muse reach the Service, and a rule that approves tagged Macs as hosts (Macs that answer for the Service):
+   ```jsonc
+   "tagOwners": {"tag:muse": ["autogroup:admin"], "tag:prophets-host": ["autogroup:admin"]},
+   "grants": [
+       {"src": ["autogroup:member"], "dst": ["*"], "ip": ["*"]},
+       {"src": ["tag:muse"], "dst": ["svc:prophets"], "ip": ["tcp:443"]},
+   ],
+   "autoApprovers": {"services": {"svc:prophets": ["tag:prophets-host"]}},
+   ```
+   Under Services, add a Service named `prophets` with port `tcp:443`. Under Machines, give both Macs the `tag:prophets-host` tag.
+3. **Make each Mac a host.** On each Mac, run `tailscale serve --service=svc:prophets --https=443 127.0.0.1:8000`.
+4. **Point Muse at the Service.** Tell Muse to change the connector's address to `https://prophets.your-tailnet.ts.net/mcp`. Muse asks for the key again, because it saves the key with the address.
+5. **Test it.** Ask Muse something and see which Mac's log shows the call. Turn off Tailscale on that Mac, wait 30 seconds, and ask again. The other Mac's log should show the new call.
+
+Tailscale only notices when a Mac goes offline. If the server stops but the Mac stays online, Muse gets an error until launchd restarts the server. Each Mac keeps its own library, so update both.
 
 ## Content and license
 

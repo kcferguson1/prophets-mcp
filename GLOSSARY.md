@@ -11,7 +11,7 @@ One complete piece by one or more speakers: a General Conference talk, a devotio
 _Avoid_: Article, speech, document (except when naming that specific kind)
 
 **Speaker**:
-A Church leader a talk is credited to, whether it was spoken or written; the Church itself, for a talk it published unsigned, such as a Gospel Topics essay or a chapter of Saints; or, for a popular BYU speech, the BYU faculty or staff member who gave it, for that speech alone.
+A Church leader a talk is credited to, whether it was spoken or written; the Church itself, for a talk it published unsigned, such as a Gospel Topics essay or a chapter of Saints; or, for a popular BYU speech, the BYU faculty or staff member who gave it, for that speech alone; or, for a Teachings of Presidents of the Church chapter, the president whose teachings it gathers, for that book alone.
 _Avoid_: Author, leader
 
 **Roster**:
@@ -42,6 +42,10 @@ _Avoid_: Guide to the Scriptures, Topical Guide (separate study helps), scriptur
 One week's lesson in the Church's Come, Follow Me—For Home and Church manual for a year of scripture study (2024 Book of Mormon, 2025 Doctrine and Covenants, 2026 Old Testament, 2027 New Testament), or one of that manual's introduction or Primary pages; each is a talk, credited to the Church itself and dated by the first day of its week (other pages by the manual's year). It is a study guide that points to the scriptures and the prophets, not doctrine on its own.
 _Avoid_: Sunday School lesson, curriculum, Come Follow Me (without the comma, as the Church writes it)
 
+**Teachings of Presidents of the Church chapter**:
+One chapter of the Church's Teachings of Presidents of the Church book for one president of the Church, from Joseph Smith on; each chapter is a talk, dated by the year its book was published. It holds the chapter's opening story, written by the Church and credited to the Church, and the president's teachings gathered from his talks and writings, credited to him, each with a footnote to where it came from; the chapter's study questions are left out.
+_Avoid_: Teachings manual, priesthood and Relief Society lesson, the president's talk (it gathers many)
+
 **Popular BYU speech**:
 One of the 50 speeches BYU Speeches listed as most viewed in December 2026, given by a Church leader or by someone on BYU's faculty or staff; guests from outside BYU are left out. The list is fixed: a speech that later climbs into the most viewed is not added.
 _Avoid_: Top speech, trending speech, most viewed (BYU's live ranking, which changes)
@@ -51,7 +55,7 @@ A talk credited to more than one speaker, shown with everyone's names and never 
 _Avoid_: Co-authored talk, panel
 
 **Source**:
-Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, or General Handbook.
+Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, or Teachings of Presidents of the Church.
 _Avoid_: Publication, venue, type
 
 **Talk ID**:

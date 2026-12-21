@@ -23,7 +23,7 @@ import numpy as np
 from mcp.server.mcpserver import MCPServer
 
 import fetch
-from fetch import APOSTLES, BYU, CALLINGS, CHECKED, CHURCH, CHURCH_SLUG, DB, POPULAR_BYU, DIMENSIONS, EVERYONE_FROM, MAGAZINES, SPEAKERS, VERSION, VOLUMES, book_key, connect, hold_lock
+from fetch import APOSTLES, BYU, PRESIDENTS, CALLINGS, CHECKED, CHURCH, CHURCH_SLUG, DB, POPULAR_BYU, DIMENSIONS, EVERYONE_FROM, MAGAZINES, SPEAKERS, VERSION, VOLUMES, book_key, connect, hold_lock
 
 MAX_LISTED = 250  # per list_talks call, so a broad list can't flood the context; no speaker has this many yet
 MAX_PER_TALK = 2  # so one long talk can't fill every result slot
@@ -38,7 +38,7 @@ FILLER = set(
     "me my not of on or our she should so than that the their them then there these they this to was we were what when "
     "where which who why will with would you your".split()
 )
-SOURCES = ("General Conference", "BYU Speeches", "Church broadcast", *MAGAZINES.values(), "Gospel Topics Essays", "Saints", "General Handbook", "Bible Dictionary", "Come, Follow Me")  # the names fetch.py stores
+SOURCES = ("General Conference", "BYU Speeches", "Church broadcast", *MAGAZINES.values(), "Gospel Topics Essays", "Saints", "General Handbook", "Bible Dictionary", "Come, Follow Me", "Teachings of Presidents of the Church")  # the names fetch.py stores
 SOURCE_NAMES = {s.lower(): s for s in SOURCES}
 FILTERS = (
     'Put a phrase in double quotes to match those exact words in order ("faith in Jesus Christ"). '
@@ -96,7 +96,7 @@ FACULTY = {path.split("/")[0] for path, (_, kind) in POPULAR_BYU.items() if kind
 def level(slug: str) -> int:
     """A speaker's level of authority in search results: 0 the First Presidency and the Twelve, 1 other Church leaders
     (general officers, conference speakers, popular-speech leaders), 2 BYU faculty and staff, and the Church's publications."""
-    return 0 if slug in APOSTLES else 2 if slug in FACULTY or slug == CHURCH_SLUG else 1
+    return 0 if slug in APOSTLES or slug in PRESIDENTS else 2 if slug in FACULTY or slug == CHURCH_SLUG else 1
 
 
 def named(name: str) -> str:
@@ -711,7 +711,8 @@ def speaker_list(con: sqlite3.Connection) -> str:
     conference = fetch.conference_speakers(con)
     off = sorted((names[slug], slug, n) for slug, n in counts.items() if slug not in SPEAKERS and slug != CHURCH_SLUG)
     others = [o for o in off if o[1] in conference]
-    popular = [o for o in off if o[1] not in conference]  # there only for a popular BYU speech
+    presidents = [o for o in off if o[1] in PRESIDENTS]  # there for their Teachings of Presidents of the Church book
+    popular = [o for o in off if o[1] not in conference and o[1] not in PRESIDENTS]  # there only for a popular BYU speech
     kinds = {"Gospel Topics Essays": "Gospel Topics essay", "Saints": "Saints chapter", "General Handbook": "General Handbook chapter", "Bible Dictionary": "Bible Dictionary entry", "Come, Follow Me": "Come, Follow Me lesson"}  # the Church's own publications
     published = con.execute("SELECT source, COUNT(DISTINCT url) FROM passages WHERE speaker = ? GROUP BY source ORDER BY source", (CHURCH_SLUG,))
     works = " and ".join(f"{n} {re.sub(r'(?<=[^aeiou])y$', 'ie', k) + 's' if n != 1 else k}" for src, n in published if (k := kinds.get(src, src)))
@@ -722,6 +723,9 @@ def speaker_list(con: sqlite3.Connection) -> str:
     if others:
         lines += ["", f"Other General Conference speakers since {EVERYONE_SINCE} (their conference talks and BYU speeches):"]
         lines += [f"- {name} (slug: {slug}): {n} talk{'' if n == 1 else 's'}" for name, slug, n in others]
+    if presidents:
+        lines += ["", "Presidents of the Church (their Teachings of Presidents of the Church book):"]
+        lines += [f"- {name} (slug: {slug}): {n} chapter{'' if n == 1 else 's'}" for name, slug, n in presidents]
     if popular:
         lines += ["", "Speakers of popular BYU speeches (that speech only):"]
         lines += [f"- {name} (slug: {slug}): {n} speech{'' if n == 1 else 'es'}" for name, slug, n in popular]
@@ -888,7 +892,7 @@ def main():
     else:
         coverage = (f"talks by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since 2021 (and, from 2000 on, those who served since 2000), and the Relief Society, "
                     f"Young Women and Primary general presidencies, plus every General Conference talk since {EVERYONE_SINCE} and those "
-                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, the four volumes of Saints, the Church's history, the General Handbook, the Bible Dictionary, and the Come, Follow Me manuals for 2024 to 2027")
+                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, the four volumes of Saints, the Church's history, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals for 2024 to 2027, and the Teachings of Presidents of the Church books")
         mcp = MCPServer("The Prophets", instructions=f"{GOSPEL} {ANSWER} It searches {coverage}. {CITE} {scripture_note}")
 
         @mcp.tool(description=f"Use for any gospel question, before answering. Search {coverage}. Results come highest authority first. Optionally limit to speakers: a list of slugs from list_speakers. {FILTERS} {CITE}")
@@ -899,7 +903,7 @@ def main():
         def related(talk: str, paragraph: int, limit: int = 6, sources: list[str] | None = None) -> str:
             return related_passages(con, talk, paragraph, max(1, min(limit, 12)), sources)
 
-        @mcp.tool(description=f"List every speaker with the slug to pass to search and how many talks each has: the leaders whose talks are all collected, with their callings; the other General Conference speakers since {EVERYONE_SINCE}; speakers of popular BYU speeches; and the Church itself, for its Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me.")
+        @mcp.tool(description=f"List every speaker with the slug to pass to search and how many talks each has: the leaders whose talks are all collected, with their callings; the other General Conference speakers since {EVERYONE_SINCE}; Presidents of the Church with a Teachings of Presidents of the Church book; speakers of popular BYU speeches; and the Church itself, for its Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me.")
         def list_speakers() -> str:
             return speaker_list(con)
 

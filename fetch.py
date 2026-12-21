@@ -883,6 +883,66 @@ def come_follow_me(seen: set[str]):
                         lesson_date(title, year), f"{CHURCH}/study{uri}?lang=eng", read_talk(body))
 
 
+# Teachings of Presidents of the Church: one book per president, (speaker slug, name, year first printed). The year is the
+# title page's first ©; chapters cite the 2011 reprint for many. Nelson's title page repeats Monson's © 2020: its chapters say 2023.
+# Each chapter is credited to him: only its "Teachings of …" section, his own words, not the Church's opening or study
+# questions. Read once, like Saints.
+TEACHINGS = {
+    "/manual/teachings-joseph-smith": ("joseph-smith", "Joseph Smith", "2007"),
+    "/manual/teachings-brigham-young": ("brigham-young", "Brigham Young", "1997"),
+    "/manual/teachings-john-taylor": ("john-taylor", "John Taylor", "2001"),
+    "/manual/teachings-wilford-woodruff": ("wilford-woodruff", "Wilford Woodruff", "2004"),
+    "/manual/teachings-of-presidents-of-the-church-lorenzo-snow": ("lorenzo-snow", "Lorenzo Snow", "2012"),  # chapters cite 2011
+    "/manual/teachings-joseph-f-smith": ("joseph-f-smith", "Joseph F. Smith", "1998"),
+    "/manual/teachings-heber-j-grant": ("heber-j-grant", "Heber J. Grant", "2002"),
+    "/manual/teachings-george-albert-smith": ("george-albert-smith", "George Albert Smith", "2011"),  # chapters cite 2010
+    "/manual/teachings-david-o-mckay": ("david-o-mckay", "David O. McKay", "2003"),
+    "/manual/teachings-of-presidents-of-the-church-joseph-fielding-smith": ("joseph-fielding-smith", "Joseph Fielding Smith", "2013"),
+    "/manual/teachings-harold-b-lee": ("harold-b-lee", "Harold B. Lee", "2000"),
+    "/manual/teachings-spencer-w-kimball": ("spencer-w-kimball", "Spencer W. Kimball", "2006"),
+    "/manual/teachings-of-presidents-of-the-church-ezra-taft-benson": ("ezra-taft-benson", "Ezra Taft Benson", "2014"),
+    "/manual/teachings-of-presidents-of-the-church-howard-w-hunter": ("howard-w-hunter", "Howard W. Hunter", "2015"),
+    "/manual/teachings-of-presidents-of-the-church-gordon-b-hinckley": ("gordon-b-hinckley", "Gordon B. Hinckley", "2016"),
+    "/manual/teachings-of-presidents-of-the-church-thomas-s-monson": ("thomas-s-monson", "Thomas S. Monson", "2020"),
+    "/manual/teachings-of-presidents-of-the-church-russell-m-nelson": ("russell-m-nelson", "Russell M. Nelson", "2023"),
+}
+PRESIDENTS = frozenset(slug for slug, _, _ in TEACHINGS.values())
+TEACHINGS_CHAPTER = re.compile(r"/(?:chapter-\d+(?:-[^/]*)?|\d+-[^/]+)$")  # chapter-10, chapter-1-learning-by-faith, 01-repentance
+TEACHINGS_START = re.compile(r"<h2\b[^>]*>(?:(?!</h2>).)*?Teachings of\b", re.S)  # a page-break <span> can come first
+# What follows the teachings, to the footnotes, which stay: study questions, or in the Nelson book, lists of videos and talks.
+CHAPTER_END = re.compile(r"<h2\b[^>]*>(?:(?!</h2>).)*?(?:Suggestions for Study|Videos|Related Talks).*?(?=<footer\b|$)", re.S)
+
+
+def teachings_chapter(body: str) -> Reading:
+    """A Teachings of Presidents of the Church chapter's "Teachings of …" section, through to its footnotes; nothing
+    for a chapter without one, such as a biography the Church wrote."""
+    body = citation_lines(body)[0]
+    start = TEACHINGS_START.search(body)
+    return read_talk(CHAPTER_END.sub("", body[start.start():]) if start else "")
+
+
+def teachings(seen: set[str]):
+    """The chapters of the Teachings of Presidents of the Church books, each credited to its president.
+    Yields (uri to mark seen, record or None)."""
+    for contents, (slug, name, year) in TEACHINGS.items():
+        listing = get(f"{CHURCH}/study{contents}?lang=eng")
+        main = re.search(r"<main\b.*</main>", listing, re.S)
+        # Chapters only: not the introduction, historical summary, life and ministry, list of visuals or index.
+        chapters = [u for u in dict.fromkeys(re.findall(rf'href="/study({re.escape(contents)}/[^"?#]+)', main[0] if main else ""))
+                    if TEACHINGS_CHAPTER.search(u)]
+        if not chapters:  # the layout changed: stop loudly rather than find nothing
+            raise ValueError(f"no chapters on {contents}")
+        for uri in chapters:
+            if uri in seen:
+                continue
+            data = page(uri)
+            if not data:
+                continue
+            title = " ".join(data["meta"]["title"].split())
+            yield uri, ([slug], name, "Teachings of Presidents of the Church", title, year, f"{CHURCH}/study{uri}?lang=eng",
+                        teachings_chapter(data["content"]["body"]))
+
+
 BIBLE_DICTIONARY = "/scriptures/bd"
 BIBLE_DICTIONARY_DATE = "2025"  # its introduction: "© 2013, 2025", the year of its latest revision (#57)
 
@@ -1073,6 +1133,8 @@ def fresh(url: str) -> Reading | None:
         return None
     if uri.startswith(BIBLE_DICTIONARY + "/"):  # as bible_dictionary() reads it (#70)
         return bible_dictionary_entry(data["content"]["body"])
+    if any(uri.startswith(book + "/") for book in TEACHINGS):  # as teachings() reads it: no study questions
+        return teachings_chapter(data["content"]["body"])
     return read_talk(citation_lines(data["content"]["body"])[0])  # as essays() and saints() read them
 
 
@@ -1302,7 +1364,7 @@ def main():
         seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
         saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
         seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}
-        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me):
+        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me, teachings):
             print(source.__name__.capitalize())
             try:
                 for uri, hit in source(seen):

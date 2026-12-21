@@ -4,14 +4,14 @@
 
 **Let your AI app look up what Church leaders really said, word for word, with a link to every quote.**
 
-It holds talks, speeches and articles by the prophets, apostles and other leaders of The Church of Jesus Christ of Latter-day Saints, plus the scriptures, Saints, the Gospel Topics essays, the General Handbook, the Bible Dictionary and the Come, Follow Me manuals.<br>
+It holds talks, speeches and articles by the prophets, apostles and other leaders of The Church of Jesus Christ of Latter-day Saints, plus the scriptures, Saints, the Gospel Topics essays, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals and the Teachings of Presidents of the Church books.<br>
 It works with Claude, Cursor and Codex.
 
 [Get started](#get-started) · [Ask it things](#ask-it-things) · [What's inside](#whats-inside) · [Tools](#tools) · [How it works](#how-it-works) · [FAQ](#faq) · [Who's included](#whos-included)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f6feb.svg)](LICENSE)
-[![Speakers](https://img.shields.io/badge/speakers-213-202020.svg)](#whos-included)
-[![Talks](https://img.shields.io/badge/talks%20%26%20articles-4%2C768-202020.svg)](#whats-inside)
+[![Speakers](https://img.shields.io/badge/speakers-227-202020.svg)](#whos-included)
+[![Talks](https://img.shields.io/badge/talks%20%26%20articles-5%2C251-202020.svg)](#whats-inside)
 [![Self-check](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml)
 [![MCP](https://img.shields.io/badge/MCP-stdio-4a4a4a.svg)](https://modelcontextprotocol.io)
 
@@ -65,7 +65,7 @@ Do this **before** Step 4. When the server starts for the first time, it makes a
 
 #### Option A: Download the ready-made library (fastest, a few minutes) ⭐
 
-The whole library, already built: about 143 MB to download.
+The whole library, already built: about 153 MB to download.
 
 1. **Ask for access.** [Fill in the access request](https://github.com/kcferguson1/prophets-mcp/issues/new?template=access-request.yml) while signed in to the GitHub account you'll use. You agree to keep the copy to your own personal, noncommercial use. You're approved automatically, read-only, in a minute or two.
 2. **Accept the invitation.** GitHub emails you an invitation. Accept it within 7 days.
@@ -166,7 +166,7 @@ On the computer that has it:
 uv run fetch.py --snapshot
 ```
 
-This uploads a compressed copy (about 143 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
+This uploads a compressed copy (about 153 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
 
 The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never in this public one. To use a different repo, set `PROPHETS_DATA_REPO`.
 
@@ -177,6 +177,7 @@ The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never i
 | General Conference talks | 1,447 | The roster's talks from every year, plus every speaker's talks since April 2021 |
 | Bible Dictionary entries | 1,275 | A study aid, not scripture or official doctrine |
 | Ensign articles | 513 | 1971–2020 |
+| Teachings of Presidents of the Church chapters | 483 | One book for each Church president, Joseph Smith through Russell M. Nelson; their teachings only |
 | New Era articles | 379 | 1971–2020 |
 | BYU speeches | 353 | Devotionals and forums |
 | Come, Follow Me lessons and pages | 260 | The 2024–2027 manuals, one item per week's lesson |
@@ -186,9 +187,9 @@ The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never i
 | For the Strength of Youth articles | 95 | 2021 on |
 | General Handbook chapters | 39 | Kept current: changed chapters are replaced |
 | Gospel Topics essays | 14 | The Church's essays on doctrine and history |
-| **Total** | **4,768** | |
+| **Total** | **5,251** | |
 | Scripture verses | 42,033 | All the standard works |
-| Citations | 138,265 | Places where a paragraph points to a verse |
+| Citations | 146,653 | Places where a paragraph points to a verse |
 
 Counts are from December 2026. They grow every week.
 
@@ -213,7 +214,7 @@ A one-speaker server (`--speaker`) has `search`, `list_talks`, `whats_new`, `get
 
 - **Exact words:** put a phrase in double quotes: `"faith in Jesus Christ" repentance`. Capitals, punctuation and accents don't matter.
 - **Dates:** `from_date` and `to_date` take `2015`, `2015-04` or `2015-04-12`. Both ends are included.
-- **Sources:** `sources` takes any of these: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me. (They're split by semicolons here because one name has a comma.)
+- **Sources:** `sources` takes any of these: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church. (They're split by semicolons here because one name has a comma.)
 - **Verses:** `cites` takes one reference (`Moroni 10:4`, `Moroni 10:3-5`, or `Alma 32` for a whole chapter). It keeps only paragraphs that cite it, each with a `Cites:` line saying where.
 
 **What a search result looks like:**
@@ -231,7 +232,7 @@ Each result also has a ready-made credit line (speaker, title, source, month and
 
 **Result order.** Search picks the best matches. No one kind of source fills more than half the list, unless you ask for that kind with `sources`. Then results are listed by authority:
 
-1. The First Presidency and the Quorum of the Twelve (living leaders first, then those who have died)
+1. The First Presidency and the Quorum of the Twelve, and past Presidents of the Church in their Teachings books (living leaders first, then those who have died)
 2. Other Church leaders
 3. BYU faculty and staff, and the Church's own publications (the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me)
 
@@ -327,7 +328,7 @@ The server only talks to the Church and BYU websites (to download talks), GitHub
 No. It's unofficial. The talks belong to the Church and BYU. Their terms allow personal, noncommercial use, which is why everything stays on your own computer.
 
 **How much space does it take?**
-The library is about 360 MB, and the meaning model is 64 MB more. The ready-made download is about 143 MB, because it's compressed.
+The library is about 390 MB, and the meaning model is 64 MB more. The ready-made download is about 153 MB, because it's compressed.
 
 **Something looks wrong. What do I do?**
 Run `uv run test_prophets.py`. It checks the whole setup, including re-reading every saved page. Then look at `prophets-update.log`.
@@ -357,7 +358,7 @@ The **roster** is the leaders whose talks are collected from every source: the F
 | Patrick Kearon | `patrick-kearon` | Quorum of the Twelve | 2023 | 9 | 4 | 13 | 956 |
 | Gérald Caussé | `gerald-causse` | Quorum of the Twelve | 2025 | 10 | 2 | 10 | 740 |
 | Clark G. Gilbert | `clark-g-gilbert` | Quorum of the Twelve | 2026 | 3 | 4 | 5 | 382 |
-| Russell M. Nelson | `russell-m-nelson` | 17th President of the Church (died 2025) | 1984 | 114 | 22 | 42 | 6,775 |
+| Russell M. Nelson | `russell-m-nelson` | 17th President of the Church (died 2025) | 1984 | 114 | 22 | 70 | 8,488 |
 | Jeffrey R. Holland | `jeffrey-r-holland` | President of the Quorum of the Twelve (died 2025) | 1994 | 64 | 36 | 75 | 6,511 |
 | M. Russell Ballard | `m-russell-ballard` | Acting President of the Quorum of the Twelve (died 2023) | 1985 | 88 | 22 | 87 | 7,314 |
 
@@ -369,8 +370,8 @@ Their talks from 2000 on, from every source, including the First Presidency Mess
 
 | Speaker | Slug | Calling | Conference talks | BYU speeches | Other talks & articles | Passages |
 |---|---|---|---|---|---|---|
-| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) | 69 | 4 | 58 | 4,608 |
-| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) | 107 | 8 | 99 | 7,962 |
+| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) | 69 | 4 | 83 | 5,684 |
+| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) | 107 | 8 | 123 | 9,026 |
 | James E. Faust | `james-e-faust` | Second Counselor in the First Presidency (died 2007) | 36 | 3 | 33 | 2,457 |
 | Boyd K. Packer | `boyd-k-packer` | President of the Quorum of the Twelve Apostles (died 2015) | 31 | 5 | 32 | 3,827 |
 | L. Tom Perry | `l-tom-perry` | Quorum of the Twelve Apostles (died 2015) | 31 | 6 | 22 | 2,297 |
@@ -403,6 +404,33 @@ Presidencies as listed on the Church's leadership pages in October 2026. The Pri
 ### Every General Conference speaker since April 2021
 
 From April 2021 on, every conference talk is collected, not just the roster's. That adds 162 speakers: General Authority Seventies, the Presiding Bishopric, the Young Men and Sunday School general presidencies, and anyone else who spoke. Their BYU speeches from any year are collected too. Their other talks, and their conference talks before April 2021, aren't. `list_speakers` lists them after the roster.
+
+### Presidents of the Church
+
+The Church's *Teachings of Presidents of the Church* books: one for each president, from Joseph Smith through Russell M. Nelson. Each chapter is one item, credited to the president and dated by the year its book was first printed. Only the chapter's teachings section is kept: the president's own words, gathered from his talks and writings, each with a footnote saying where it came from. The Church's opening story, the study questions and chapters with no teachings section (such as a biography) are left out. The books don't change, so each chapter is read once. `list_speakers` lists the presidents who aren't on another list; to search only these books, use `sources`.
+
+| President | Slug | Book printed | Chapters | Passages |
+|---|---|---|---|---|
+| Joseph Smith | `joseph-smith` | 2007 | 45 | 1,088 |
+| Brigham Young | `brigham-young` | 1997 | 47 | 1,235 |
+| John Taylor | `john-taylor` | 2001 | 24 | 486 |
+| Wilford Woodruff | `wilford-woodruff` | 2004 | 24 | 601 |
+| Lorenzo Snow | `lorenzo-snow` | 2012 | 24 | 480 |
+| Joseph F. Smith | `joseph-f-smith` | 1998 | 48 | 1,085 |
+| Heber J. Grant | `heber-j-grant` | 2002 | 24 | 757 |
+| George Albert Smith | `george-albert-smith` | 2011 | 24 | 716 |
+| David O. McKay | `david-o-mckay` | 2003 | 24 | 794 |
+| Joseph Fielding Smith | `joseph-fielding-smith` | 2013 | 26 | 924 |
+| Harold B. Lee | `harold-b-lee` | 2000 | 24 | 798 |
+| Spencer W. Kimball | `spencer-w-kimball` | 2006 | 24 | 1,008 |
+| Ezra Taft Benson | `ezra-taft-benson` | 2014 | 24 | 1,058 |
+| Howard W. Hunter | `howard-w-hunter` | 2015 | 24 | 1,003 |
+| Gordon B. Hinckley | `gordon-b-hinckley` | 2016 | 25 | 1,076 |
+| Thomas S. Monson | `thomas-s-monson` | 2020 | 24 | 1,064 |
+| Russell M. Nelson | `russell-m-nelson` | 2023 | 28 | 1,713 |
+| **Total** | | | **483** | **15,886** |
+
+The Hinckley, Monson and Nelson books quote talks the library already has, so a search can show the same words twice, once from each.
 
 ### Popular BYU speeches
 
@@ -461,7 +489,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 
 ### How the pieces work
 
-- **Sources.** The Church's Gospel Library pages supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, the Liahona (2021 on), For the Strength of Youth (2021 on), the Ensign and New Era (1971–2020), the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals and the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
+- **Sources.** The Church's Gospel Library pages supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, the Liahona (2021 on), For the Strength of Youth (2021 on), the Ensign and New Era (1971–2020), the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals, the Teachings of Presidents of the Church books and the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
 - **Who spoke.** Each talk is matched to its speakers by the byline and the speaker in the Church's own page data. Devotionals and magazines are listed by event and issue, so a one-speaker run (`fetch.py <slug>`) covers only conference and BYU; a full run covers everything.
 - **Search.** Two rankings are mixed. SQLite's full-text search (FTS5) ranks paragraphs by their words with BM25, a standard way to score a match. Porter stemming lets "repenting" find "repentance", and a matching title helps. Meaning search ranks paragraphs by how close their meaning is to the question. Reciprocal rank fusion (RRF) merges the two lists, so a paragraph high on both comes first. Quoted phrases and `cites` searches use words alone. Footnotes aren't searched, and at most two passages come from one talk.
 - **Meanings.** [`fastembed`](https://github.com/qdrant/fastembed) runs a small open model, [`bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), on your own computer. It turns each paragraph and verse into 384 numbers (an embedding), stored at one byte per number. The model (64 MB) downloads once into a `models` folder. Until it's there, search uses words alone.

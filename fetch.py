@@ -969,6 +969,38 @@ def jesus_the_christ(seen: set[str]):
                     f"{CHURCH}/study{uri}?lang=eng", read_talk(citation_lines(data["content"]["body"])[0]))
 
 
+# The proclamations, credited to the two councils as one speaker, not the Church or each signer (docs/adr/0002).
+# (full title, date first given): the page titles are short, and only The Living Christ's page shows its date.
+PROCLAMATIONS = {
+    "/scriptures/the-family-a-proclamation-to-the-world/the-family-a-proclamation-to-the-world":
+        ("The Family: A Proclamation to the World", "1995-09-23"),
+    "/scriptures/the-living-christ-the-testimony-of-the-apostles/the-living-christ-the-testimony-of-the-apostles":
+        ("The Living Christ: The Testimony of the Apostles", "2000-01-01"),
+    "/scriptures/the-restoration-of-the-fulness-of-the-gospel-of-jesus-christ/a-bicentennial-proclamation-to-the-world":
+        ("The Restoration of the Fulness of the Gospel of Jesus Christ: A Bicentennial Proclamation to the World", "2020-04-05"),
+}
+COUNCILS_SLUG, COUNCILS_NAME = "first-presidency-and-twelve", "The First Presidency and the Quorum of the Twelve Apostles"
+READ_BY = re.compile(r"<p\b[^>]*>\s*This proclamation was read by.*?</p>", re.S)  # the Church's note, not their words
+
+
+def proclamation(body: str) -> Reading:
+    """A proclamation's text without the Church's closing note on who read it aloud and where."""
+    return read_talk(citation_lines(READ_BY.sub("", body))[0])
+
+
+def proclamations(seen: set[str]):
+    """The three proclamations, each credited to the First Presidency and the Twelve together. Read once.
+    Yields (uri to mark seen, record or None)."""
+    for uri, (title, date) in PROCLAMATIONS.items():
+        if uri in seen:
+            continue
+        data = page(uri)
+        if not data:
+            continue
+        yield uri, ([COUNCILS_SLUG], COUNCILS_NAME, "Proclamations", title, date, f"{CHURCH}/study{uri}?lang=eng",
+                    proclamation(data["content"]["body"]))
+
+
 BIBLE_DICTIONARY = "/scriptures/bd"
 BIBLE_DICTIONARY_DATE = "2025"  # its introduction: "© 2013, 2025", the year of its latest revision (#57)
 
@@ -1159,6 +1191,8 @@ def fresh(url: str) -> Reading | None:
         return None
     if uri.startswith(BIBLE_DICTIONARY + "/"):  # as bible_dictionary() reads it (#70)
         return bible_dictionary_entry(data["content"]["body"])
+    if uri in PROCLAMATIONS:  # as proclamations() reads it: no closing note
+        return proclamation(data["content"]["body"])
     if any(uri.startswith(book + "/") for book in TEACHINGS):  # as teachings() reads it: no study questions
         return teachings_chapter(data["content"]["body"])
     return read_talk(citation_lines(data["content"]["body"])[0])  # as essays() and saints() read them
@@ -1390,7 +1424,7 @@ def main():
         seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
         saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
         seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}
-        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me, teachings, jesus_the_christ):
+        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me, teachings, jesus_the_christ, proclamations):
             print(source.__name__.capitalize())
             try:
                 for uri, hit in source(seen):

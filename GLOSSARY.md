@@ -7,11 +7,11 @@ Cited search over the words of Church leaders and over the standard works, so ev
 ### Talks
 
 **Talk**:
-One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, a chapter of Saints, an entry in the Bible Dictionary, a Come, Follow Me lesson, a Teachings of Presidents of the Church chapter, or a chapter of Jesus the Christ.
+One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, a chapter of Saints, an entry in the Bible Dictionary, a Come, Follow Me lesson, a Teachings of Presidents of the Church chapter, a chapter of Jesus the Christ, or a proclamation.
 _Avoid_: Article, speech, document (except when naming that specific kind)
 
 **Speaker**:
-A Church leader a talk is credited to, whether it was spoken or written; the Church itself, for a talk it published unsigned, such as a Gospel Topics essay or a chapter of Saints; or, for a popular BYU speech, the BYU faculty or staff member who gave it, for that speech alone; or, for a Teachings of Presidents of the Church chapter, the president whose teachings it gathers, for that book alone; or, for a chapter of Jesus the Christ, James E. Talmage, for that book alone, without joining the roster.
+A Church leader a talk is credited to, whether it was spoken or written; the Church itself, for a talk it published unsigned, such as a Gospel Topics essay or a chapter of Saints; or, for a popular BYU speech, the BYU faculty or staff member who gave it, for that speech alone; or, for a Teachings of Presidents of the Church chapter, the president whose teachings it gathers, for that book alone; or, for a chapter of Jesus the Christ, James E. Talmage, for that book alone, without joining the roster; or, for a proclamation, the First Presidency and the Quorum of the Twelve Apostles together, as one speaker.
 _Avoid_: Author, leader
 
 **Roster**:
@@ -50,6 +50,10 @@ _Avoid_: Teachings manual, priesthood and Relief Society lesson, the president's
 One chapter of Jesus the Christ, James E. Talmage's book on the life and mission of the Savior, or its preface; each is a talk, credited to Talmage and dated 1915, the year the book first came out, not the year on the Church's current printing. It keeps the chapter's closing notes, which Talmage wrote and which often quote other writers; the title page and index are left out. It is an apostle's own words, with the same weight as his talks.
 _Avoid_: Talmage's talk, Jesus the Christ manual, Teachings chapter
 
+**Proclamation**:
+One of the formal statements the First Presidency and the Quorum of the Twelve Apostles issued together and the Church keeps beside the scriptures: The Family: A Proclamation to the World (1995), The Living Christ: The Testimony of the Apostles (2000), and The Restoration of the Fulness of the Gospel of Jesus Christ: A Bicentennial Proclamation to the World (2020). The Living Christ calls itself a testimony, not a proclamation, but the Church groups it with the other two. Each is a talk, credited to the two councils together as one speaker, never to the Church or to each signer, and dated the day it was first given. It holds only their words, not the Church's note on who read it aloud and where.
+_Avoid_: Declaration (Official Declarations 1 and 2 are scripture), the Church's proclamation, President Hinckley's or President Nelson's proclamation (each read one aloud; all signed it)
+
 **Popular BYU speech**:
 One of the 50 speeches BYU Speeches listed as most viewed in December 2026, given by a Church leader or by someone on BYU's faculty or staff; guests from outside BYU are left out. The list is fixed: a speech that later climbs into the most viewed is not added.
 _Avoid_: Top speech, trending speech, most viewed (BYU's live ranking, which changes)
@@ -59,7 +63,7 @@ A talk credited to more than one speaker, shown with everyone's names and never 
 _Avoid_: Co-authored talk, panel
 
 **Source**:
-Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, Teachings of Presidents of the Church, or Jesus the Christ.
+Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, Teachings of Presidents of the Church, Jesus the Christ, or Proclamations.
 _Avoid_: Publication, venue, type
 
 **Talk ID**:

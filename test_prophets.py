@@ -252,6 +252,14 @@ assert len(jtc) == 42 and jtc[0][0] == "/manual/jesus-the-christ/preface" and jt
 slugs, shown, src, title, date, url, talk = jtc[1][1]
 assert (slugs, shown, src, title, date) == (["james-e-talmage"], "James E. Talmage", "Jesus the Christ", "Chapter 5: Earthly Advent", "1915")
 assert url == "https://www.churchofjesuschrist.org/study/manual/jesus-the-christ/chapter-2?lang=eng" and "The Antiquity of Sacrifice." in [t for _, t in talk.paras]
+# Proclamations: full titles and dates, credited to the two councils as one speaker, without the Church's "read by" note.
+fetch.page = lambda uri: {"meta": {"title": "The Family Proclamation"}, "content": {"body": '<p class="author-name" id="author1">The First Presidency and Council of the Twelve Apostles</p><p id="p1">We solemnly proclaim that marriage is ordained of God.</p><p id="p10">This proclamation was read by President Gordon B. Hinckley as part of his message.</p>'}}
+procs = list(fetch.proclamations({next(iter(fetch.PROCLAMATIONS))}))
+fetch.page = real_page
+assert [hit[3] for _, hit in procs] == ["The Living Christ: The Testimony of the Apostles", "The Restoration of the Fulness of the Gospel of Jesus Christ: A Bicentennial Proclamation to the World"]
+slugs, shown, src, title, date, url, talk = procs[1][1]
+assert (slugs, shown, src, date) == (["first-presidency-and-twelve"], "The First Presidency and the Quorum of the Twelve Apostles", "Proclamations", "2020-04-05")
+assert [t for _, t in talk.paras] == ["We solemnly proclaim that marriage is ordained of God."], talk.paras
 assert fetch.teachings_chapter('<h1>The Ministry of Brigham Young</h1><p id="p1">Brigham Young was the second President.</p>').paras == []  # a biography
 fetch.get = fake_site({cfm: '<html><main><a href="/study/manual?lang=eng">Manuals</a></main></html>'})
 fetch.COME_FOLLOW_ME = {cfm: ("New Testament", 2027)}
@@ -355,7 +363,7 @@ assert search_passages(con, "joy", ["dallin-h-oakes"]).startswith("Unknown speak
 byu_only = search_passages(con, "repentance joy", None, sources=["byu speeches"])
 assert "BYU Speeches" in byu_only and "General Conference" not in byu_only, byu_only
 assert search_passages(con, "joy", None, sources=["Conference"]) == (
-    "Unknown source: Conference. Sources: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ.")  # semicolons: one name has a comma (#75)
+    "Unknown source: Conference. Sources: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ; Proclamations.")  # semicolons: one name has a comma (#75)
 # Date ranges are inclusive and work on both stored forms (Oaks: 2025-10, Eyring: 1990-01-01).
 def speakers_found(**dates):
     found = search_passages(con, "repentance joy", ["dallin-h-oaks", "henry-b-eyring"], **dates)
@@ -526,7 +534,12 @@ con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Chapter 5: Earthl
 assert ("- Brigham Young (slug: brigham-young): 1 chapter\n\nApostle James E. Talmage (his book Jesus the Christ):\n- James E. Talmage (slug: james-e-talmage): 1 chapter\n\n"
         "Speakers of popular BYU speeches") in server.speaker_list(con), server.speaker_list(con)[-500:]
 assert server.level("james-e-talmage") == 0 and "unheralded" in search_passages(con, "unheralded", None, sources=["jesus the christ"])
-con.execute("DELETE FROM passages WHERE speaker IN ('brigham-young', 'james-e-talmage')")
+# The two councils, for their proclamations: a line of their own right after the roster, ranked with the apostles.
+con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("The Family: A Proclamation to the World", "The family is central to the Creator's plan.", "first-presidency-and-twelve", "The First Presidency and the Quorum of the Twelve Apostles", "Proclamations", "1995-09-23", "https://www.churchofjesuschrist.org/study/scriptures/the-family-a-proclamation-to-the-world/the-family-a-proclamation-to-the-world?lang=eng", "p1"))
+listed = server.speaker_list(con)
+assert "\n\nThe First Presidency and the Quorum of the Twelve Apostles together (their proclamations):\n- The First Presidency and the Quorum of the Twelve Apostles (slug: first-presidency-and-twelve): 1 proclamation\n\nOther General Conference speakers" in listed, listed[:3000]
+assert server.level("first-presidency-and-twelve") == 0 and "Creator" in search_passages(con, "creator plan", None, sources=["proclamations"])
+con.execute("DELETE FROM passages WHERE speaker IN ('brigham-young', 'james-e-talmage', 'first-presidency-and-twelve')")
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Saints, Volume 1, Chapter 1: “Ask in Faith”", "In 1815, the island of Sumbawa was lush and green with recent rain.", "church", "The Church of Jesus Christ of Latter-day Saints", "Saints", "2018-09", "https://www.churchofjesuschrist.org/study/history/saints-v1/01-ask-in-faith?lang=eng", "p_a"))
 assert server.speaker_list(con).endswith("(slug: church): 1 Gospel Topics essay and 1 Saints chapter"), server.speaker_list(con)[-200:]
 for n in (1, 2):  # #57: "entries", where "essay" still takes a plain s
@@ -614,7 +627,7 @@ assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints"
     "— *Saints*, Volume 1, Chapter 36: “Incline Them to Gather”, September 2018 · [Source](https://l)")
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Come, Follow Me—New Testament 2027, January 4–10. We Have Come to Worship Him", "Come, Follow Me", "2027-01-04", "https://l") == (
     "— *Come, Follow Me*—New Testament 2027, January 4–10. We Have Come to Worship Him, January 2027 · [Source](https://l)")  # #75: the work named once
-assert "Come, Follow Me is a study guide" in server.ANSWER and "Come, Follow Me is a study guide" in server.HOW_TO_ANSWER and "; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ." in server.FILTERS
+assert "Come, Follow Me is a study guide" in server.ANSWER and "Come, Follow Me is a study guide" in server.HOW_TO_ANSWER and "; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ; Proclamations." in server.FILTERS
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Bible Dictionary, Atonement", "Bible Dictionary", "2025", "https://l") == (
     "— *Bible Dictionary*, Atonement, 2025 · [Source](https://l)")  # #57: the work named once
 assert all("Bible Dictionary is a study aid, never scripture or doctrine" in t for t in (server.ANSWER, server.HOW_TO_ANSWER)) and "Bible Dictionary" in server.FILTERS
@@ -1291,7 +1304,7 @@ fakes = dict(scriptures=lambda seen: iter(()), conference=lambda slug, done: ite
              byu=lambda slug, done: iter([("BYU Speeches", "An Old Speech", "1995-01-10", old_speech, fetch.Reading([("p1", "A speech given long before 2000 about faith.")]))] if slug == "gordon-b-hinckley" and old_speech not in done else []),
              update_handbook=lambda con: 0,
              conference_tocs=lambda seen: iter([("/general-conference/2020/04", None)]), magazines=lambda seen: iter(()),
-             essays=lambda seen: iter(()), saints=lambda seen: iter(()), bible_dictionary=lambda seen: iter(()), come_follow_me=lambda seen: ran.append("come_follow_me") or iter(()), teachings=lambda seen: iter(()), jesus_the_christ=lambda seen: iter(()), popular_byu=lambda done: iter(()),
+             essays=lambda seen: iter(()), saints=lambda seen: iter(()), bible_dictionary=lambda seen: iter(()), come_follow_me=lambda seen: ran.append("come_follow_me") or iter(()), teachings=lambda seen: iter(()), jesus_the_christ=lambda seen: iter(()), proclamations=lambda seen: iter(()), popular_byu=lambda done: iter(()),
              reread=lambda con: True, meanings_step=lambda con: None)
 def broken(seen):
     raise urllib.error.HTTPError("https://x", 500, "test", None, None)

@@ -921,6 +921,12 @@ def teachings_chapter(body: str) -> Reading:
     return read_talk(CHAPTER_END.sub("", body[start.start():]) if start else "")
 
 
+def teachings_title(title: str, body: str) -> str:
+    """A chapter's title with its name: the Monson book's page titles are "Chapter 10" alone, so its heading is added."""
+    heading = re.search(r"<h1\b[^>]*>(.*?)</h1>", body, re.S)
+    return f"{title}: {text_of(heading[1])}" if ":" not in title and heading else title
+
+
 def teachings(seen: set[str]):
     """The chapters of the Teachings of Presidents of the Church books, each credited to its president.
     Yields (uri to mark seen, record or None)."""
@@ -938,7 +944,7 @@ def teachings(seen: set[str]):
             data = page(uri)
             if not data:
                 continue
-            title = " ".join(data["meta"]["title"].split())
+            title = teachings_title(" ".join(data["meta"]["title"].split()), data["content"]["body"])
             yield uri, ([slug], name, "Teachings of Presidents of the Church", title, year, f"{CHURCH}/study{uri}?lang=eng",
                         teachings_chapter(data["content"]["body"]))
 

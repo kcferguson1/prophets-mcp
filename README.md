@@ -4,14 +4,14 @@
 
 **Let your AI app look up what Church leaders really said, word for word, with a link to every quote.**
 
-It holds talks, speeches and articles by the prophets, apostles and other leaders of The Church of Jesus Christ of Latter-day Saints, plus the scriptures, Saints, the Gospel Topics essays, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals and the Teachings of Presidents of the Church books.<br>
+It holds talks, speeches and articles by the prophets, apostles and other leaders of The Church of Jesus Christ of Latter-day Saints, plus the scriptures, Saints, the Gospel Topics essays, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals, the Teachings of Presidents of the Church books and Jesus the Christ.<br>
 It works with Claude, Cursor and Codex.
 
 [Get started](#get-started) · [Ask it things](#ask-it-things) · [What's inside](#whats-inside) · [Tools](#tools) · [How it works](#how-it-works) · [FAQ](#faq) · [Who's included](#whos-included)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f6feb.svg)](LICENSE)
-[![Speakers](https://img.shields.io/badge/speakers-227-202020.svg)](#whos-included)
-[![Talks](https://img.shields.io/badge/talks%20%26%20articles-5%2C251-202020.svg)](#whats-inside)
+[![Speakers](https://img.shields.io/badge/speakers-228-202020.svg)](#whos-included)
+[![Talks](https://img.shields.io/badge/talks%20%26%20articles-5%2C294-202020.svg)](#whats-inside)
 [![Self-check](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml)
 [![MCP](https://img.shields.io/badge/MCP-stdio-4a4a4a.svg)](https://modelcontextprotocol.io)
 
@@ -185,11 +185,12 @@ The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never i
 | Liahona articles | 121 | 2021 on |
 | Church broadcasts | 104 | Devotionals and other broadcasts |
 | For the Strength of Youth articles | 95 | 2021 on |
+| Jesus the Christ chapters | 43 | James E. Talmage's 1915 book about the Savior: its preface and 42 chapters |
 | General Handbook chapters | 39 | Kept current: changed chapters are replaced |
 | Gospel Topics essays | 14 | The Church's essays on doctrine and history |
-| **Total** | **5,251** | |
+| **Total** | **5,294** | |
 | Scripture verses | 42,033 | All the standard works |
-| Citations | 146,653 | Places where a paragraph points to a verse |
+| Citations | 148,673 | Places where a paragraph points to a verse |
 
 Counts are from December 2026. They grow every week.
 
@@ -214,7 +215,7 @@ A one-speaker server (`--speaker`) has `search`, `list_talks`, `whats_new`, `get
 
 - **Exact words:** put a phrase in double quotes: `"faith in Jesus Christ" repentance`. Capitals, punctuation and accents don't matter.
 - **Dates:** `from_date` and `to_date` take `2015`, `2015-04` or `2015-04-12`. Both ends are included.
-- **Sources:** `sources` takes any of these: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church. (They're split by semicolons here because one name has a comma.)
+- **Sources:** `sources` takes any of these: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ. (They're split by semicolons here because one name has a comma.)
 - **Verses:** `cites` takes one reference (`Moroni 10:4`, `Moroni 10:3-5`, or `Alma 32` for a whole chapter). It keeps only paragraphs that cite it, each with a `Cites:` line saying where.
 
 **What a search result looks like:**
@@ -328,7 +329,7 @@ The server only talks to the Church and BYU websites (to download talks), GitHub
 No. It's unofficial. The talks belong to the Church and BYU. Their terms allow personal, noncommercial use, which is why everything stays on your own computer.
 
 **How much space does it take?**
-The library is about 390 MB, and the meaning model is 64 MB more. The ready-made download is about 153 MB, because it's compressed.
+The library is about 395 MB, and the meaning model is 64 MB more. The ready-made download is about 153 MB, because it's compressed.
 
 **Something looks wrong. What do I do?**
 Run `uv run test_prophets.py`. It checks the whole setup, including re-reading every saved page. Then look at `prophets-update.log`.
@@ -432,6 +433,10 @@ The Church's *Teachings of Presidents of the Church* books: one for each preside
 
 The Hinckley, Monson and Nelson books quote talks the library already has, so a search can show the same words twice, once from each.
 
+### Jesus the Christ
+
+*Jesus the Christ* is a book about the Savior's life by James E. Talmage, an apostle from 1911 to 1933. It came out in 1915. The library has its preface and all 42 chapters: 43 items and 1,634 passages. (A passage is one paragraph.) Each one is credited to him and dated 1915. Each chapter keeps its "Notes" at the end. Talmage wrote those too, and they often quote other writers. Only this book of his is collected, not his talks. It doesn't change, so it is read once. `list_speakers` lists him on his own. To search only this book, use `sources`.
+
 ### Popular BYU speeches
 
 BYU Speeches' 50 most-viewed speeches as of December 2026, when given by a Church leader or by BYU faculty or staff. Most are by speakers collected anyway. The other 18, by speakers like Tad R. Callister and J.B. Haws, are collected for that speech alone. The list is fixed: speeches that become popular later aren't added.
@@ -489,7 +494,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 
 ### How the pieces work
 
-- **Sources.** The Church's Gospel Library pages supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, the Liahona (2021 on), For the Strength of Youth (2021 on), the Ensign and New Era (1971–2020), the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals, the Teachings of Presidents of the Church books and the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
+- **Sources.** The Church's Gospel Library pages supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, the Liahona (2021 on), For the Strength of Youth (2021 on), the Ensign and New Era (1971–2020), the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals, the Teachings of Presidents of the Church books, Jesus the Christ and the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
 - **Who spoke.** Each talk is matched to its speakers by the byline and the speaker in the Church's own page data. Devotionals and magazines are listed by event and issue, so a one-speaker run (`fetch.py <slug>`) covers only conference and BYU; a full run covers everything.
 - **Search.** Two rankings are mixed. SQLite's full-text search (FTS5) ranks paragraphs by their words with BM25, a standard way to score a match. Porter stemming lets "repenting" find "repentance", and a matching title helps. Meaning search ranks paragraphs by how close their meaning is to the question. Reciprocal rank fusion (RRF) merges the two lists, so a paragraph high on both comes first. Quoted phrases and `cites` searches use words alone. Footnotes aren't searched, and at most two passages come from one talk.
 - **Meanings.** [`fastembed`](https://github.com/qdrant/fastembed) runs a small open model, [`bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), on your own computer. It turns each paragraph and verse into 384 numbers (an embedding), stored at one byte per number. The model (64 MB) downloads once into a `models` folder. Until it's there, search uses words alone.

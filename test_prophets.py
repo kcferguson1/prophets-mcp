@@ -231,14 +231,17 @@ assert {h[:3] for h in [(tuple(h[0]), h[1], h[2]) for h in kept.values()]} == {(
 assert fetch.lesson_date("December 22–28: “The Matchless Gift of God’s Divine Son”: Christmas", 2025) == "2025-12-22"  # December, same year
 assert fetch.lesson_date("December 30–January 5: “The Promised Restoration Goes Forward”", 2025) == "2024-12-30"
 assert fetch.lesson_date("March 30–April 5. “He Will Swallow Up Death in Victory”: Easter", 2026) == "2026-03-30"
-# Teachings of Presidents of the Church: chapters only, and a chapter without its study questions; its footnotes stay.
+# Teachings of Presidents of the Church: chapters only, and only their "Teachings of …" section; its footnotes stay.
 assert [bool(fetch.TEACHINGS_CHAPTER.search(u)) for u in ("/manual/teachings-brigham-young/chapter-10", "/manual/x/chapter-1-learning-by-faith", "/manual/x/01-repentance", "/manual/x/introduction", "/manual/x/historical-summary", "/manual/x/the-life-and-ministry-of-x")] == [True, True, True, False, False, False]
 chapter = ('<p class="title-number">Chapter 10</p><p id="intro1">President Brigham Young said: “Gifts.”</p><h2 id="title2">Teachings of Brigham Young</h2>'
            '<p id="p1">We are perfect<sup><a href="#note1">1</a></sup> in our sphere.</p>'
            '<section><header><h2 class="eden-headings-h2" id="title5"><span class="page-break" data-page="69"></span>Suggestions for Study</h2></header>'
            '<p id="p9">What experiences have you had?</p></section><footer><ol><li id="note1"><p>DBY, 159.</p></li></ol></footer>')
 read = fetch.teachings_chapter(chapter)
-assert [t for _, t in read.paras] == ["President Brigham Young said: “Gifts.”", "We are perfect in our sphere."] and read.notes == [(2, 1, "DBY, 159.")], read
+assert [t for _, t in read.paras] == ["We are perfect in our sphere."] and read.notes == [(1, 1, "DBY, 159.")], read  # the Church's opening left out
+nelson = fetch.teachings_chapter('<h2>Teachings of Russell M. Nelson</h2><p id="p1">Repentance is a joyful process for us all.</p><h2>Invitations and Promises</h2><p id="p2">Please do not fear or delay repenting.</p><h2>Videos</h2><p id="p3">Understanding Repentance</p><h2>Related Talks</h2><p id="p4">We Can Do Better</p>')
+assert [t for _, t in nelson.paras] == ["Repentance is a joyful process for us all.", "Please do not fear or delay repenting."], nelson.paras  # his invitations stay; lists go
+assert fetch.teachings_chapter('<h1>The Ministry of Brigham Young</h1><p id="p1">Brigham Young was the second President.</p>').paras == []  # a biography
 fetch.get = fake_site({cfm: '<html><main><a href="/study/manual?lang=eng">Manuals</a></main></html>'})
 fetch.COME_FOLLOW_ME = {cfm: ("New Testament", 2027)}
 try:

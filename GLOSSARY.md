@@ -43,7 +43,7 @@ One week's lesson in the Church's Come, Follow Me—For Home and Church manual f
 _Avoid_: Sunday School lesson, curriculum, Come Follow Me (without the comma, as the Church writes it)
 
 **Teachings of Presidents of the Church chapter**:
-One chapter of the Church's Teachings of Presidents of the Church book for one president of the Church, from Joseph Smith on; each chapter is a talk, dated by the year its book was published. It holds the chapter's opening, which the Church wrote, and the president's teachings gathered from his talks and writings, each with a footnote to where it came from, all credited to him as one talk; the chapter's study questions are left out.
+One chapter of the Church's Teachings of Presidents of the Church book for one president of the Church, from Joseph Smith on; each chapter is a talk, dated by the year its book was published. It holds only the chapter's teachings section, the president's own words gathered from his talks and writings, each with a footnote to where it came from; the opening the Church wrote, its study questions, and chapters with no teachings section, such as a biography, are left out.
 _Avoid_: Teachings manual, priesthood and Relief Society lesson, the president's talk (it gathers many)
 
 **Popular BYU speech**:

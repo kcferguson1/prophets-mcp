@@ -884,18 +884,24 @@ def come_follow_me(seen: set[str]):
 
 
 # Teachings of Presidents of the Church: one book per president, (speaker slug, name, year the book was first printed).
-# Each chapter is credited to him, opening included, without its study questions; read once, like Saints.
+# Each chapter is credited to him: only its "Teachings of …" section, his own words, not the Church's opening or study
+# questions. Read once, like Saints.
 TEACHINGS = {
     "/manual/teachings-brigham-young": ("brigham-young", "Brigham Young", "1997"),
 }
 PRESIDENTS = frozenset(slug for slug, _, _ in TEACHINGS.values())
 TEACHINGS_CHAPTER = re.compile(r"/(?:chapter-\d+(?:-[^/]*)?|\d+-[^/]+)$")  # chapter-10, chapter-1-learning-by-faith, 01-repentance
-STUDY_QUESTIONS = re.compile(r"<h2\b[^>]*>(?:(?!</h2>).)*?Suggestions for Study.*?(?=<footer\b|$)", re.S)  # to the footnotes, which stay; a page-break <span> can come first
+TEACHINGS_START = re.compile(r"<h2\b[^>]*>(?:(?!</h2>).)*?Teachings of\b", re.S)  # a page-break <span> can come first
+# What follows the teachings, to the footnotes, which stay: study questions, or in the Nelson book, lists of videos and talks.
+CHAPTER_END = re.compile(r"<h2\b[^>]*>(?:(?!</h2>).)*?(?:Suggestions for Study|Videos|Related Talks).*?(?=<footer\b|$)", re.S)
 
 
 def teachings_chapter(body: str) -> Reading:
-    """A Teachings of Presidents of the Church chapter without its citation lines or its study questions."""
-    return read_talk(STUDY_QUESTIONS.sub("", citation_lines(body)[0]))
+    """A Teachings of Presidents of the Church chapter's "Teachings of …" section, through to its footnotes; nothing
+    for a chapter without one, such as a biography the Church wrote."""
+    body = citation_lines(body)[0]
+    start = TEACHINGS_START.search(body)
+    return read_talk(CHAPTER_END.sub("", body[start.start():]) if start else "")
 
 
 def teachings(seen: set[str]):

@@ -883,6 +883,43 @@ def come_follow_me(seen: set[str]):
                         lesson_date(title, year), f"{CHURCH}/study{uri}?lang=eng", read_talk(body))
 
 
+# Teachings of Presidents of the Church: one book per president, (speaker slug, name, year the book was first printed).
+# Each chapter is credited to him, opening included, without its study questions; read once, like Saints.
+TEACHINGS = {
+    "/manual/teachings-brigham-young": ("brigham-young", "Brigham Young", "1997"),
+}
+PRESIDENTS = frozenset(slug for slug, _, _ in TEACHINGS.values())
+TEACHINGS_CHAPTER = re.compile(r"/(?:chapter-\d+(?:-[^/]*)?|\d+-[^/]+)$")  # chapter-10, chapter-1-learning-by-faith, 01-repentance
+STUDY_QUESTIONS = re.compile(r"<h2\b[^>]*>(?:(?!</h2>).)*?Suggestions for Study.*?(?=<footer\b|$)", re.S)  # to the footnotes, which stay; a page-break <span> can come first
+
+
+def teachings_chapter(body: str) -> Reading:
+    """A Teachings of Presidents of the Church chapter without its citation lines or its study questions."""
+    return read_talk(STUDY_QUESTIONS.sub("", citation_lines(body)[0]))
+
+
+def teachings(seen: set[str]):
+    """The chapters of the Teachings of Presidents of the Church books, each credited to its president.
+    Yields (uri to mark seen, record or None)."""
+    for contents, (slug, name, year) in TEACHINGS.items():
+        listing = get(f"{CHURCH}/study{contents}?lang=eng")
+        main = re.search(r"<main\b.*</main>", listing, re.S)
+        # Chapters only: not the introduction, historical summary, life and ministry, list of visuals or index.
+        chapters = [u for u in dict.fromkeys(re.findall(rf'href="/study({re.escape(contents)}/[^"?#]+)', main[0] if main else ""))
+                    if TEACHINGS_CHAPTER.search(u)]
+        if not chapters:  # the layout changed: stop loudly rather than find nothing
+            raise ValueError(f"no chapters on {contents}")
+        for uri in chapters:
+            if uri in seen:
+                continue
+            data = page(uri)
+            if not data:
+                continue
+            title = " ".join(data["meta"]["title"].split())
+            yield uri, ([slug], name, "Teachings of Presidents of the Church", title, year, f"{CHURCH}/study{uri}?lang=eng",
+                        teachings_chapter(data["content"]["body"]))
+
+
 BIBLE_DICTIONARY = "/scriptures/bd"
 BIBLE_DICTIONARY_DATE = "2025"  # its introduction: "© 2013, 2025", the year of its latest revision (#57)
 
@@ -1073,6 +1110,8 @@ def fresh(url: str) -> Reading | None:
         return None
     if uri.startswith(BIBLE_DICTIONARY + "/"):  # as bible_dictionary() reads it (#70)
         return bible_dictionary_entry(data["content"]["body"])
+    if any(uri.startswith(book + "/") for book in TEACHINGS):  # as teachings() reads it: no study questions
+        return teachings_chapter(data["content"]["body"])
     return read_talk(citation_lines(data["content"]["body"])[0])  # as essays() and saints() read them
 
 
@@ -1302,7 +1341,7 @@ def main():
         seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
         saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
         seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}
-        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me):
+        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me, teachings):
             print(source.__name__.capitalize())
             try:
                 for uri, hit in source(seen):

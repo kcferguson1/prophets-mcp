@@ -231,6 +231,14 @@ assert {h[:3] for h in [(tuple(h[0]), h[1], h[2]) for h in kept.values()]} == {(
 assert fetch.lesson_date("December 22–28: “The Matchless Gift of God’s Divine Son”: Christmas", 2025) == "2025-12-22"  # December, same year
 assert fetch.lesson_date("December 30–January 5: “The Promised Restoration Goes Forward”", 2025) == "2024-12-30"
 assert fetch.lesson_date("March 30–April 5. “He Will Swallow Up Death in Victory”: Easter", 2026) == "2026-03-30"
+# Teachings of Presidents of the Church: chapters only, and a chapter without its study questions; its footnotes stay.
+assert [bool(fetch.TEACHINGS_CHAPTER.search(u)) for u in ("/manual/teachings-brigham-young/chapter-10", "/manual/x/chapter-1-learning-by-faith", "/manual/x/01-repentance", "/manual/x/introduction", "/manual/x/historical-summary", "/manual/x/the-life-and-ministry-of-x")] == [True, True, True, False, False, False]
+chapter = ('<p class="title-number">Chapter 10</p><p id="intro1">President Brigham Young said: “Gifts.”</p><h2 id="title2">Teachings of Brigham Young</h2>'
+           '<p id="p1">We are perfect<sup><a href="#note1">1</a></sup> in our sphere.</p>'
+           '<section><header><h2 class="eden-headings-h2" id="title5"><span class="page-break" data-page="69"></span>Suggestions for Study</h2></header>'
+           '<p id="p9">What experiences have you had?</p></section><footer><ol><li id="note1"><p>DBY, 159.</p></li></ol></footer>')
+read = fetch.teachings_chapter(chapter)
+assert [t for _, t in read.paras] == ["President Brigham Young said: “Gifts.”", "We are perfect in our sphere."] and read.notes == [(2, 1, "DBY, 159.")], read
 fetch.get = fake_site({cfm: '<html><main><a href="/study/manual?lang=eng">Manuals</a></main></html>'})
 fetch.COME_FOLLOW_ME = {cfm: ("New Testament", 2027)}
 try:
@@ -333,7 +341,7 @@ assert search_passages(con, "joy", ["dallin-h-oakes"]).startswith("Unknown speak
 byu_only = search_passages(con, "repentance joy", None, sources=["byu speeches"])
 assert "BYU Speeches" in byu_only and "General Conference" not in byu_only, byu_only
 assert search_passages(con, "joy", None, sources=["Conference"]) == (
-    "Unknown source: Conference. Sources: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me.")  # semicolons: one name has a comma (#75)
+    "Unknown source: Conference. Sources: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church.")  # semicolons: one name has a comma (#75)
 # Date ranges are inclusive and work on both stored forms (Oaks: 2025-10, Eyring: 1990-01-01).
 def speakers_found(**dates):
     found = search_passages(con, "repentance joy", ["dallin-h-oaks", "henry-b-eyring"], **dates)
@@ -494,6 +502,12 @@ con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Wrestling with Co
 with_popular = server.speaker_list(con)
 assert ("(slug: kevin-j-hathaway): 1 talk\n\nSpeakers of popular BYU speeches (that speech only):\n- J.B. Haws (slug: j-b-haws): 1 speech\n\n"
         "The Church itself") in with_popular, with_popular[-400:]
+# A president with a Teachings of Presidents of the Church book: a section of his own, before popular speeches.
+con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Chapter 10: The Influence of the Holy Ghost", "We are perfect in our sphere, as God is perfect in his, through the Holy Ghost that leads us.", "brigham-young", "Brigham Young", "Teachings of Presidents of the Church", "1997", "https://www.churchofjesuschrist.org/study/manual/teachings-brigham-young/chapter-10?lang=eng", "p1"))
+assert ("(slug: kevin-j-hathaway): 1 talk\n\nPresidents of the Church (their Teachings of Presidents of the Church book):\n- Brigham Young (slug: brigham-young): 1 chapter\n\n"
+        "Speakers of popular BYU speeches") in server.speaker_list(con), server.speaker_list(con)[-500:]
+assert "We are perfect" in search_passages(con, "perfect sphere", ["brigham-young"], sources=["teachings of presidents of the church"])
+con.execute("DELETE FROM passages WHERE speaker = 'brigham-young'")
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Saints, Volume 1, Chapter 1: “Ask in Faith”", "In 1815, the island of Sumbawa was lush and green with recent rain.", "church", "The Church of Jesus Christ of Latter-day Saints", "Saints", "2018-09", "https://www.churchofjesuschrist.org/study/history/saints-v1/01-ask-in-faith?lang=eng", "p_a"))
 assert server.speaker_list(con).endswith("(slug: church): 1 Gospel Topics essay and 1 Saints chapter"), server.speaker_list(con)[-200:]
 for n in (1, 2):  # #57: "entries", where "essay" still takes a plain s
@@ -507,7 +521,7 @@ essays_only = search_passages(con, "race priesthood", None, sources=["gospel top
 
 # Issue #32: results come highest authority first: the First Presidency and the Twelve (living, then died), other Church
 # leaders, then BYU faculty and staff and the Church's publications; within a level, best match first.
-assert [server.level(s) for s in ("dallin-h-oaks", "jeffrey-r-holland", "camille-n-johnson", "kevin-j-hathaway", "lynn-g-robbins", "j-b-haws", "kalani-sitake", "church")] == [0, 0, 1, 1, 1, 2, 2, 2]
+assert [server.level(s) for s in ("dallin-h-oaks", "jeffrey-r-holland", "brigham-young", "camille-n-johnson", "kevin-j-hathaway", "lynn-g-robbins", "j-b-haws", "kalani-sitake", "church")] == [0, 0, 0, 1, 1, 1, 2, 2, 2]
 ranked = connect(":memory:")
 for speaker, name, source, text in [
     ("j-b-haws", "J.B. Haws", "BYU Speeches", "Covenant covenant covenant: every covenant we make binds us to the Savior in love."),  # the best word match
@@ -581,7 +595,7 @@ assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints"
     "— *Saints*, Volume 1, Chapter 36: “Incline Them to Gather”, September 2018 · [Source](https://l)")
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Come, Follow Me—New Testament 2027, January 4–10. We Have Come to Worship Him", "Come, Follow Me", "2027-01-04", "https://l") == (
     "— *Come, Follow Me*—New Testament 2027, January 4–10. We Have Come to Worship Him, January 2027 · [Source](https://l)")  # #75: the work named once
-assert "Come, Follow Me is a study guide" in server.ANSWER and "Come, Follow Me is a study guide" in server.HOW_TO_ANSWER and "; Bible Dictionary; Come, Follow Me." in server.FILTERS
+assert "Come, Follow Me is a study guide" in server.ANSWER and "Come, Follow Me is a study guide" in server.HOW_TO_ANSWER and "; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church." in server.FILTERS
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Bible Dictionary, Atonement", "Bible Dictionary", "2025", "https://l") == (
     "— *Bible Dictionary*, Atonement, 2025 · [Source](https://l)")  # #57: the work named once
 assert all("Bible Dictionary is a study aid, never scripture or doctrine" in t for t in (server.ANSWER, server.HOW_TO_ANSWER)) and "Bible Dictionary" in server.FILTERS
@@ -1258,7 +1272,7 @@ fakes = dict(scriptures=lambda seen: iter(()), conference=lambda slug, done: ite
              byu=lambda slug, done: iter([("BYU Speeches", "An Old Speech", "1995-01-10", old_speech, fetch.Reading([("p1", "A speech given long before 2000 about faith.")]))] if slug == "gordon-b-hinckley" and old_speech not in done else []),
              update_handbook=lambda con: 0,
              conference_tocs=lambda seen: iter([("/general-conference/2020/04", None)]), magazines=lambda seen: iter(()),
-             essays=lambda seen: iter(()), saints=lambda seen: iter(()), bible_dictionary=lambda seen: iter(()), come_follow_me=lambda seen: ran.append("come_follow_me") or iter(()), popular_byu=lambda done: iter(()),
+             essays=lambda seen: iter(()), saints=lambda seen: iter(()), bible_dictionary=lambda seen: iter(()), come_follow_me=lambda seen: ran.append("come_follow_me") or iter(()), teachings=lambda seen: iter(()), popular_byu=lambda done: iter(()),
              reread=lambda con: True, meanings_step=lambda con: None)
 def broken(seen):
     raise urllib.error.HTTPError("https://x", 500, "test", None, None)

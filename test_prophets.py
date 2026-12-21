@@ -238,6 +238,8 @@ chapter = ('<p class="title-number">Chapter 10</p><p id="intro1">President Brigh
            '<section><header><h2 class="eden-headings-h2" id="title5"><span class="page-break" data-page="69"></span>Suggestions for Study</h2></header>'
            '<p id="p9">What experiences have you had?</p></section><footer><ol><li id="note1"><p>DBY, 159.</p></li></ol></footer>')
 read = fetch.teachings_chapter(chapter)
+assert fetch.teachings_title("Chapter 10", '<h1 id="title1">Going Forward with <em>Hope</em></h1>') == "Chapter 10: Going Forward with Hope"  # Monson
+assert fetch.teachings_title("Chapter 10: The Influence of the Holy Ghost", "<h1>The Influence of the Holy Ghost</h1>") == "Chapter 10: The Influence of the Holy Ghost"
 assert [t for _, t in read.paras] == ["We are perfect in our sphere."] and read.notes == [(1, 1, "DBY, 159.")], read  # the Church's opening left out
 nelson = fetch.teachings_chapter('<h2>Teachings of Russell M. Nelson</h2><p id="p1">Repentance is a joyful process for us all.</p><h2>Invitations and Promises</h2><p id="p2">Please do not fear or delay repenting.</p><h2>Videos</h2><p id="p3">Understanding Repentance</p><h2>Related Talks</h2><p id="p4">We Can Do Better</p>')
 assert [t for _, t in nelson.paras] == ["Repentance is a joyful process for us all.", "Please do not fear or delay repenting."], nelson.paras  # his invitations stay; lists go

@@ -65,7 +65,7 @@ Do this **before** Step 4. When the server starts for the first time, it makes a
 
 #### Option A: Download the ready-made library (fastest, a few minutes) ⭐
 
-The whole library, already built: about 153 MB to download.
+The whole library, already built: about 155 MB to download.
 
 1. **Ask for access.** [Fill in the access request](https://github.com/kcferguson1/prophets-mcp/issues/new?template=access-request.yml) while signed in to the GitHub account you'll use. You agree to keep the copy to your own personal, noncommercial use. You're approved automatically, read-only, in a minute or two.
 2. **Accept the invitation.** GitHub emails you an invitation. Accept it within 7 days.
@@ -166,7 +166,7 @@ On the computer that has it:
 uv run fetch.py --snapshot
 ```
 
-This uploads a compressed copy (about 153 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
+This uploads a compressed copy (about 155 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
 
 The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never in this public one. To use a different repo, set `PROPHETS_DATA_REPO`.
 
@@ -329,7 +329,7 @@ The server only talks to the Church and BYU websites (to download talks), GitHub
 No. It's unofficial. The talks belong to the Church and BYU. Their terms allow personal, noncommercial use, which is why everything stays on your own computer.
 
 **How much space does it take?**
-The library is about 395 MB, and the meaning model is 64 MB more. The ready-made download is about 153 MB, because it's compressed.
+The library is about 395 MB, and the meaning model is 64 MB more. The ready-made download is about 155 MB, because it's compressed.
 
 **Something looks wrong. What do I do?**
 Run `uv run test_prophets.py`. It checks the whole setup, including re-reading every saved page. Then look at `prophets-update.log`.

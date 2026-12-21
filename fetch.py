@@ -883,11 +883,28 @@ def come_follow_me(seen: set[str]):
                         lesson_date(title, year), f"{CHURCH}/study{uri}?lang=eng", read_talk(body))
 
 
-# Teachings of Presidents of the Church: one book per president, (speaker slug, name, year the book was first printed).
+# Teachings of Presidents of the Church: one book per president, (speaker slug, name, year first printed). The year is the
+# title page's first ©; chapters cite the 2011 reprint for many. Nelson's title page repeats Monson's © 2020: its chapters say 2023.
 # Each chapter is credited to him: only its "Teachings of …" section, his own words, not the Church's opening or study
 # questions. Read once, like Saints.
 TEACHINGS = {
+    "/manual/teachings-joseph-smith": ("joseph-smith", "Joseph Smith", "2007"),
     "/manual/teachings-brigham-young": ("brigham-young", "Brigham Young", "1997"),
+    "/manual/teachings-john-taylor": ("john-taylor", "John Taylor", "2001"),
+    "/manual/teachings-wilford-woodruff": ("wilford-woodruff", "Wilford Woodruff", "2004"),
+    "/manual/teachings-of-presidents-of-the-church-lorenzo-snow": ("lorenzo-snow", "Lorenzo Snow", "2012"),  # chapters cite 2011
+    "/manual/teachings-joseph-f-smith": ("joseph-f-smith", "Joseph F. Smith", "1998"),
+    "/manual/teachings-heber-j-grant": ("heber-j-grant", "Heber J. Grant", "2002"),
+    "/manual/teachings-george-albert-smith": ("george-albert-smith", "George Albert Smith", "2011"),  # chapters cite 2010
+    "/manual/teachings-david-o-mckay": ("david-o-mckay", "David O. McKay", "2003"),
+    "/manual/teachings-of-presidents-of-the-church-joseph-fielding-smith": ("joseph-fielding-smith", "Joseph Fielding Smith", "2013"),
+    "/manual/teachings-harold-b-lee": ("harold-b-lee", "Harold B. Lee", "2000"),
+    "/manual/teachings-spencer-w-kimball": ("spencer-w-kimball", "Spencer W. Kimball", "2006"),
+    "/manual/teachings-of-presidents-of-the-church-ezra-taft-benson": ("ezra-taft-benson", "Ezra Taft Benson", "2014"),
+    "/manual/teachings-of-presidents-of-the-church-howard-w-hunter": ("howard-w-hunter", "Howard W. Hunter", "2015"),
+    "/manual/teachings-of-presidents-of-the-church-gordon-b-hinckley": ("gordon-b-hinckley", "Gordon B. Hinckley", "2016"),
+    "/manual/teachings-of-presidents-of-the-church-thomas-s-monson": ("thomas-s-monson", "Thomas S. Monson", "2020"),
+    "/manual/teachings-of-presidents-of-the-church-russell-m-nelson": ("russell-m-nelson", "Russell M. Nelson", "2023"),
 }
 PRESIDENTS = frozenset(slug for slug, _, _ in TEACHINGS.values())
 TEACHINGS_CHAPTER = re.compile(r"/(?:chapter-\d+(?:-[^/]*)?|\d+-[^/]+)$")  # chapter-10, chapter-1-learning-by-faith, 01-repentance

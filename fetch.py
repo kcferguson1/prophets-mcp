@@ -949,6 +949,26 @@ def teachings(seen: set[str]):
                         teachings_chapter(data["content"]["body"]))
 
 
+# Jesus the Christ: James E. Talmage's book, its preface and 42 chapters with his closing notes, credited to him for this
+# book alone. Dated 1915, its first printing, not by the "first ©" rule above: the Church's printing says only © 2006.
+JESUS_THE_CHRIST = "/manual/jesus-the-christ"
+JESUS_THE_CHRIST_PAGES = ("preface", *(f"chapter-{n}" for n in range(1, 43)))  # not its title page or index
+TALMAGE = "james-e-talmage"
+
+
+def jesus_the_christ(seen: set[str]):
+    """The preface and chapters of Jesus the Christ, each credited to James E. Talmage, read whole like Saints.
+    Yields (uri to mark seen, record or None)."""
+    for uri in (f"{JESUS_THE_CHRIST}/{p}" for p in JESUS_THE_CHRIST_PAGES):
+        if uri in seen:
+            continue
+        data = page(uri)
+        if not data:
+            continue
+        yield uri, ([TALMAGE], "James E. Talmage", "Jesus the Christ", " ".join(data["meta"]["title"].split()), "1915",
+                    f"{CHURCH}/study{uri}?lang=eng", read_talk(citation_lines(data["content"]["body"])[0]))
+
+
 BIBLE_DICTIONARY = "/scriptures/bd"
 BIBLE_DICTIONARY_DATE = "2025"  # its introduction: "© 2013, 2025", the year of its latest revision (#57)
 
@@ -1370,7 +1390,7 @@ def main():
         seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
         saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
         seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}
-        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me, teachings):
+        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me, teachings, jesus_the_christ):
             print(source.__name__.capitalize())
             try:
                 for uri, hit in source(seen):

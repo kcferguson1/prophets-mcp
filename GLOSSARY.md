@@ -7,11 +7,11 @@ Cited search over the words of Church leaders and over the standard works, so ev
 ### Talks
 
 **Talk**:
-One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, a chapter of Saints, an entry in the Bible Dictionary, or a Come, Follow Me lesson.
+One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, a chapter of Saints, an entry in the Bible Dictionary, a Come, Follow Me lesson, a Teachings of Presidents of the Church chapter, or a chapter of Jesus the Christ.
 _Avoid_: Article, speech, document (except when naming that specific kind)
 
 **Speaker**:
-A Church leader a talk is credited to, whether it was spoken or written; the Church itself, for a talk it published unsigned, such as a Gospel Topics essay or a chapter of Saints; or, for a popular BYU speech, the BYU faculty or staff member who gave it, for that speech alone; or, for a Teachings of Presidents of the Church chapter, the president whose teachings it gathers, for that book alone.
+A Church leader a talk is credited to, whether it was spoken or written; the Church itself, for a talk it published unsigned, such as a Gospel Topics essay or a chapter of Saints; or, for a popular BYU speech, the BYU faculty or staff member who gave it, for that speech alone; or, for a Teachings of Presidents of the Church chapter, the president whose teachings it gathers, for that book alone; or, for a chapter of Jesus the Christ, James E. Talmage, for that book alone, without joining the roster.
 _Avoid_: Author, leader
 
 **Roster**:
@@ -46,6 +46,10 @@ _Avoid_: Sunday School lesson, curriculum, Come Follow Me (without the comma, as
 One chapter of the Church's Teachings of Presidents of the Church book for one president of the Church, from Joseph Smith on; each chapter is a talk, dated by the year its book was published. It holds only the chapter's teachings section, the president's own words gathered from his talks and writings, each with a footnote to where it came from; the opening the Church wrote, its study questions, and chapters with no teachings section, such as a biography, are left out.
 _Avoid_: Teachings manual, priesthood and Relief Society lesson, the president's talk (it gathers many)
 
+**Jesus the Christ chapter**:
+One chapter of Jesus the Christ, James E. Talmage's book on the life and mission of the Savior, or its preface; each is a talk, credited to Talmage and dated 1915, the year the book first came out, not the year on the Church's current printing. It keeps the chapter's closing notes, which Talmage wrote and which often quote other writers; the title page and index are left out. It is an apostle's own words, with the same weight as his talks.
+_Avoid_: Talmage's talk, Jesus the Christ manual, Teachings chapter
+
 **Popular BYU speech**:
 One of the 50 speeches BYU Speeches listed as most viewed in December 2026, given by a Church leader or by someone on BYU's faculty or staff; guests from outside BYU are left out. The list is fixed: a speech that later climbs into the most viewed is not added.
 _Avoid_: Top speech, trending speech, most viewed (BYU's live ranking, which changes)
@@ -55,7 +59,7 @@ A talk credited to more than one speaker, shown with everyone's names and never 
 _Avoid_: Co-authored talk, panel
 
 **Source**:
-Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, or Teachings of Presidents of the Church.
+Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, Teachings of Presidents of the Church, or Jesus the Christ.
 _Avoid_: Publication, venue, type
 
 **Talk ID**:

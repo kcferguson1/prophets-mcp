@@ -368,7 +368,8 @@ def slugs_for(name, *others):  # with these speakers off the roster too
     with closing(connect(":memory:")) as db:
         db.executemany("INSERT INTO passages (speaker, name) VALUES (?, '')", [(s,) for s in others])
         return server.speaker_slugs(db, [name])
-assert slugs_for(fetch.CHURCH_NAME) == ["church"] and slugs_for(fetch.COUNCILS_NAME) == ["first-presidency-and-twelve"]
+assert slugs_for(fetch.CHURCH_NAME, "church") == ["church"]
+assert slugs_for(fetch.COUNCILS_NAME, "first-presidency-and-twelve") == ["first-presidency-and-twelve"]
 smiths = ("joseph-smith", "joseph-f-smith", "joseph-fielding-smith")
 assert slugs_for("Joseph Smith", *smiths) == ["joseph-smith"]  # a whole name beats longer names holding it
 assert "Closest: joseph-smith, joseph-f-smith, joseph-fielding-smith." in slugs_for("President Smith", *smiths)

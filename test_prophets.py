@@ -1798,13 +1798,19 @@ with contextlib.redirect_stderr(io.StringIO()):
     later = list(fetch.topics({f"{tq}/zion", f"{tq}/seeking-answers/03-be-patient", f"{tq}/becoming-like-god", f"{tq}/abuse",
                                f"{tq}/gone?empty-since-{time.strftime('%Y-%m')}", f"{tq}/gone-long?empty-since-2020-01"}))
 assert later == [(f"{tq}/gone-long", None)], later  # gone this month: still tried; gone for years: given an end
+with contextlib.redirect_stderr(io.StringIO()):
+    first = [u for u, _ in fetch.topics({f"{tq}/zion", f"{tq}/seeking-answers/03-be-patient", f"{tq}/becoming-like-god", f"{tq}/abuse", f"{tq}/gone-long"})]
+assert first == [f"{tq}/gone?empty-since-{time.strftime('%Y-%m')}"], first  # first found gone: the month is remembered
 fetch.get = real_get
 
 # 11: the update loop. A failing source leaves the week unchecked, so the next start tries again; a listing it read
 # that isn't recent is remembered.
 old_speech = "https://speeches.byu.edu/talks/gordon-b-hinckley/an-old-speech/"
+joint_url = "https://www.churchofjesuschrist.org/study/general-conference/1997/04/a-joint-talk?lang=eng"
 ran = []  # sources a full run reached
-fakes = dict(scriptures=lambda seen: iter(()), conference=lambda slug, done: iter(()),
+fakes = dict(scriptures=lambda seen: iter(()),
+             conference=lambda slug, done: iter([(["gordon-b-hinckley", "thomas-s-monson"], "Gordon B. Hinckley and Thomas S. Monson", "General Conference", "A Joint Talk", "1997-04", joint_url,
+                                                  fetch.Reading([("p1", "Two leaders gave this one talk together.")]))] if slug == "gordon-b-hinckley" and joint_url not in done else []),
              byu=lambda slug, done: iter([("BYU Speeches", "An Old Speech", "1995-01-10", old_speech, fetch.Reading([("p1", "A speech given long before 2000 about faith.")]))] if slug == "gordon-b-hinckley" and old_speech not in done else []),
              update_handbook=lambda con, contents=None: 0,
              conference_tocs=lambda seen: iter([("/general-conference/2020/04", None)]), magazines=lambda seen: iter(()),
@@ -1826,6 +1832,9 @@ assert not fetch.CHECKED.exists(), "a failed source must not mark the week check
 with closing(connect()) as mc:
     assert mc.execute("SELECT 1 FROM seen WHERE uri = '/general-conference/2020/04'").fetchone()
     assert mc.execute("SELECT 1 FROM seen WHERE uri = ?", (old_speech,)).fetchone() and not mc.execute("SELECT 1 FROM passages WHERE url = ?", (old_speech,)).fetchone()
+    assert {s for (s,) in mc.execute("SELECT speaker FROM passages WHERE url = ?", (joint_url,))} == {"gordon-b-hinckley", "thomas-s-monson"}  # #132: a joint talk is credited to everyone on it
+    mc.execute("DELETE FROM added WHERE url = ?", (joint_url,))  # so the runs below, in the same second, count nothing new
+    mc.commit()
 fetch.broadcasts = lambda seen: iter(())
 fetch.main()
 assert fetch.CHECKED.exists(), "a clean full run marks the week checked"

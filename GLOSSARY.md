@@ -15,7 +15,7 @@ A Church leader a talk is credited to, whether it was spoken or written; the Chu
 _Avoid_: Author, leader
 
 **Roster**:
-The leaders whose talks are collected from every source. Every talk they've given: the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. Talks from 2000 on: the apostles who served since 2000 and died before October 2021. General Conference talks from 1971 on, given while in the First Presidency or the Quorum of the Twelve: every apostle who died before October 2021, and for those who died before 2000 nothing else. Other speakers are collected only for their General Conference talks from April 2021 on and their BYU speeches.
+The leaders whose talks are collected by name. From every source: the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. From every source, 2000 on: the apostles who served since 2000 and died before October 2021. General Conference talks from 1971 on, given while in the First Presidency or the Quorum of the Twelve: every apostle who died before October 2021. Other speakers are collected only for their General Conference talks from April 2021 on and their BYU speeches.
 _Avoid_: Speaker list, core speakers
 
 **Conference speaker**:
@@ -43,7 +43,7 @@ One chapter of For the Strength of Youth: A Guide for Making Choices, credited t
 _Avoid_: For the Strength of Youth (alone, which names the magazine), standards pamphlet
 
 **Topics and Questions page**:
-One of the Church's short pages on a gospel topic, or on seeking answers to questions and helping others with theirs, credited to the Church itself and dated by the year the Church gives for it (in its citation line, or its page data when it has none). It is a study aid, like the Bible Dictionary, not an official statement of doctrine. Its study guides, and pages that only point elsewhere, such as to a Gospel Topics essay, are left out; read once.
+One of the Church's short pages on a gospel topic, or on seeking answers to questions and helping others with theirs, credited to the Church itself and dated by the year the Church gives for it. It is a study aid, like the Bible Dictionary, not an official statement of doctrine. Its study guides, and pages that only point elsewhere, such as to a Gospel Topics essay, are left out; read once.
 _Avoid_: Gospel Topics essay (a longer, separate kind), Gospel topic, scripture
 
 **Bible Dictionary**:

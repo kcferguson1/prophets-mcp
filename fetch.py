@@ -704,7 +704,7 @@ def conference(slug: str, done: set[str]):
         data = page(f"/general-conference/{path}")
         title = (data or {}).get("meta", {}).get("title", "")
         if data and title and not SKIP_TITLES.search(title):
-            who = credits(data) or ([slug], SPEAKERS[slug])  # no byline: their own page lists it
+            who = credits(data) or ([slug], SPEAKERS[slug])  # no byline of ours: their own page lists it
             if f"/general-conference/{path}" in COUNCIL_TALKS:
                 who = [COUNCILS_SLUG], COUNCILS_NAME
             yield *who, "General Conference", title, path[:7].replace("/", "-"), url, read_talk(data["content"]["body"])
@@ -1173,6 +1173,7 @@ def topics(seen: set[str]):
             if uri not in empty:
                 yield f"{uri}{EMPTY}{time.strftime('%Y-%m')}", None
             elif months(time.strftime("%Y-%m")) - months(empty[uri]) >= 2:
+                print(f"  ! nothing to read on {uri} for two months; not trying it again", file=sys.stderr)
                 yield uri, None
             continue
         talk = read_talk(citation_lines(data["content"]["body"])[0])

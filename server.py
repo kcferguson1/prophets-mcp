@@ -33,9 +33,9 @@ RRF_K = 60  # reciprocal rank fusion's usual constant: past the first few, ranks
 # Meaning matches less similar than this are noise: on the real index, nonsense ("zzz", "pizza toppings recipe")
 # peaks near 0.69, while real questions ("when prayers seem unanswered") start near 0.73.
 MIN_MEANING = 0.70
-# Set by the one rule for bars (#110): the highest that keeps every cross-reference related verses find with no bar;
-# the lowest found is 0.656 (uv run yardstick.py prints it again after any change).
-MIN_RELATED_VERSE = 0.65
+# #110's one rule gives no number here: 1 Nephi 3:7's must-finds are all cross-references, filtered out before related verses.
+# So MIN_MEANING's noise ceiling instead; it keeps 29 of the 31 cross-references related verses found in the guard's sample.
+MIN_RELATED_VERSE = MIN_MEANING
 MAX_RELATED_VERSES = 5  # #107
 MIN_WORDS = 8  # shorter paragraphs (headings, dates, "I am with you.") outrank real matches because BM25 favors short text
 FILLER = set(
@@ -695,21 +695,29 @@ def cross_references(con: sqlite3.Connection, url: str, verse: int) -> list[tupl
     if not con.execute("SELECT 1 FROM pages WHERE url = ?", (url,)).fetchone():
         return None
     links = con.execute(
-        "SELECT marker, to_url, to_verse FROM verse_links WHERE url = ? AND verse = ? AND kind = 'cross-ref' ORDER BY rowid", (url, verse)
+        "SELECT marker, to_url, to_verse, named FROM verse_links WHERE url = ? AND verse = ? AND kind = 'cross-ref' ORDER BY rowid", (url, verse)
     ).fetchall()
     words = dict(con.execute("SELECT marker, word FROM verse_footnotes WHERE url = ? AND verse = ? AND kind = 'cross-ref'", (url, verse)))
-    targets = {u for _, u, _ in links}
+    targets = {u for _, u, _, _ in links}
     names = {u: f"{b} {c}" for u, b, c in con.execute(
         f"SELECT DISTINCT url, book, chapter FROM verses WHERE url IN ({','.join('?' * len(targets))})", list(targets))} if targets else {}
-    grouped: dict[str, dict[tuple[str, bool], list[int]]] = {}  # marker -> (chapter, whole chapter) -> verses
-    for marker, to_url, to_verse in links:
-        grouped.setdefault(marker, {}).setdefault((to_url, to_verse is None), []).extend([] if to_verse is None else [to_verse])
+    grouped: dict[str, dict[tuple[str, bool], list[tuple[int, int]]]] = {}  # marker -> (chapter, whole chapter) -> (verse, named)
+    for marker, to_url, to_verse, named_verse in links:
+        grouped.setdefault(marker, {}).setdefault((to_url, to_verse is None), []).extend([] if to_verse is None else [(to_verse, named_verse)])
     notes = []
     for marker, chapters in grouped.items():
         refs = []
-        for (to_url, whole), verses in chapters.items():
+        for (to_url, whole), pairs in chapters.items():
             name = names.get(to_url, talk_id(to_url))  # every target's chapter is stored; its link is the fallback
-            refs.append((name, to_url) if whole else (f"{name}:{verse_runs(verses)}", anchored(to_url, f"p{min(verses)}")))
+            if whole:
+                refs.append((name, to_url))
+                continue
+            verses = sorted(v for v, _ in pairs)
+            focus = next((v for v, n in pairs if n), verses[0])  # the verse the Church names, else the first
+            span = verse_runs(verses)
+            # A range is written as the Church writes it, "17:15 (11–15)"; a list ("17:3, 50") or one verse as is.
+            shown = f"{focus} ({span})" if "–" in span and "," not in span else span
+            refs.append((f"{name}:{shown}", anchored(to_url, f"p{focus}")))
         notes.append((f"{verse}{marker}", words.get(marker), refs))
     return notes
 
@@ -727,18 +735,17 @@ def related_verses(con: sqlite3.Connection, url: str, verse: int, skip: set = fr
     q = vectors[where[0]].astype(np.float32) / 127
     # A float copy of a slice at a time, as closest() does; / 127 again undoes the stored vectors' scale.
     scores = np.concatenate([vectors[i:i + 8192].astype(np.float32) @ q for i in range(0, len(vectors), 8192)]) / 127
-    top = np.argpartition(-scores, min(limit + len(skip) + 3, len(scores) - 1))[:limit + len(skip) + 3]  # enough to survive every skip
+    # Ruled out before the cut, so a whole-chapter cross-reference (up to 176 verses) can't crowd out the rest
+    chapters = {u for u, _ in skip} | {url}
+    out = [r for r, u, v in con.execute(
+        f"SELECT rowid, url, CAST(verse AS INTEGER) FROM verses WHERE url IN ({','.join('?' * len(chapters))})", list(chapters))
+        if (u == url and abs(v - verse) <= 1) or (u, v) in skip or (u, None) in skip]
+    scores[np.isin(ids, out)] = -1
+    top = np.argpartition(-scores, min(limit, len(scores) - 1))[:limit]
     order = [int(i) for i in top[np.argsort(-scores[top])] if scores[i] >= bar]
     rows = {r[0]: r[1:] for r in con.execute(
-        f"SELECT rowid, ref, text, url, anchor, CAST(verse AS INTEGER) FROM verses WHERE rowid IN ({','.join('?' * len(order))})",
-        [int(ids[i]) for i in order])} if order else {}
-    found = []
-    for i in order:
-        ref, text, u, anchor, v = rows[int(ids[i])]
-        if (u == url and abs(v - verse) <= 1) or (u, v) in skip or (u, None) in skip:
-            continue
-        found.append((ref, text, anchored(u, anchor), float(scores[i])))
-    return found[:limit]
+        f"SELECT rowid, ref, text, url, anchor FROM verses WHERE rowid IN ({','.join('?' * len(order))})", [int(ids[i]) for i in order])}
+    return [(*rows[int(ids[i])][:2], anchored(*rows[int(ids[i])][2:]), float(scores[i])) for i in order]
 
 
 def verse_parallels(con: sqlite3.Connection, reference: str) -> str:
@@ -767,7 +774,8 @@ def verse_parallels(con: sqlite3.Connection, reference: str) -> str:
                            for marker, word, refs in notes)
     skip = {(u, v) for u, v in con.execute("SELECT to_url, to_verse FROM verse_links WHERE url = ? AND verse = ? AND kind = 'cross-ref'", (url, first))}
     found = related_verses(con, url, first, skip)
-    out.append("## Related verses (machine-found by meaning, not the Church's; never a cross-reference or a next-door verse)")
+    out.append("## Related verses (machine-found by meaning, not the Church's; never a cross-reference or a next-door verse). Many match "
+               "on wording alone: read each, use only one that teaches the same truth, and present it never as the Church's link")
     if found is None:
         out[-1] += "\nMeanings aren't ready yet (the next update fills them in), so related verses can't be found now."
     elif not found:

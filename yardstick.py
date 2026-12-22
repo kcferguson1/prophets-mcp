@@ -31,7 +31,7 @@ from datetime import date, timedelta
 
 import evals
 from fetch import CALLINGS, DB, book_key
-from server import MIN_RELATED_VERSE, related_verses, search_passages, search_verses, talk_id, talk_link, verse_parallels
+from server import related_verses, search_passages, search_verses, talk_id, talk_link, verse_parallels
 
 GUARD_EVERY = 200  # the guard asks about every 200th verse with cross-references: 94 verses, a few seconds
 
@@ -199,12 +199,13 @@ def searched(con: sqlite3.Connection, question: str, cites: str | None, depth: i
 
 
 def parallels(text: str) -> tuple[list[str], list[str]]:
-    """related's answer for a verse as (each verse its cross-references link, its related verses); "1 Kings 17:11–13"
+    """related's answer for a verse as (each verse its cross-references link, its related verses); "1 Kings 17:13 (11–13)"
     is three verses, "1 Nephi 17:3, 50" two, and a whole chapter stays "Alma 32"."""
     links, _, close = text.partition("## Related verses")
     verses = []
     for ref in re.findall(r"\[([^\]]+)\]\(", links):
         chapter, _, nums = ref.partition(":")
+        nums = nums.split("(")[-1].rstrip(")")  # "15 (11–15)": the range in brackets is every verse to read
         spans = [[int(n) for n in run.split("–")] for run in nums.split(", ")] if nums else []
         verses += [f"{chapter}:{v}" for span in spans for v in range(span[0], span[-1] + 1)] or [ref]
     return verses, re.findall(r"^### \[(.+?)\]", close, re.M)
@@ -212,24 +213,21 @@ def parallels(text: str) -> tuple[list[str], list[str]]:
 
 def guard(con: sqlite3.Connection, every: int = GUARD_EVERY) -> str:
     """The related-verse guard (#125): how often a verse's related verses, before its cross-references are filtered out,
-    include one of them. "Must not get worse", never a target. Also the bar the one rule for bars (#110) gives: the
-    highest that keeps every cross-reference found with no bar."""
-    asked, hit, lowest = 0, 0, 1.0
+    include one of them. "Must not get worse", never a target."""
+    # Recorded 2026-12-22 with the 0.70 bar: 21 of 94 verses (22%). Later changes compare with this.
+    asked, hit = 0, 0
     for url, verse in con.execute("SELECT DISTINCT url, verse FROM verse_links WHERE kind = 'cross-ref' ORDER BY url, verse").fetchall()[::every]:
-        found = related_verses(con, url, verse, bar=0)
+        found = related_verses(con, url, verse)
         if found is None:
             continue
         linked_to = set(con.execute("SELECT to_url, to_verse FROM verse_links WHERE url = ? AND verse = ? AND kind = 'cross-ref'", (url, verse)))
-        scores = [s for _, _, link, s in found
-                  if (link.split("&id=")[0], int(link.split("#p")[1])) in linked_to or (link.split("&id=")[0], None) in linked_to]
         asked += 1
-        hit += any(s >= MIN_RELATED_VERSE for s in scores)
-        lowest = min([lowest, *scores])
+        hit += any((link.split("&id=")[0], int(link.split("#p")[1])) in linked_to or (link.split("&id=")[0], None) in linked_to
+                   for _, _, link, _ in found)
     if not asked:
         return "Related-verse guard: no verse has both cross-references and meanings yet."
     return (f"Related-verse guard (must not get worse): {hit} of {asked} verses with cross-references ({hit / asked:.0%}) have one among "
-            f"their related verses before those are filtered out. The one rule's bar: {int(lowest * 100) / 100:.2f}, under the lowest "
-            f"cross-reference found ({lowest:.3f}); in use: {MIN_RELATED_VERSE:.2f}.")
+            f"their related verses before those are filtered out.")
 
 
 def linked(text: str) -> list[tuple[str, str]]:

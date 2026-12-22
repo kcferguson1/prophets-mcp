@@ -768,15 +768,28 @@ vp.executemany("INSERT INTO verse_links VALUES (?,?,?,?,?,?,?)", [(ne3, 7, "a", 
     (ne3, 7, "c", "trn", ether12, 6, True)])  # a Hebrew note's link isn't a cross-reference
 parallels = server.verse_parallels(vp, "1 Nephi 3:7")
 assert parallels.startswith("# Gospel parallels to 1 Nephi 3:7\n"), parallels
-assert (f"## Cross-references (the Church's, from this verse's footnotes)\n- 7a, on “will”: [1 Kings 17:11–15]({kgs17}&id=p11#p11)\n"
+# the Church's own form: the verse it names, then the range to read, linked at the named verse; a list stays a list
+assert (f"## Cross-references (the Church's, from this verse's footnotes)\n- 7a, on “will”: [1 Kings 17:15 (11–15)]({kgs17}&id=p15#p15)\n"
         f"- 7c, on “prepare”: [1 Nephi 17:3, 50]({ne17}&id=p3#p3) · [Alma 32]({alma32})\n") in parallels, parallels
 related_part = parallels.split("## Related verses")[1]
 assert re.findall(r"\[(.+?)\]", related_part) == ["1 Nephi 3:15", "Ether 12:6"], related_part  # not 3:6, 3:8, 17:3, Alma 32:21 or Genesis 1:1
+assert "use only one that teaches the same truth" in related_part.split("\n")[0] and "never as the Church's" in related_part.split("\n")[0]
 assert "Text of Ether 12:6." in related_part and parallels.index("## Cross-references") < parallels.index("## Related verses")
 assert [r[0] for r in server.related_verses(vp, ne3, 7, bar=0)][:3] == ["Alma 32:21", "1 Nephi 17:3", "1 Nephi 3:15"]  # unfiltered, for the guard
 vp.execute("DELETE FROM meanings WHERE tbl = 'verses' AND id IN (SELECT rowid FROM verses WHERE ref IN ('1 Nephi 3:15', 'Ether 12:6'))")
 server._meanings.clear()
 assert "None is close enough in meaning" in server.verse_parallels(vp, "1 Nephi 3:7")
+# A whole-chapter cross-reference skips a whole chapter of close verses: the related verses past them are still found
+wide = connect(":memory:")
+alma1, alma2, ether1 = (f"{S}/bofm/{p}?lang=eng" for p in ("alma/1", "alma/2", "ether/1"))
+for ref, url, v, cos in [("Alma 1:1", alma1, 1, 1.0), ("Ether 1:1", ether1, 1, 0.9)] + [(f"Alma 2:{n}", alma2, n, 0.99) for n in range(1, 31)]:
+    wide.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", (ref, "x", "V", ref.split(" ")[0], int(ref.split(" ")[1].split(":")[0]), v, url, f"p{v}"))
+    wide.execute("INSERT INTO meanings VALUES ('verses', last_insert_rowid(), ?)", (meaning(cos),))
+wide.execute("INSERT INTO pages VALUES (?, ?)", (alma1, b""))
+wide.execute("INSERT INTO verse_links VALUES (?, 1, 'a', 'cross-ref', ?, NULL, 0)", (alma1, alma2))
+server._meanings.clear()
+assert "[Ether 1:1]" in server.verse_parallels(wide, "Alma 1:1"), server.verse_parallels(wide, "Alma 1:1")
+server._meanings.clear()
 assert "Give one verse" in server.verse_parallels(vp, "1 Kings 17:11-13") and "No book called" in server.verse_parallels(vp, "Hezekiah 1:1")
 server._meanings.clear()
 
@@ -1684,7 +1697,7 @@ def yardstick_checks():
     assert yardstick.parallels("Give one verse") == ([], [])
     # The guard (#125): before cross-references are filtered out, how often related verses include one, and the one rule's bar
     assert yardstick.guard(vp, every=1) == ("Related-verse guard (must not get worse): 1 of 1 verses with cross-references (100%) have one among "
-                                            "their related verses before those are filtered out. The one rule's bar: 0.50, under the lowest cross-reference found (0.504); in use: 0.65."), yardstick.guard(vp, every=1)
+                                            "their related verses before those are filtered out."), yardstick.guard(vp, every=1)
     # Blind comparison: the page never says which answer is newer, the choice is recorded by run, and unanswered questions are left out
     def saved_as(name, word):
         p = runs / name

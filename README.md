@@ -138,6 +138,7 @@ Just ask your AI app, the way you'd ask a person:
 - *"What were the main themes of the October 2026 general conference?"*
 - *"What does Moroni 10:4-5 say, and which talks cite it?"*
 - *"Which Book of Mormon verses talk about charity?"*
+- *"What other scriptures teach the same thing as 1 Nephi 3:7?"*
 - *"What does the General Handbook say about ministering?"*
 - *"What does the Bible Dictionary say about faith?"*
 - *"What's this week's Come, Follow Me lesson about?"*
@@ -204,7 +205,7 @@ The server gives your AI app these tools. You don't call them yourself; the app 
 | Tool | What it does |
 |---|---|
 | `search` | Finds paragraphs about a topic. Can narrow to certain speakers (by name or slug), dates or sources, or to paragraphs that cite one verse. |
-| `related` | Takes one paragraph and finds up to 6 paragraphs in other talks that say much the same thing. |
+| `related` | Takes one paragraph and finds up to 6 paragraphs in other talks that say much the same thing. Or takes one verse, like `1 Nephi 3:7`, and gives two kinds of gospel parallel (verses that teach the same truth), each labelled. First come **cross-references**: every verse the Church links in that verse's footnotes, never cut short. Then come up to 5 **related verses**: verses the computer finds close in meaning, shown only when they are close enough and are not already a cross-reference or the verse just before or after. If your library doesn't have the footnotes yet, it says they come with the next weekly update. |
 | `get_talk` | Reads a whole talk, paragraph by paragraph (¶1, ¶2…), with its footnotes. Can read parts of several talks at once: `general-conference/2026/04/15gilbert 3-6; general-conference/2025/10/47eyring 10-12`. One call gives about 5,000 words at most. |
 | `list_talks` | Lists talks by speaker (name or slug) or date. With a conference's month, lists its talks in the order given. |
 | `list_speakers` | Lists every speaker, with their calling, their slug and how many talks they have. |
@@ -515,7 +516,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 | `uv run test_prophets.py` | Runs the self-check, including a re-read of every saved page. |
 | `uv run evals.py [n ...]` | Asks Claude Code 15 gospel questions (or the numbers given) with only this server, and checks each answer against the answer rules: exact quotes, credit lines, the number of quotes and the length for the answer's size, and no opening disclaimer. It shows every answer's length in words. An ordinary answer fails past 900 words; a deep one has no limit. Writes `evals-report-<time>.md`. It leaves out your own Claude settings and plugins, so they can't change the answers. Uses your Claude plan, about 200,000 tokens a question (mostly the same text read again), so run it after changing the answer rules, not every day. |
 | `uv run evals.py --grade <n> <file>` | Checks an answer you saved from another app, such as Muse, by the same answer rules, without asking Claude, so it costs nothing. Give a question number from the list, or your own question in quotes (checked as an ordinary one). A plain-text copy works too: a paragraph with a credit line (—) under it counts as a quote. |
-| `uv run yardstick.py` | The yardstick: checks where search puts each of the 65 must-finds (passages and verses a good search has to surface) for 13 study questions. No Claude call; takes about 10 seconds. |
+| `uv run yardstick.py` | The yardstick: checks where search puts each of the 65 must-finds (passages and verses a good search has to surface) for 13 study questions. Then the related-verse guard: how often the computer's related verses for a sample of 94 verses include one of the Church's cross-references, a number that must not get worse after a change. No Claude call; takes about 25 seconds. |
 | `uv run yardstick.py --ask [job ...]` | Asks Claude all 25 yardstick questions and 3 simple ones (one fact, verse or quote), or only the jobs named: 1 to 5 for that study job's five, `simple` for the simple three. The simple three are scored apart, so the 25's scores still compare with older runs. Gives each answer's length and counts the must-find talks it uses and the ones it only lists under "More on this". Grades the 12 questions whose right answer moves with the calendar, such as this week's lesson, and records each answer's tool calls, text and seconds. Saves it all in `yardstick-runs/`, which stays on your computer. A full run is about 5 million tokens, so keep it for milestones. |
 | `uv run yardstick.py --rescore <run>` | Grades a saved run again by today's checks, without asking Claude, so two runs can be compared on the same rules. Saves it beside the old one as `<run>-rescored.json` and `.md`. |
 | `uv run yardstick.py --compare <old> <new> [job ...]` | Opens two saved runs' answers side by side without saying which is which, asks you which is better, and records your choices. |

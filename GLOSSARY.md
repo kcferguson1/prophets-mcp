@@ -7,7 +7,7 @@ Cited search over the words of Church leaders and over the standard works, so ev
 ### Talks
 
 **Talk**:
-One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, a chapter of Saints, an entry in the Bible Dictionary, a Come, Follow Me lesson, a Teachings of Presidents of the Church chapter, a chapter of Jesus the Christ, or a proclamation.
+One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, a chapter of Saints, a chapter of the General Handbook, Preach My Gospel or the For the Strength of Youth guide, an entry in the Bible Dictionary, a Topics and Questions page, a Come, Follow Me lesson, a Teachings of Presidents of the Church chapter, a chapter of Jesus the Christ, or a proclamation.
 _Avoid_: Article, speech, document (except when naming that specific kind)
 
 **Speaker**:
@@ -15,7 +15,7 @@ A Church leader a talk is credited to, whether it was spoken or written; the Chu
 _Avoid_: Author, leader
 
 **Roster**:
-The leaders whose talks are collected from every source. Every talk they've given: the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. Talks from 2000 on: the apostles who served since 2000 and died before October 2021. Other speakers are collected only for their General Conference talks from April 2021 on and their BYU speeches.
+The leaders whose talks are collected by name. From every source: the First Presidency, the Quorum of the Twelve Apostles, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. From every source, 2000 on: the apostles who served since 2000 and died before October 2021. General Conference talks from 1971 on, given while in the First Presidency or the Quorum of the Twelve: every apostle who died before October 2021. Other speakers are collected only for their General Conference talks from April 2021 on and their BYU speeches.
 _Avoid_: Speaker list, core speakers
 
 **Conference speaker**:
@@ -24,7 +24,7 @@ _Avoid_: General Authority, everyone
 
 **Gospel Topics essay**:
 One of the Church's unsigned essays on questions of doctrine and history, such as Race and the Priesthood, credited to the Church itself and dated by when it was first published.
-_Avoid_: Gospel topic (a shorter, separate kind of page), article
+_Avoid_: Gospel topic or Topics and Questions page (a shorter, separate kind of page), article
 
 **Saints**:
 The Church's four-volume narrative history of the Church; each chapter is a talk, credited to the Church itself and dated by when its volume was first published.
@@ -33,6 +33,18 @@ _Avoid_: Saints as a name for Church members (say Latter-day Saints or members),
 **General Handbook**:
 The Church's handbook of instructions for leaders and members, chapter by chapter; each chapter is a talk, credited to the Church itself. Unlike talks, it changes, so the collection keeps each chapter's current wording and drops chapters no longer in it.
 _Avoid_: Handbook 1, Handbook 2 (its former volumes), policy manual
+
+**Preach My Gospel chapter**:
+One chapter of Preach My Gospel (2023), the Church's guide for missionaries, or one of its lessons; each is a talk, credited to the Church itself. Like the General Handbook it can change, so the collection keeps each chapter's current wording, dated by the month that wording was first collected.
+_Avoid_: Missionary manual, missionary lesson (a lesson is one part of chapter 3)
+
+**For the Strength of Youth guide chapter**:
+One chapter of For the Strength of Youth: A Guide for Making Choices, credited to the Church itself and kept current like the General Handbook; its index, a list of topic words, is left out. Not the For the Strength of Youth magazine, a source of its own.
+_Avoid_: For the Strength of Youth (alone, which names the magazine), standards pamphlet
+
+**Topics and Questions page**:
+One of the Church's short pages on a gospel topic, or on seeking answers to questions and helping others with theirs, credited to the Church itself and dated by the year the Church gives for it. It is a study aid, like the Bible Dictionary, not an official statement of doctrine. Its study guides, and pages that only point elsewhere, such as to a Gospel Topics essay, are left out; read once.
+_Avoid_: Gospel Topics essay (a longer, separate kind), Gospel topic, scripture
 
 **Bible Dictionary**:
 The Church's dictionary of Bible topics in the study helps of its scriptures, entry by entry; each entry is a talk, credited to the Church itself, whatever its length, and dated 2025, the year of its latest revision. It is a study aid, not scripture and not an official statement of doctrine.
@@ -51,7 +63,7 @@ One chapter of Jesus the Christ, James E. Talmage's book on the life and mission
 _Avoid_: Talmage's talk, Jesus the Christ manual, Teachings chapter
 
 **Proclamation**:
-One of the formal statements the First Presidency and the Quorum of the Twelve Apostles issued together and the Church keeps beside the scriptures: The Family: A Proclamation to the World (1995), The Living Christ: The Testimony of the Apostles (2000), and The Restoration of the Fulness of the Gospel of Jesus Christ: A Bicentennial Proclamation to the World (2020). The Living Christ calls itself a testimony, not a proclamation, but the Church groups it with the other two. Each is a talk, credited to the two councils together as one speaker, never to the Church or to each signer, and dated the day it was first given. It holds only their words, not the Church's note on who read it aloud and where.
+One of the formal statements the First Presidency and the Quorum of the Twelve Apostles issued together and the Church keeps beside the scriptures: The Family: A Proclamation to the World (1995), The Living Christ: The Testimony of the Apostles (2000), and The Restoration of the Fulness of the Gospel of Jesus Christ: A Bicentennial Proclamation to the World (2020). The Living Christ calls itself a testimony, not a proclamation, but the Church groups it with the other two. Each is a talk, credited to the two councils together as one speaker, never to the Church or to each signer, and dated the day it was first given. It holds only their words, not the Church's note on who read it aloud and where. The 1980 proclamation for the Church's 150th anniversary, read in General Conference, is credited to the two councils the same way but kept as a General Conference talk.
 _Avoid_: Declaration (Official Declarations 1 and 2 are scripture), the Church's proclamation, President Hinckley's or President Nelson's proclamation (each read one aloud; all signed it)
 
 **Popular BYU speech**:
@@ -63,7 +75,7 @@ A talk credited to more than one speaker, shown with everyone's names and never 
 _Avoid_: Co-authored talk, panel
 
 **Source**:
-Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, Teachings of Presidents of the Church, Jesus the Christ, or Proclamations.
+Where a talk was given or published: General Conference, BYU Speeches, Church broadcast, Liahona, Ensign, New Era, For the Strength of Youth, Gospel Topics Essays, Saints, General Handbook, Preach My Gospel, For the Strength of Youth guide, Bible Dictionary, Topics and Questions, Come, Follow Me, Teachings of Presidents of the Church, Jesus the Christ, or Proclamations.
 _Avoid_: Publication, venue, type
 
 **Talk ID**:

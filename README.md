@@ -4,14 +4,14 @@
 
 **Let your AI app look up what Church leaders really said, word for word, with a link to every quote.**
 
-It holds talks, speeches and articles by the prophets, apostles and other leaders of The Church of Jesus Christ of Latter-day Saints, plus the scriptures, Saints, the Gospel Topics essays, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals, the Teachings of Presidents of the Church books, Jesus the Christ and the proclamations of the First Presidency and the Twelve.<br>
+It holds talks, speeches and articles by the prophets, apostles and other leaders of The Church of Jesus Christ of Latter-day Saints, plus the scriptures, Saints, the Gospel Topics essays, the General Handbook, Preach My Gospel, the For the Strength of Youth guide, the Bible Dictionary, Topics and Questions, the Come, Follow Me manuals, the Teachings of Presidents of the Church books, Jesus the Christ and the proclamations of the First Presidency and the Twelve.<br>
 It works with Claude, Cursor and Codex.
 
 [Get started](#get-started) · [Ask it things](#ask-it-things) · [What's inside](#whats-inside) · [Tools](#tools) · [How it works](#how-it-works) · [FAQ](#faq) · [Who's included](#whos-included)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f6feb.svg)](LICENSE)
-[![Speakers](https://img.shields.io/badge/speakers-229-202020.svg)](#whos-included)
-[![Talks](https://img.shields.io/badge/talks%20%26%20articles-5%2C297-202020.svg)](#whats-inside)
+[![Speakers](https://img.shields.io/badge/speakers-237-202020.svg)](#whos-included)
+[![Talks](https://img.shields.io/badge/talks%20%26%20articles-6%2C560-202020.svg)](#whats-inside)
 [![Self-check](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml)
 [![MCP](https://img.shields.io/badge/MCP-stdio-4a4a4a.svg)](https://modelcontextprotocol.io)
 
@@ -65,7 +65,7 @@ Do this **before** Step 4. When the server starts for the first time, it makes a
 
 #### Option A: Download the ready-made library (fastest, a few minutes) ⭐
 
-The whole library, already built: about 183 MB to download.
+The whole library, already built: about 201 MB to download.
 
 1. **Ask for access.** [Fill in the access request](https://github.com/kcferguson1/prophets-mcp/issues/new?template=access-request.yml) while signed in to the GitHub account you'll use. You agree to keep the copy to your own personal, noncommercial use. You're approved automatically, read-only, in a minute or two.
 2. **Accept the invitation.** GitHub emails you an invitation. Accept it within 7 days.
@@ -141,6 +141,7 @@ Just ask your AI app, the way you'd ask a person:
 - *"What other scriptures teach the same thing as 1 Nephi 3:7?"*
 - *"What does the General Handbook say about ministering?"*
 - *"What does the Bible Dictionary say about faith?"*
+- *"What does Preach My Gospel teach about the Restoration?"*
 - *"What's this week's Come, Follow Me lesson about?"*
 - *"What's new in the prophets MCP?"*
 
@@ -169,7 +170,7 @@ On the computer that has it:
 uv run fetch.py --snapshot
 ```
 
-This uploads a compressed copy (about 183 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
+This uploads a compressed copy (about 201 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
 
 The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never in this public one. To use a different repo, set `PROPHETS_DATA_REPO`.
 
@@ -177,24 +178,27 @@ The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never i
 
 | What | How many | Notes |
 |---|---|---|
-| General Conference talks | 1,447 | The roster's talks from every year, plus every speaker's talks since April 2021 |
+| General Conference talks | 2,461 | The roster's talks from every year, every talk by the First Presidency and the Twelve since 1971, and every speaker's talks since April 2021 |
 | Bible Dictionary entries | 1,275 | A study aid, not scripture or official doctrine |
 | Ensign articles | 513 | 1971–2020 |
 | Teachings of Presidents of the Church chapters | 483 | One book for each Church president, Joseph Smith through Russell M. Nelson; their teachings only |
 | New Era articles | 379 | 1971–2020 |
 | BYU speeches | 353 | Devotionals and forums |
 | Come, Follow Me lessons and pages | 260 | The 2024–2027 manuals, one item per week's lesson |
+| Topics and Questions pages | 214 | Short study pages on gospel topics; a study aid, not official doctrine |
 | Saints chapters | 168 | The Church's four-volume history |
 | Liahona articles | 121 | 2021 on |
 | Church broadcasts | 104 | Devotionals and other broadcasts |
 | For the Strength of Youth articles | 95 | 2021 on |
 | Jesus the Christ chapters | 43 | James E. Talmage's 1915 book about the Savior: its preface and 42 chapters |
 | General Handbook chapters | 39 | Kept current: changed chapters are replaced |
+| Preach My Gospel chapters | 20 | The 2023 missionary guide, kept current like the Handbook |
+| For the Strength of Youth guide chapters | 15 | The guide for youth, kept current like the Handbook |
 | Gospel Topics essays | 14 | The Church's essays on doctrine and history |
 | Proclamations | 3 | The Family (1995), The Living Christ (2000) and the Restoration (2020) |
-| **Total** | **5,297** | |
+| **Total** | **6,560** | |
 | Scripture verses | 42,033 | All the standard works |
-| Citations | 148,688 | Places where a paragraph points to a verse |
+| Citations | 173,829 | Places where a paragraph points to a verse |
 | Verse footnotes | 47,192 | The Church's lettered notes on the words of 25,615 verses |
 | Links between verses | 46,559 | Places where a verse footnote points to another verse |
 
@@ -222,7 +226,7 @@ A one-speaker server (`--speaker`) has `search`, `list_talks`, `whats_new`, `get
 - **Speakers:** a name (`Dallin H. Oaks`, `President Oaks`) or a slug (`dallin-h-oaks`). If a name could mean more than one person, you get up to five close matches to pick from.
 - **Exact words:** put a phrase in double quotes: `"faith in Jesus Christ" repentance`. Capitals, punctuation and accents don't matter.
 - **Dates:** `from_date` and `to_date` take `2015`, `2015-04` or `2015-04-12`. Both ends are included.
-- **Sources:** `sources` takes any of these: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ; Proclamations. (They're split by semicolons here because one name has a comma.)
+- **Sources:** `sources` takes any of these: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Preach My Gospel; For the Strength of Youth guide; Bible Dictionary; Topics and Questions; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ; Proclamations. (They're split by semicolons here because one name has a comma.)
 - **Verses:** `cites` takes one reference (`Moroni 10:4`, `Moroni 10:3-5`, or `Alma 32` for a whole chapter). It keeps only paragraphs that cite it, each with a `Cites:` line saying where.
 
 **What a search result looks like:**
@@ -242,7 +246,7 @@ The `Credit:` line is ready-made (speaker, title, source, month and year, link),
 
 1. The First Presidency and the Quorum of the Twelve, and past Presidents of the Church in their Teachings books (living leaders first, then those who have died)
 2. Other Church leaders
-3. BYU faculty and staff, and the Church's own publications (the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me)
+3. BYU faculty and staff, and the Church's own publications (the Gospel Topics essays, Saints, the General Handbook, Preach My Gospel, the For the Strength of Youth guide, the Bible Dictionary, Topics and Questions and Come, Follow Me)
 
 ## How it works
 
@@ -320,11 +324,14 @@ That leader has passed away. It's there so an answer can lead with what living l
 **Is the Bible Dictionary scripture?**
 No. Its own introduction says it "is not intended as an official statement of Church doctrine." Answers treat it as a study aid.
 
+**Are the Topics and Questions pages doctrine?**
+No. They are short study pages the Church wrote about gospel topics. Answers treat them as a study aid, like the Bible Dictionary.
+
 **Is Come, Follow Me doctrine?**
 It's a study guide. It points you to the scriptures and the prophets, so answers treat it that way and quote those for doctrine.
 
 **Why aren't older talks by Seventies included?**
-Older talks are kept to the roster (see [Who's included](#whos-included)). From April 2021 on, every conference talk is included, so you can ask about a whole conference.
+Older talks are kept to the roster (see [Who's included](#whos-included)). That includes every conference talk by the First Presidency and the Twelve back to 1971. From April 2021 on, every conference talk is included, so you can ask about a whole conference.
 
 **Can I use it on my phone?**
 Yes, with some setup, if your phone app can join a private network you make with Tailscale (a free app that links your own devices). The library stays on your computer, which has to be awake. Muse, Meta's AI app, works this way: see [Using it from Muse](#using-it-from-muse).
@@ -336,7 +343,7 @@ The server only talks to the Church and BYU websites (to download talks), GitHub
 No. It's unofficial. The talks belong to the Church and BYU. Their terms allow personal, noncommercial use, which is why everything stays on your own computer.
 
 **How much space does it take?**
-The library is about 445 MB, and the meaning model is 64 MB more. The ready-made download is about 183 MB, because it's compressed.
+The library is about 530 MB, and the meaning model is 64 MB more. The ready-made download is about 201 MB, because it's compressed.
 
 **Something looks wrong. What do I do?**
 Run `uv run test_prophets.py`. It checks the whole setup, including re-reading every saved page. Then look at `prophets-update.log`.
@@ -345,7 +352,7 @@ Run `uv run test_prophets.py`. It checks the whole setup, including re-reading e
 
 A **slug** is the short name you use to pick a speaker, like `dallin-h-oaks`.
 
-The **roster** is the leaders whose talks are collected from every source: the First Presidency, the Quorum of the Twelve, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies. The apostles who served since 2000 are included from 2000 on.
+The **roster** is the leaders whose talks are collected by name: the First Presidency, the Quorum of the Twelve, apostles who died since October 2021, and the Relief Society, Young Women and Primary general presidencies, from every source. Apostles who died before October 2021 are included for their General Conference talks from 1971 on, given while they were in the First Presidency or the Twelve. Those who served since 2000 are included from 2000 on for their other talks too.
 
 ### Prophets and apostles
 
@@ -372,24 +379,47 @@ The **roster** is the leaders whose talks are collected from every source: the F
 
 Roster as of March 2026, plus apostles who died since October 2021. Counts include talks given before each speaker became an apostle. A joint talk counts for everyone who spoke. **Passages** are the paragraphs search can return.
 
-### Apostles who served since 2000
+### Apostles who died before October 2021
 
-Their talks from 2000 on, from every source, including the First Presidency Messages in the Ensign and Liahona. Callings are as the Church Newsroom reported them.
+Every General Conference talk they gave from 1971 on (the start of the Church's online archive) while they were in the First Presidency or the Quorum of the Twelve. Talks they gave before that call, such as an Assistant to the Twelve's, aren't included. Callings are as the Church Newsroom reported them; for those who died before 2000, the calling printed on their last conference talk. "Called" is the year each joined the Twelve or the First Presidency.
 
-| Speaker | Slug | Calling | Conference talks | BYU speeches | Other talks & articles | Passages |
-|---|---|---|---|---|---|---|
-| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) | 69 | 4 | 83 | 5,684 |
-| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) | 107 | 8 | 123 | 9,026 |
-| James E. Faust | `james-e-faust` | Second Counselor in the First Presidency (died 2007) | 36 | 3 | 33 | 2,457 |
-| Boyd K. Packer | `boyd-k-packer` | President of the Quorum of the Twelve Apostles (died 2015) | 31 | 5 | 32 | 3,827 |
-| L. Tom Perry | `l-tom-perry` | Quorum of the Twelve Apostles (died 2015) | 31 | 6 | 22 | 2,297 |
-| Richard G. Scott | `richard-g-scott` | Quorum of the Twelve Apostles (died 2015) | 30 | 8 | 17 | 1,716 |
-| Robert D. Hales | `robert-d-hales` | Quorum of the Twelve Apostles (died 2017) | 33 | 5 | 35 | 2,595 |
-| Joseph B. Wirthlin | `joseph-b-wirthlin` | Quorum of the Twelve Apostles (died 2008) | 18 | 4 | 17 | 2,127 |
-| Neal A. Maxwell | `neal-a-maxwell` | Quorum of the Twelve Apostles (died 2004) | 9 | 3 | 8 | 869 |
-| David B. Haight | `david-b-haight` | Quorum of the Twelve Apostles (died 2004) | 7 | 1 | 6 | 464 |
+**Served since 2000.** Their other talks from 2000 on are collected too, from every source, including the First Presidency Messages in the Ensign and Liahona.
 
-Elder Maxwell's count also includes two of his popular BYU speeches from the 1970s.
+| Speaker | Slug | Calling | Called | Conference talks | BYU speeches | Other talks & articles | Passages |
+|---|---|---|---|---|---|---|---|
+| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) | 1961 | 211 | 4 | 83 | 11,322 |
+| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) | 1963 | 210 | 8 | 123 | 14,494 |
+| James E. Faust | `james-e-faust` | Second Counselor in the First Presidency (died 2007) | 1978 | 92 | 3 | 33 | 4,419 |
+| Boyd K. Packer | `boyd-k-packer` | President of the Quorum of the Twelve Apostles (died 2015) | 1970 | 90 | 5 | 32 | 7,647 |
+| L. Tom Perry | `l-tom-perry` | Quorum of the Twelve Apostles (died 2015) | 1974 | 84 | 6 | 22 | 4,248 |
+| Richard G. Scott | `richard-g-scott` | Quorum of the Twelve Apostles (died 2015) | 1988 | 53 | 8 | 17 | 2,477 |
+| Robert D. Hales | `robert-d-hales` | Quorum of the Twelve Apostles (died 2017) | 1994 | 44 | 5 | 35 | 3,078 |
+| Joseph B. Wirthlin | `joseph-b-wirthlin` | Quorum of the Twelve Apostles (died 2008) | 1986 | 45 | 4 | 17 | 3,126 |
+| Neal A. Maxwell | `neal-a-maxwell` | Quorum of the Twelve Apostles (died 2004) | 1981 | 46 | 3 | 8 | 2,461 |
+| David B. Haight | `david-b-haight` | Quorum of the Twelve Apostles (died 2004) | 1976 | 52 | 1 | 6 | 2,420 |
+
+Elder Maxwell's count also includes two of his popular BYU speeches from the 1970s. "Other talks" includes the Teachings of Presidents of the Church chapters for Presidents Hinckley and Monson.
+
+**Died before 2000.** Only their conference talks, plus a president's Teachings of Presidents of the Church book (counted under "Other talks").
+
+| Speaker | Slug | Calling | Called | Conference talks | BYU speeches | Other talks & articles | Passages |
+|---|---|---|---|---|---|---|---|
+| Joseph Fielding Smith | `joseph-fielding-smith` | 10th President of the Church (died 1972) | 1910 | 9 | 0 | 26 | 1,094 |
+| Harold B. Lee | `harold-b-lee` | 11th President of the Church (died 1973) | 1941 | 16 | 0 | 24 | 1,654 |
+| Spencer W. Kimball | `spencer-w-kimball` | 12th President of the Church (died 1985) | 1943 | 74 | 0 | 24 | 4,547 |
+| Ezra Taft Benson | `ezra-taft-benson` | 13th President of the Church (died 1994) | 1943 | 62 | 0 | 24 | 4,227 |
+| Howard W. Hunter | `howard-w-hunter` | 14th President of the Church (died 1995) | 1959 | 51 | 0 | 24 | 2,488 |
+| N. Eldon Tanner | `n-eldon-tanner` | First Counselor in the First Presidency (died 1982) | 1962 | 48 | 0 | 0 | 2,293 |
+| Marion G. Romney | `marion-g-romney` | President of the Quorum of the Twelve Apostles (died 1988) | 1951 | 63 | 0 | 0 | 3,581 |
+| Hugh B. Brown | `hugh-b-brown` | Quorum of the Twelve Apostles (died 1975) | 1958 | 2 | 1 | 0 | 95 |
+| Mark E. Petersen | `mark-e-petersen` | Quorum of the Twelve Apostles (died 1984) | 1944 | 27 | 0 | 0 | 1,863 |
+| Delbert L. Stapley | `delbert-l-stapley` | Quorum of the Twelve Apostles (died 1978) | 1950 | 12 | 0 | 0 | 592 |
+| LeGrand Richards | `legrand-richards` | Quorum of the Twelve Apostles (died 1983) | 1952 | 22 | 0 | 0 | 874 |
+| Richard L. Evans | `richard-l-evans` | Quorum of the Twelve Apostles (died 1971) | 1953 | 2 | 0 | 0 | 91 |
+| Marvin J. Ashton | `marvin-j-ashton` | Quorum of the Twelve Apostles (died 1994) | 1971 | 42 | 0 | 0 | 1,749 |
+| Bruce R. McConkie | `bruce-r-mcconkie` | Quorum of the Twelve Apostles (died 1985) | 1972 | 27 | 0 | 0 | 1,410 |
+
+President Brown's BYU speech is one of the popular BYU speeches. The 1980 proclamation for the Church's 150th anniversary, which President Kimball read in conference, is credited to the First Presidency and the Twelve together, like the other proclamations.
 
 ### Women leaders
 
@@ -411,7 +441,7 @@ Presidencies as listed on the Church's leadership pages in October 2026. The Pri
 
 ### The proclamations
 
-The First Presidency and the Quorum of the Twelve Apostles wrote three proclamations together. A proclamation is a formal statement to the whole world. The three are *The Family: A Proclamation to the World* (1995), *The Living Christ: The Testimony of the Apostles* (2000) and the Restoration proclamation (2020). Together they have 31 passages.
+The First Presidency and the Quorum of the Twelve Apostles wrote three proclamations together. A proclamation is a formal statement to the whole world. The three are *The Family: A Proclamation to the World* (1995), *The Living Christ: The Testimony of the Apostles* (2000) and the Restoration proclamation (2020). Together they have 31 passages. A fourth, for the Church's 150th anniversary in 1980, was read in General Conference: it is credited to them the same way and listed with that conference's talks.
 
 Each one is credited to the two groups together, as one speaker, not to each leader who signed it. (Why: [docs/adr/0002](docs/adr/0002-proclamations-credited-to-the-presiding-councils.md).) So a search for one leader's words, like `speakers: ["russell-m-nelson"]`, won't find them. A normal search will, and so will `sources: ["Proclamations"]`. Each is dated the day it was first given. The Church's note saying who read it aloud is left out, since those aren't the apostles' words.
 
@@ -461,6 +491,9 @@ These are credited to the Church itself (slug `church`), not to a person. To sea
 - **Gospel Topics essays.** The Church's 14 essays on questions of doctrine and history, like *Race and the Priesthood*. Each is dated by when it was first published (2013–2015).
 - **Saints.** The Church's four-volume history, *Saints: The Story of the Church of Jesus Christ in the Latter Days*: 168 chapters. Each is dated by when its volume came out (2018, 2020, 2022 and 2024), not by the years it tells about. Saints quotes many early members; a paragraph's footnotes say whose words they are.
 - **General Handbook.** *General Handbook: Serving in The Church of Jesus Christ of Latter-day Saints*, chapter by chapter: 39 chapters (0–38). Unlike talks, it changes. Every full update reads it again and replaces any chapter whose wording changed, dated by the month that version was first seen. A chapter the Church removes from the handbook is removed here too. `whats_new` says its current text was collected, and how many chapters changed.
+- **Preach My Gospel.** *Preach My Gospel: A Guide to Sharing the Gospel of Jesus Christ* (2023), the guide for missionaries: 20 chapters and lessons. Like the General Handbook, every full update reads it again and replaces any chapter whose wording changed.
+- **For the Strength of Youth guide.** *For the Strength of Youth: A Guide for Making Choices*: 15 chapters, kept current the same way. Its index, a list of topic words, is left out. (The For the Strength of Youth *magazine* is a separate source.)
+- **Topics and Questions.** The Church's short pages on gospel topics, and its pages on seeking answers to questions and helping others with theirs: 214 pages. Each is dated by the year the Church gives for it. Its study guides are left out, and so are pages that only point somewhere else, such as to a Gospel Topics essay the library already has. It's read once. Like the Bible Dictionary, it's a study aid, not official doctrine.
 - **Bible Dictionary.** From the study helps of the Church's scriptures: 1,275 entries, short ones included. Every entry is dated 2025, the year of its latest revision. It's read once; later updates pick up only new entries. Its links to verses count as citations. It's a study aid, never scripture.
 - **Come, Follow Me.** The Church's *Come, Follow Me—For Home and Church* manuals for a full turn through the scriptures: Book of Mormon (2024), Doctrine and Covenants (2025), Old Testament (2026) and New Testament (2027). Each week's lesson is one item, dated by the first day of its week, so you can ask for this week's lesson. The introductions and the pages for parents and Primary are included; the instructions for singing time and class meeting agendas are left out, since they're about running a meeting. Each manual is read once.
 
@@ -527,7 +560,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 
 ### How the pieces work
 
-- **Sources.** The Church's Gospel Library pages supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, the Liahona (2021 on), For the Strength of Youth (2021 on), the Ensign and New Era (1971–2020), the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals, the Teachings of Presidents of the Church books, Jesus the Christ, the proclamations and the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
+- **Sources.** The Church's Gospel Library pages supply General Conference talks (found through each conference's table of contents and each speaker's page), broadcasts and devotionals, the Liahona (2021 on), For the Strength of Youth (2021 on), the Ensign and New Era (1971–2020), the Gospel Topics essays, Topics and Questions, Saints, the General Handbook, Preach My Gospel, the For the Strength of Youth guide, the Bible Dictionary, the Come, Follow Me manuals, the Teachings of Presidents of the Church books, Jesus the Christ, the proclamations and the standard works. BYU devotionals and forums come from the BYU Speeches data API, with footnotes from each speech's page.
 - **Who spoke.** Each talk is matched to its speakers by the byline and the speaker in the Church's own page data. Devotionals and magazines are listed by event and issue, so a one-speaker run (`fetch.py <slug>`) covers only conference and BYU; a full run covers everything.
 - **Search.** Two rankings are mixed. SQLite's full-text search (FTS5) ranks paragraphs by their words with BM25, a standard way to score a match. Porter stemming lets "repenting" find "repentance", and a matching title helps. Meaning search ranks paragraphs by how close their meaning is to the question. Reciprocal rank fusion (RRF) merges the two lists, so a paragraph high on both comes first. Quoted phrases and `cites` searches use words alone. Footnotes aren't searched, and at most two passages come from one talk.
 - **Meanings.** [`fastembed`](https://github.com/qdrant/fastembed) runs a small open model, [`bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), on your own computer. It turns each paragraph and verse into 384 numbers (an embedding), stored at one byte per number. The model (64 MB) downloads once into a `models` folder. Until it's there, search uses words alone. The library records which model made its meanings. If the code's model is different, search uses words alone, and the next update makes every meaning again with the new model. Old and new meanings are never mixed.
@@ -539,7 +572,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 
 ### Upgrading an older install
 
-After a `git pull`, the next update catches up on its own. If your library is from before footnotes and citations were kept, the server downloads every saved talk once more in the background, and `whats_new` shows how far along it is. A few older talks' ¶ numbers may shift by one or two; talk IDs never change. If your library is from before verse footnotes were kept, the next weekly update downloads the 1,584 chapters once more for them (about 15 minutes; it picks up where it stopped if cut short). Your verses, talks and citations stay as they are. If meanings are missing, or were made by a different meaning model, the server fills them in on its own.
+After a `git pull`, the next update catches up on its own. If your library is from before footnotes and citations were kept, the server downloads every saved talk once more in the background, and `whats_new` shows how far along it is. A few older talks' ¶ numbers may shift by one or two; talk IDs never change. If your library is from before verse footnotes were kept, the next weekly update downloads the 1,584 chapters once more for them (about 15 minutes; it picks up where it stopped if cut short). Your verses, talks and citations stay as they are. If your library is from before December 22, 2026, the next full update adds about 1,000 older conference talks by the First Presidency and the Twelve, Preach My Gospel, the For the Strength of Youth guide and Topics and Questions, once. It reads the 100 conference contents pages from 1971 to 2020 again, not every saved talk. On a Mac it took about 40 minutes, most of it making meanings for the new paragraphs, and the library grew by about 85 MB (the ready-made download by about 18 MB). It picks up where it stopped if cut short, and a page that fails is tried again next time. If meanings are missing, or were made by a different meaning model, the server fills them in on its own.
 
 ### Adding next year's Come, Follow Me manual
 

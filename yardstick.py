@@ -127,12 +127,15 @@ QUESTIONS = [
         ('https://www.churchofjesuschrist.org/study/general-conference/2022/10/23yee?lang=eng',),
         ('https://www.churchofjesuschrist.org/study/manual/teachings-heber-j-grant/chapter-16?lang=eng',),
     ]),
+    # Five voices across the decades (#132): McConkie on the phases of the gathering and gathering in one's own land,
+    # Romney on Judah's return as acceptance of Christ, Nelson on gathering as commitment not place, Eyring on gathering
+    # God's family through the temple, Cook on gathering on both sides of the veil.
     (5, 'Trace how prophets have taught about gathering Israel from 1971 to now.', None, [
-        ('https://speeches.byu.edu/talks/russell-m-nelson/thanks-covenant/',),
+        ('https://www.churchofjesuschrist.org/study/general-conference/1977/04/come-let-israel-build-zion?lang=eng',),
+        ('https://www.churchofjesuschrist.org/study/general-conference/1981/04/the-restoration-of-israel-to-the-lands-of-their-inheritance?lang=eng',),
         ('https://www.churchofjesuschrist.org/study/general-conference/2006/10/the-gathering-of-scattered-israel?lang=eng',),
-        ('https://www.churchofjesuschrist.org/study/broadcasts/worldwide-devotional-for-young-adults/2018/06/hope-of-israel?lang=eng',),
-        ('https://www.churchofjesuschrist.org/study/general-conference/2018/10/sisters-participation-in-the-gathering-of-israel?lang=eng',),
-        ('https://speeches.byu.edu/talks/ronald-a-rasband/hurrah-for-israel/',),
+        ('https://www.churchofjesuschrist.org/study/general-conference/2017/04/gathering-the-family-of-god?lang=eng',),
+        ('https://www.churchofjesuschrist.org/study/general-conference/2023/04/15cook?lang=eng',),
     ]),
 ]
 

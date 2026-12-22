@@ -381,7 +381,7 @@ assert "first-presidency-and-twelve" in slugs_for("First Presidency", "first-pre
 byu_only = search_passages(con, "repentance joy", None, sources=["byu speeches"])
 assert "BYU Speeches" in byu_only and "General Conference" not in byu_only, byu_only
 assert search_passages(con, "joy", None, sources=["Conference"]) == (
-    "Unknown source: Conference. Sources: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ; Proclamations.")  # semicolons: one name has a comma (#75)
+    "Unknown source: Conference. Sources: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Preach My Gospel; For the Strength of Youth guide; Bible Dictionary; Topics and Questions; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ; Proclamations.")  # semicolons: one name has a comma (#75)
 # Date ranges are inclusive and work on both stored forms (Oaks: 2025-10, Eyring: 1990-01-01).
 def speakers_found(**dates):
     found = search_passages(con, "repentance joy", ["dallin-h-oaks", "henry-b-eyring"], **dates)
@@ -503,6 +503,16 @@ assert reprint(con, "dallin-h-oaks", "Liahona", "Talk A", "2025-11")
 assert not reprint(con, "dallin-h-oaks", "Church broadcast", "Talk A", "2025-11")
 assert not reprint(con, "dallin-h-oaks", "Liahona", "Talk A", "2027-01")
 assert set(CALLINGS) == set(SPEAKERS), set(CALLINGS) ^ set(SPEAKERS)  # every speaker shows a calling
+assert fetch.SKIP_TITLES.search("The Family: A Proclamation to the World") and not fetch.SKIP_TITLES.search("The Family Proclamation and Your Home")  # held under Proclamations
+# #132: apostles who died before October 2021 come in for their General Conference talks from their call to the Twelve or
+# the First Presidency; those who died before 2000 for nothing else, except a Teachings book credited to its president.
+assert fetch.in_range("james-e-faust", "1978-10", "General Conference") and not fetch.in_range("james-e-faust", "1975-04", "General Conference")
+assert fetch.in_range("gordon-b-hinckley", "1975-04", "General Conference") and not fetch.in_range("gordon-b-hinckley", "1995-04", "Ensign")
+assert fetch.in_range("spencer-w-kimball", "1975-04", "General Conference") and not fetch.in_range("spencer-w-kimball", "1975-04", "Ensign")
+assert not fetch.in_range("spencer-w-kimball", "1975-04", "BYU Speeches") and fetch.in_range("spencer-w-kimball", "2006", "Teachings of Presidents of the Church")
+assert fetch.in_range("dallin-h-oaks", "1975-04", "Ensign")  # living: every talk
+assert set(fetch.CALLED) <= set(SPEAKERS) and all("(died" in CALLINGS[s] for s in fetch.CALLED)
+assert "spencer-w-kimball" in fetch.APOSTLES and "spencer-w-kimball" not in server.LIVING and server.named("Spencer W. Kimball") == "Spencer W. Kimball (died 1985)"
 
 # whats_new, on a fixed today: a saved talk shows once (even when joint), an old addition drops out of the window, and the
 # speaker filter holds.
@@ -529,6 +539,9 @@ fetch.save(con, "dallin-h-oaks", "Ensign", "Reread", "2015-04", "https://o/r/", 
 fetch.save(con, "dallin-h-oaks", "Liahona", "This Month", "2026-12", "https://o/m/", fetch.Reading([("p1", "x")]))  # collected early (#127)
 for n in (1, 2):  # dated by the month collected, so never "new"; one of them changed since it was last read
     fetch.save(con, "church", "General Handbook", f"General Handbook, {n}. Chapter{' (updated)' if n == 2 else ''}", "2026-12", f"https://www.churchofjesuschrist.org/study/manual/general-handbook/{n}-x?lang=eng", fetch.Reading([("p1", "x")]), "The Church of Jesus Christ of Latter-day Saints")
+fetch.save(con, "church", "Preach My Gospel", "Preach My Gospel, Chapter 1", "2026-12", "https://www.churchofjesuschrist.org/study/manual/preach-my-gospel-2023/03-chapter-1?lang=eng", fetch.Reading([("p1", "x")]), "The Church of Jesus Christ of Latter-day Saints")
+for n in range(15):  # #132: old conference talks newly collected are counted, never listed
+    fetch.save(con, "spencer-w-kimball", "General Conference", f"Old Talk {n}", "1975-04", f"https://k/{n}", fetch.Reading([("p1", "x")]))
 con.execute("UPDATE added SET at = '2026-12-21 10:00:00' WHERE at > '2026-12-21'")
 con.execute("UPDATE added SET at = '2026-09-01 10:00:00' WHERE title = 'This Month'")
 big = recent_additions(con, None, 30, today)
@@ -543,12 +556,14 @@ assert "Russell M. Nelson (died 2025), 2026-11, Liahona: Joyful" in big and big.
 # A Church publication in many parts is one line per book, with its link; the Handbook's current text is "collected", not new.
 assert "\nCome, Follow Me:\n- Come, Follow Me—New Testament 2027: 12 parts, 2027-01-04 to 2027-12-04 (dated ahead) · https://www.churchofjesuschrist.org/study/manual/cfm-nt-2027?lang=eng\n" in big, big
 assert "\nGeneral Handbook:\n- General Handbook: its current text was collected, 2 chapters, 1 of them changed · https://www.churchofjesuschrist.org/study/manual/general-handbook?lang=eng" in big, big
+assert "\nPreach My Gospel:\n- Preach My Gospel: its current text was collected, 1 chapter · https://www.churchofjesuschrist.org/study/manual/preach-my-gospel-2023?lang=eng" in big, big
+assert "Old Talk" not in big and "\n- General Conference: 15\n" in big, big
 assert "Entry" not in big and "Reread" not in big and "Old News" not in big, big
-assert big.endswith("Older talks and articles also collected in the last 30 days, taught or published before November 2026 (read again, or from a source newly added to the library); not listed:\n- Bible Dictionary: 12\n- Ensign: 1"), big
+assert big.endswith("Older talks and articles also collected in the last 30 days, taught or published before November 2026 (read again, or from a source newly added to the library); not listed:\n- General Conference: 15\n- Bible Dictionary: 12\n- Ensign: 1"), big
 assert "Up to 10" not in new  # a short list is shown whole
 assert "Draw Closer" in recent_additions(con, "oaks", 30, today) and "Covenant Belonging" not in recent_additions(con, "oaks", 30, today)
-con.execute("DELETE FROM passages WHERE source IN ('Bible Dictionary', 'Come, Follow Me', 'General Handbook') OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/', 'https://o/m/')")
-con.execute("DELETE FROM added WHERE source IN ('Bible Dictionary', 'Come, Follow Me', 'General Handbook') OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/', 'https://o/m/')")
+con.execute("DELETE FROM passages WHERE source IN ('Bible Dictionary', 'Come, Follow Me', 'General Handbook', 'Preach My Gospel') OR url LIKE 'https://k/%' OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/', 'https://o/m/')")
+con.execute("DELETE FROM added WHERE source IN ('Bible Dictionary', 'Come, Follow Me', 'General Handbook', 'Preach My Gospel') OR url LIKE 'https://k/%' OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/', 'https://o/m/')")
 # #127: while a conference's text isn't out, whats_new says it was held and when its text is expected.
 assert "General Conference was held October 3–4, 2026. Its talks aren't in this library yet: the Church publishes their text a few days later, usually by Wednesday, October 7; this library checks for it from that day." in recent_additions(con, None, 30, datetime.date(2026, 10, 5))
 assert "General Conference is being held September 30–October 1, 2023." in recent_additions(con, None, 30, datetime.date(2023, 9, 30))
@@ -575,11 +590,15 @@ assert "Steady faith grows" in search_passages(con, "steady faith covenants", ["
 assert list_sources(con, "kevin-j-hathaway").startswith("- Kevin J. Hathaway, 2026-10, General Conference: Steady")
 roster_and_others = server.speaker_list(con)
 assert roster_and_others.startswith("Leaders whose talks are all collected:\n- Dallin H. Oaks, President of the Church (slug: dallin-h-oaks): "), roster_and_others[:200]
+assert "\n\nApostles who died before October 2021 (their General Conference talks from 1971 on, given while in the First Presidency or the Twelve; for those who served since 2000, their other talks from 2000 on):\n- Gordon B. Hinckley, 15th President of the Church (died 2008) (slug: gordon-b-hinckley): " in roster_and_others, roster_and_others
+assert roster_and_others.index("Theresa A. Collins") < roster_and_others.index("Apostles who died before") < roster_and_others.index("Spencer W. Kimball, 12th President")
+assert server.works("spencer-w-kimball") == "General Conference talks and Teachings of Presidents of the Church chapters" and server.works("marvin-j-ashton") == "General Conference talks" and server.works("hugh-b-brown") == "General Conference talks and a popular BYU speech"
+assert server.works("dallin-h-oaks") == "General Conference talks, devotionals, magazine articles and BYU speeches"
 assert roster_and_others.endswith("\n\nOther General Conference speakers since April 2021 (their conference talks and BYU speeches):\n- Kevin J. Hathaway (slug: kevin-j-hathaway): 1 talk"), roster_and_others[-300:]
 # The Church's own essays: a section of their own at the end, and a source of their own.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Race and the Priesthood", "The Church disavows the theories advanced in the past about race and priesthood.", "church", "The Church of Jesus Christ of Latter-day Saints", "Gospel Topics Essays", "2013-12", "https://www.churchofjesuschrist.org/study/manual/gospel-topics-essays/race-and-the-priesthood?lang=eng", "p1"))
 with_church = server.speaker_list(con)
-assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned publications: Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
+assert with_church.endswith("(slug: kevin-j-hathaway): 1 talk\n\nThe Church itself (its unsigned publications: Gospel Topics essays, Saints, the General Handbook, Preach My Gospel, the For the Strength of Youth guide, the Bible Dictionary, Topics and Questions and Come, Follow Me):\n- The Church of Jesus Christ of Latter-day Saints (slug: church): 1 Gospel Topics essay"), with_church[-300:]
 # A speaker collected only for a popular BYU speech (issue #27) gets a section of their own, before the Church's.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Wrestling with Comparisons", "Comparison steals the joy the Savior offers each of us.", "j-b-haws", "J.B. Haws", "BYU Speeches", "2019-05-07", "https://speeches.byu.edu/talks/j-b-haws/wrestling-with-comparisons/", "p1"))
 with_popular = server.speaker_list(con)
@@ -691,14 +710,15 @@ assert server.month_year("2021-09-14") == "September 2021" and server.month_year
 assert server.credit("dale-g-renlund", "Dale G. Renlund", "Lifelong Conversion", "BYU Speeches", "2021-09-14", "https://l") == (
     "— **Dale G. Renlund**, *Lifelong Conversion*, BYU Speeches, September 2021 · [Source](https://l)")
 assert server.credit("jeffrey-r-holland", "Jeffrey R. Holland", "T", "General Conference", "2024-04", "https://l").startswith("— **Jeffrey R. Holland (died 2025)**, *T*")
+assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Topics and Questions, Zion", "Topics and Questions", "2023", "https://l") == "— *Topics and Questions*, Zion, 2023 · [Source](https://l)"
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Saints, Volume 1, Chapter 36: “Incline Them to Gather”", "Saints", "2018-09", "https://l") == (
     "— *Saints*, Volume 1, Chapter 36: “Incline Them to Gather”, September 2018 · [Source](https://l)")
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Come, Follow Me—New Testament 2027, January 4–10. We Have Come to Worship Him", "Come, Follow Me", "2027-01-04", "https://l") == (
     "— *Come, Follow Me*—New Testament 2027, January 4–10. We Have Come to Worship Him, January 2027 · [Source](https://l)")  # #75: the work named once
-assert "Come, Follow Me is a study guide" in server.ANSWER and "Come, Follow Me is a study guide" in server.HOW_TO_ANSWER and "; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ; Proclamations." in server.FILTERS
+assert "Come, Follow Me is a study guide" in server.ANSWER and "Come, Follow Me is a study guide" in server.HOW_TO_ANSWER and "; Bible Dictionary; Topics and Questions; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ; Proclamations." in server.FILTERS
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Bible Dictionary, Atonement", "Bible Dictionary", "2025", "https://l") == (
     "— *Bible Dictionary*, Atonement, 2025 · [Source](https://l)")  # #57: the work named once
-assert all("Bible Dictionary is a study aid, never scripture or doctrine" in t for t in (server.ANSWER, server.HOW_TO_ANSWER)) and "Bible Dictionary" in server.FILTERS
+assert all("the Bible Dictionary and Topics and Questions are study aids, never scripture or doctrine" in t for t in (server.ANSWER, server.HOW_TO_ANSWER)) and "Bible Dictionary" in server.FILTERS
 assert server.credit("church", "The Church of Jesus Christ of Latter-day Saints", "Mother in Heaven", "Gospel Topics Essays", "2015-10", "https://l") == (
     "— *Mother in Heaven*, Gospel Topics Essays, October 2015 · [Source](https://l)")
 assert "\nCredit: — **Dallin H. Oaks**, *T*, General Conference, October 2025 · [Source](https://x/dallin-h-oaks&id=p1#p1)\n" in search_passages(ranked, "covenant", None)
@@ -1586,20 +1606,34 @@ assert forged.isprintable() and forged.startswith("x\\n2026"), forged  # line br
 deep = b'{"a":' * 100_000 + b"1" + b"}" * 100_000  # too deep to read: logged as unloggable, still handed on whole
 assert echoed.post("/", content=deep, headers={"Authorization": "Bearer k"}).content == deep
 
-# Apostles back to 2000 (#55). Speaker pages link with ?lang=eng now; a talk before a speaker's start isn't fetched.
+# Apostles back to 2000 (#55). Speaker pages link with ?lang=eng now; a conference talk before a speaker's call (#132) isn't fetched.
 asked = []
 def speaker_site(url):
     asked.append(url)
-    if "/speakers/gordon-b-hinckley" in url:
-        return ('<a href="/study/general-conference/1999/10/old-talk?lang=eng">old</a>'
+    if "/speakers/james-e-faust" in url:
+        return ('<a href="/study/general-conference/1975/10/old-talk?lang=eng">old</a>'
                 '<a href="/study/general-conference/2005/04/new-talk?lang=eng">new</a>')
     uri = url.split("/study", 1)[1].split("?")[0]
     if uri == "/general-conference/2005/04/new-talk":
         return f'<html><title>New Talk</title><main><article data-uri="{uri}"><p id="p1">A talk given in April 2005 about faith and courage.</p></article></main></html>'
     raise urllib.error.HTTPError(url, 404, "test", None, None)
 fetch.get = speaker_site
-assert [h[3] for h in fetch.conference("gordon-b-hinckley", set())] == [f"{fetch.CHURCH}/study/general-conference/2005/04/new-talk?lang=eng"]
-assert not any("1999/10" in u for u in asked), asked  # never fetched
+assert [h[:2] + h[5:6] for h in fetch.conference("james-e-faust", set())] == [(["james-e-faust"], "James E. Faust", f"{fetch.CHURCH}/study/general-conference/2005/04/new-talk?lang=eng")]
+assert not any("1975/10" in u for u in asked), asked  # never fetched
+# #132: a joint page on a speaker's own page is credited from its bylines, like the conference tables do; a video
+# presentation and the 1980 proclamation's heading as a Kimball talk are not his talks.
+def joint_site(url):
+    if "/speakers/" in url:
+        return '<a href="/study/general-conference/1997/04/footstep?lang=eng">v</a><a href="/study/general-conference/1990/04/joint?lang=eng">j</a><a href="/study/general-conference/1980/04/proclamation?lang=eng">p</a>'
+    uri = url.split("/study", 1)[1].split("?")[0]
+    title = {"/general-conference/1997/04/footstep": "Faith in Every Footstep: The Epic Pioneer Journey [Video Presentation]", "/general-conference/1990/04/joint": "Together", "/general-conference/1980/04/proclamation": "Proclamation"}[uri]
+    return (f'<html><title>{title}</title><main><article data-uri="{uri}"><p class="author-name">By President Gordon B. Hinckley</p><p class="author-name">President Thomas S. Monson</p>'
+            '<p id="p1">A message given together about faith and the pioneers.</p></article></main></html>')
+fetch.get = joint_site
+got = list(fetch.conference("gordon-b-hinckley", set()))
+assert [h[:4] for h in got] == [(["first-presidency-and-twelve"], fetch.COUNCILS_NAME, "General Conference", "Proclamation"),
+                                (["gordon-b-hinckley", "thomas-s-monson"], "Gordon B. Hinckley and Thomas S. Monson", "General Conference", "Together")], got
+assert fetch.SKIP_TITLES.search("Revelation on Priesthood Accepted, Church Officers Sustained") and fetch.SKIP_TITLES.search("Faith in Every Footstep [Video Presentation]")
 fetch.get = real_get
 # A magazine or conference-table record before a roster start date isn't saved; after it, it is.
 sr = connect(":memory:")
@@ -1618,6 +1652,46 @@ assert sorted(u for (u,) in rs.execute("SELECT uri FROM seen")) == sorted(["/ens
 rs.execute("INSERT INTO seen VALUES ('/ensign/2006/01')")
 fetch.rescan_listings(rs)  # once only
 assert rs.execute("SELECT 1 FROM seen WHERE uri = '/ensign/2006/01'").fetchone()
+
+# #132, once: conference tables and talks before EVERYONE_FROM are forgotten, so the next run reads them for the apostles
+# back to 1971; tables read for everyone and other listings stay.
+rs = connect(":memory:")
+rs.executemany("INSERT INTO seen VALUES (?)", [(u,) for u in ["/general-conference/1975/04", "/general-conference/1999/10/old-talk", "/general-conference/2021/04?everyone",
+    "/general-conference/2021/04/12oaks", "/ensign/1995/04", fetch.RESCAN]])
+fetch.rescan_conferences(rs)
+assert sorted(u for (u,) in rs.execute("SELECT uri FROM seen")) == sorted(["/general-conference/2021/04?everyone", "/general-conference/2021/04/12oaks", "/ensign/1995/04", fetch.RESCAN, fetch.RESCAN_1971])
+rs.execute("INSERT INTO seen VALUES ('/general-conference/1976/04')")
+fetch.rescan_conferences(rs)  # once only
+assert rs.execute("SELECT 1 FROM seen WHERE uri = '/general-conference/1976/04'").fetchone()
+# A talk whose page fails is left for the next update, and so is its table, while the rest of the table goes on; five
+# failures in a row (the site is down) stop the source.
+def flaky(uri, listing=False):
+    if uri == "/general-conference/1975/04":
+        return {"content": {"body": "".join(f'<a href="/study/general-conference/1975/04/{t}"><p class="primaryMeta">Spencer W. Kimball</p></a>' for t in ("bad", "good"))}}
+    if uri == "/general-conference/1975/04/bad":
+        raise urllib.error.HTTPError(uri, 500, "test", None, None)
+    if uri == "/general-conference/1975/04/good":
+        return hathaway
+    return None
+fetch.page = flaky
+with contextlib.redirect_stderr(io.StringIO()):
+    found = [u for u, _ in fetch.conference_tocs(set())]
+assert found == ["/general-conference/1975/04/good"], found
+def spotty(uri, listing=False):  # every other contents page fails: never five in a row
+    if uri.endswith("/04"):
+        raise urllib.error.HTTPError(uri, 500, "test", None, None)
+    return {"content": {"body": ""}} if re.fullmatch(r"/general-conference/(19[78]\d)/10", uri) else None
+fetch.page = spotty
+with contextlib.redirect_stderr(io.StringIO()):
+    assert [u for u, _ in fetch.conference_tocs(set())] == [f"/general-conference/{y}/10" for y in range(1971, 1990)]
+fetch.page = lambda uri, listing=False: flaky("/general-conference/1975/04/bad")
+with contextlib.redirect_stderr(io.StringIO()):
+    try:
+        list(fetch.conference_tocs(set()))
+        raise AssertionError("five failures in a row must stop the source")
+    except RuntimeError:
+        pass
+fetch.page = real_page
 
 # Copyright lines and image credits (#72): small print, not paragraphs; a long paragraph that starts with © stays.
 assert fetch.is_source_note("© by Intellectual Reserve, Inc. All rights reserved.") and fetch.is_source_note("© alphafoto.com")
@@ -1678,17 +1752,69 @@ assert fetch.update_handbook(hc) == 0
 assert [u for (u,) in hc.execute("SELECT DISTINCT url FROM passages")] == [hb0]
 assert not any(hc.execute(f"SELECT 1 FROM {t} WHERE url = ?", (hb7,)).fetchone() for t in ("footnotes", "citations", "pages", "reread"))
 assert not hc.execute("SELECT 1 FROM meanings WHERE tbl = 'passages' AND id = ?", (gone_row,)).fetchone()
+# #132: Preach My Gospel and the For the Strength of Youth guide are kept current the same way, each under its own source;
+# the guide's index, a list of topic words, is left out.
+fy = fetch.STRENGTH_OF_YOUTH
+gh_pages.update({
+    fy: f'<html><main><a href="/study{fy}/01-gods-plan-for-you?lang=eng">1</a><a href="/study{fy}/14-index?lang=eng">i</a></main></html>',
+    f"{fy}/01-gods-plan-for-you": chapter(f"{fy}/01-gods-plan-for-you", "1. God’s plan is for you", "Before you came to earth, you lived with your heavenly parents."),
+    f"{fy}/14-index": chapter(f"{fy}/14-index", "What about ?", "addiction"),
+})
+assert fetch.update_handbook(hc, fy) == 1
+assert hc.execute("SELECT DISTINCT title, source, speaker FROM passages WHERE url LIKE ?", (f"%{fy}/%",)).fetchall() == [
+    ("For the Strength of Youth guide, 1. God’s plan is for you", "For the Strength of Youth guide", "church")]
+assert [u for (u,) in hc.execute("SELECT DISTINCT url FROM passages WHERE source = 'General Handbook'")] == [hb0]  # another book's chapters stay
+# #132: Topics and Questions, credited to the Church and dated by the year in its citation line; not its study guides,
+# nor a page that only points to an essay; a page that fails waits for the next update while the rest go on.
+tq = fetch.TOPICS
+def topic(uri, title, year, text):
+    return (f'<html><title>{title}</title><main><article data-uri="{uri}"><p class="reference" id="reference1">“{title},” <cite>Topics and Questions</cite> ({year})</p>'
+            f'<p id="p1">{text}</p></article></main></html>')
+gh_pages.update({
+    tq: '<html><main>' + "".join(f'<a href="/study{tq}/{t}?lang=eng">{t}</a>' for t in ("zion", "zion-study-guide", "seeking-answers/03-be-patient", "becoming-like-god", "abuse", "debt")) + "</main></html>",
+    f"{tq}/zion": topic(f"{tq}/zion", "Zion", 2023, "The word Zion appears repeatedly in all the books of scripture."),
+    f"{tq}/seeking-answers/03-be-patient": topic(f"{tq}/seeking-answers/03-be-patient", "Be Patient", 2026, "Some answers come slowly, line upon line."),
+    f"{tq}/becoming-like-god": topic(f"{tq}/becoming-like-god", "Becoming Like God", 2023, "See Becoming Like God in the Topics and Questions Essays."),
+    # some pages have no citation line; their page data still carries the year
+    f"{tq}/abuse": topic(f"{tq}/abuse", "Abuse", 2023, "Abuse is the mistreatment of others.").replace('<p class="reference" id="reference1">“Abuse,” <cite>Topics and Questions</cite> (2023)</p>', "")
+        .replace("<main>", '<script type="application/ld+json">{"@type":"WebPage","datePublished":"2023-01-01T00:00:00.000Z"}</script><main>'),
+})
+def topics_site(url):
+    if "/debt" in url:
+        raise urllib.error.HTTPError(url, 401, "test", None, None)
+    if "study-guide" in url:
+        raise AssertionError("a study guide was read")
+    return handbook_site(url)
+fetch.get = topics_site
+with contextlib.redirect_stderr(io.StringIO()):
+    got = list(fetch.topics(set()))
+assert [(u, h and h[1:5]) for u, h in got] == [
+    (f"{tq}/zion", ("The Church of Jesus Christ of Latter-day Saints", "Topics and Questions", "Topics and Questions, Zion", "2023")),
+    (f"{tq}/seeking-answers/03-be-patient", ("The Church of Jesus Christ of Latter-day Saints", "Topics and Questions", "Topics and Questions, Be Patient", "2026")),
+    (f"{tq}/becoming-like-god", None),
+    (f"{tq}/abuse", ("The Church of Jesus Christ of Latter-day Saints", "Topics and Questions", "Topics and Questions, Abuse", "2023"))], got  # debt failed: no mark, tried again
+gh_pages[tq] = gh_pages[tq].replace("</main>", f'<a href="/study{tq}/gone">g</a><a href="/study{tq}/gone-long">l</a></main>')
+with contextlib.redirect_stderr(io.StringIO()):
+    later = list(fetch.topics({f"{tq}/zion", f"{tq}/seeking-answers/03-be-patient", f"{tq}/becoming-like-god", f"{tq}/abuse",
+                               f"{tq}/gone?empty-since-{time.strftime('%Y-%m')}", f"{tq}/gone-long?empty-since-2020-01"}))
+assert later == [(f"{tq}/gone-long", None)], later  # gone this month: still tried; gone for years: given an end
+with contextlib.redirect_stderr(io.StringIO()):
+    first = [u for u, _ in fetch.topics({f"{tq}/zion", f"{tq}/seeking-answers/03-be-patient", f"{tq}/becoming-like-god", f"{tq}/abuse", f"{tq}/gone-long"})]
+assert first == [f"{tq}/gone?empty-since-{time.strftime('%Y-%m')}"], first  # first found gone: the month is remembered
 fetch.get = real_get
 
 # 11: the update loop. A failing source leaves the week unchecked, so the next start tries again; a listing it read
 # that isn't recent is remembered.
 old_speech = "https://speeches.byu.edu/talks/gordon-b-hinckley/an-old-speech/"
+joint_url = "https://www.churchofjesuschrist.org/study/general-conference/1997/04/a-joint-talk?lang=eng"
 ran = []  # sources a full run reached
-fakes = dict(scriptures=lambda seen: iter(()), conference=lambda slug, done: iter(()),
+fakes = dict(scriptures=lambda seen: iter(()),
+             conference=lambda slug, done: iter([(["gordon-b-hinckley", "thomas-s-monson"], "Gordon B. Hinckley and Thomas S. Monson", "General Conference", "A Joint Talk", "1997-04", joint_url,
+                                                  fetch.Reading([("p1", "Two leaders gave this one talk together.")]))] if slug == "gordon-b-hinckley" and joint_url not in done else []),
              byu=lambda slug, done: iter([("BYU Speeches", "An Old Speech", "1995-01-10", old_speech, fetch.Reading([("p1", "A speech given long before 2000 about faith.")]))] if slug == "gordon-b-hinckley" and old_speech not in done else []),
-             update_handbook=lambda con: 0,
+             update_handbook=lambda con, contents=None: 0,
              conference_tocs=lambda seen: iter([("/general-conference/2020/04", None)]), magazines=lambda seen: iter(()),
-             essays=lambda seen: iter(()), saints=lambda seen: iter(()), bible_dictionary=lambda seen: iter(()), come_follow_me=lambda seen: ran.append("come_follow_me") or iter(()), teachings=lambda seen: iter(()), jesus_the_christ=lambda seen: iter(()), proclamations=lambda seen: iter(()), popular_byu=lambda done: iter(()),
+             essays=lambda seen: iter(()), topics=lambda seen: iter(()), saints=lambda seen: iter(()), bible_dictionary=lambda seen: iter(()), come_follow_me=lambda seen: ran.append("come_follow_me") or iter(()), teachings=lambda seen: iter(()), jesus_the_christ=lambda seen: iter(()), proclamations=lambda seen: iter(()), popular_byu=lambda done: iter(()),
              reread=lambda con: True, meanings_step=lambda con: None)
 def broken(seen):
     raise urllib.error.HTTPError("https://x", 500, "test", None, None)
@@ -1706,6 +1832,9 @@ assert not fetch.CHECKED.exists(), "a failed source must not mark the week check
 with closing(connect()) as mc:
     assert mc.execute("SELECT 1 FROM seen WHERE uri = '/general-conference/2020/04'").fetchone()
     assert mc.execute("SELECT 1 FROM seen WHERE uri = ?", (old_speech,)).fetchone() and not mc.execute("SELECT 1 FROM passages WHERE url = ?", (old_speech,)).fetchone()
+    assert {s for (s,) in mc.execute("SELECT speaker FROM passages WHERE url = ?", (joint_url,))} == {"gordon-b-hinckley", "thomas-s-monson"}  # #132: a joint talk is credited to everyone on it
+    mc.execute("DELETE FROM added WHERE url = ?", (joint_url,))  # so the runs below, in the same second, count nothing new
+    mc.commit()
 fetch.broadcasts = lambda seen: iter(())
 fetch.main()
 assert fetch.CHECKED.exists(), "a clean full run marks the week checked"

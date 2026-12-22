@@ -11,3 +11,4 @@ The three proclamations (The Family, The Living Christ, the Restoration) are cre
 
 - A search limited to one leader (`speakers: ["russell-m-nelson"]`) doesn't return a proclamation he signed or read aloud; `sources: ["Proclamations"]` or an unfiltered search does.
 - The group is the first speaker that is neither one person nor the Church; code that assumes a speaker is one person (such as "(died …)" marking) must leave it alone.
+- The 1980 proclamation for the Church's 150th anniversary (#132), read in General Conference by President Kimball, is credited the same way but stays under General Conference, since the Church doesn't keep it beside the scriptures with the other three. The 1995 conference page of The Family proclamation is left out, as the proclamation itself is already held.

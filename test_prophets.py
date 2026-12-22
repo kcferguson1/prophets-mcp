@@ -680,6 +680,9 @@ server._meanings.clear()
 # own works only when named; a Teachings chapter at the first year its president led the Church; a decade with nothing
 # close enough says so; a run of decades the collection lacks is one line; a date range keeps whole decades.
 assert set(server.LED_FROM) == fetch.PRESIDENTS
+# A question typed whole traces what it names: words that only ask, filler and years drag every closeness down.
+assert server.subject("Trace how prophets have taught about gathering Israel from 1971 to now.") == "gathering Israel"
+assert server.subject("how have they") == "how have they"  # nothing left: as typed
 tr = connect(":memory:")
 words = " and the covenant gathering of scattered Israel goes on in every land and every nation as the prophets foretold long ago, a work of the latter days"
 for title, speaker, source, date, cos, url in [
@@ -691,10 +694,11 @@ for title, speaker, source, date, cos, url in [
     ("Gather", "kevin-j-hathaway", "General Conference", "2003-04", 0.99, "gc/2003/gather"),  # not an apostle, decade full
     ("Lands", "kevin-j-hathaway", "General Conference", "1995-04", 0.70, "gc/1995/lands"),  # below the bar
     ("Zion", "kevin-j-hathaway", "BYU Speeches", "1985-03-01", 0.92, "byu/1985/zion"),  # the 1980s' only one: seated
+    ("Covenant", "jeffrey-r-holland", "General Conference", "1986-04", 0.78, "gc/1986/covenant"),  # close, but never names the subject
     ("Chapter 9: The Gathering", "spencer-w-kimball", "Teachings of Presidents of the Church", "2006", 0.93, "manual/teachings-spencer-w-kimball/chapter-9"),
     ("Saints, Volume 1, Chapter 2", "church", "Saints", "2018-09", 0.99, "saints/1/2"),  # the Church's: only when named
 ]:
-    tr.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (title, title + words, speaker, SPEAKERS.get(speaker, speaker.replace("-", " ").title()), source, date, f"https://www.churchofjesuschrist.org/study/{url}?lang=eng", "p1"))
+    tr.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (title, (title + words) if title != "Covenant" else " ".join(["the Lord keeps every promise He makes to His people"] * 3), speaker, SPEAKERS.get(speaker, speaker.replace("-", " ").title()), source, date, f"https://www.churchofjesuschrist.org/study/{url}?lang=eng", "p1"))
     tr.execute("INSERT INTO meanings VALUES ('passages', last_insert_rowid(), ?)", (meaning(cos),))
 server._meanings.clear()
 axis = np.zeros((1, fetch.DIMENSIONS), dtype=np.float32)

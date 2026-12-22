@@ -39,12 +39,17 @@ MIN_MEANING = 0.70
 MIN_RELATED_VERSE = MIN_MEANING
 MAX_RELATED_VERSES = 5  # #107
 # A trace (#109, #131): one teaching followed through time, at most TRACE_PER_DECADE passages a decade, about TRACE_SEATS in all.
-# Its closeness bar: the one rule for bars (#110) gives no number, since with no bar the trace seats none of its must-finds,
-# so it was set by reading nine traces (#131): at 0.74, 86 of 114 seats good and 14 poor; 0.70 let in more poor than good.
-TRACE_BAR = 0.74
+# Its closeness bar: the one rule for bars (#110) gives no number (with no bar the trace seats none of its must-finds), so
+# it was set by reading 15 traces on two libraries (#131): 0.75 cut the poor seats from 8-9 to 3 and no good one of the nine tuned on.
+TRACE_BAR = 0.75
 TRACE_SEATS = 12
 TRACE_PER_DECADE = 2
 TRACE_POOL = 2000  # keyword-ranked rows blended into a trace's order; past these, meaning alone ranks
+TRACE_CLEAR = 0.80  # a seat not sharing a subject word must be at least this close (#131)
+DISTINCTIVE = 0.04  # a word in fewer than this share of passages names the subject; "day", "holy", "family" are in more
+# Words that ask about a teaching rather than name it ("Trace how prophets have taught about … from 1971 to now")
+ASKING = set("trace tracing traced taught teach teaches said say says spoken spoke speak prophets apostles leaders now today decades years".split())
+RELATED_WORDS = 5  # a trace from a passage takes its rarest words as the subject's
 TRACE_WORDS = 25  # a seat is a teaching in full: shorter paragraphs (a heading, a lead-in to a quote) score high on a few words
 MIN_WORDS = 8  # shorter paragraphs (headings, dates, "I am with you.") outrank real matches because BM25 favors short text
 FILLER = set(
@@ -509,15 +514,16 @@ def search_passages(
         if cites or not re.search(r"\w", query):
             return "A trace (over_time) follows a teaching put in words: give query, without cites."
         # The date range drops whole decades in trace_pool, since a Teachings chapter's stored date is its book's.
-        scored = query_closeness(con, "passages", query, *talk_filters(con, speakers, sources, None, None))
+        about = subject(query)
+        scored = query_closeness(con, "passages", about, *talk_filters(con, speakers, sources, None, None))
         if scored is None:
             return "Meanings aren't ready yet (the next update fills them in), so a trace can't be made now. Try search without over_time."
         where, params = talk_filters(con, speakers, sources, None, None)
         keyword = [r for (r,) in con.execute(
             f"SELECT rowid FROM passages WHERE {' AND '.join(['passages MATCH ?', *where])} ORDER BY bm25(passages, 1.0, 1.0) LIMIT ?",
-            [match_query(query), *params, TRACE_POOL])]
+            [match_query(about), *params, TRACE_POOL])]
         by = f" by {speaker_name(con, speakers[0])}" if speakers and len(speakers) == 1 else ""
-        return trace(con, *scored, f'"{echoed(query)}"{by}', speakers, sources, from_date, to_date, keyword=keyword)
+        return trace(con, *scored, f'"{echoed(query)}"{by}', speakers, sources, from_date, to_date, keyword=keyword, words=distinctive(con, about))
     phrases = [p for p in PHRASE.findall(query) if re.search(r"\w", p)]
     match = match_query(PHRASE.sub(" ", query))  # the words outside quotes, matched broadly
     # Each phrase is required; FTS5's own phrase match (stemmed) narrows the candidates, the exact check comes below.
@@ -562,7 +568,7 @@ def search_passages(
         scored = query_closeness(con, "passages", query, *filters)
         sense = closest(con, "passages", query, *filters, limit * POOL, scored) if scored else []
         if scored:
-            spread_line = decade_counts(trace_pool(con, *scored, sources, None, None))
+            spread_line = decade_counts(trace_pool(con, *scored, sources, None, None, words=distinctive(con, subject(query))))
         rows = blend(con, "passages", "speaker, name, title, source, date, url, anchor, text", rows.fetchall(), sense)
     numbers = paragraph_numbers(con, set(cited)) if cite else {}
     per_talk: dict[str, int] = {}
@@ -684,24 +690,47 @@ def decade_span(from_date: str | None, to_date: str | None) -> tuple[int, int]:
     return int(from_date[:4]) // 10 * 10 if from_date else 0, int(to_date[:4]) // 10 * 10 if to_date else 9990
 
 
+def subject(query: str) -> str:
+    """A trace's query reduced to the words that name its teaching: no filler, no asking words, no years; as typed if none are left."""
+    words = [w for w in re.findall(r"\w+", query) if w.lower() not in FILLER | ASKING and not w.isdigit()]
+    return " ".join(words) or query
+
+
+def distinctive(con: sqlite3.Connection, words: str, most: int = 0) -> list[str]:
+    """The subject's words found in fewer than DISTINCTIVE of passages (only the `most` rarest, if given), or its rarest
+    one when every word is common."""
+    total = con.execute("SELECT MAX(rowid) FROM passages").fetchone()[0] or 1
+    share = {w: con.execute("SELECT COUNT(*) FROM passages WHERE passages MATCH ?", (f'text : "{w}"',)).fetchone()[0] / total
+             for w in dict.fromkeys(w.lower() for w in re.findall(r"\w+", words)) if w not in FILLER}
+    rare = sorted((w for w, f in share.items() if f < DISTINCTIVE), key=share.get)
+    return (rare[:most] if most else rare) or sorted(share, key=share.get)[:1]
+
+
 def trace_pool(con: sqlite3.Connection, ids: np.ndarray, scores: np.ndarray, sources: list[str] | None,
-               from_date: str | None, to_date: str | None, skip: set[str] = frozenset(), keyword: list[int] = ()) -> list[dict]:
+               from_date: str | None, to_date: str | None, skip: set[str] = frozenset(), keyword: list[int] = (), words: list[str] = (),
+               clear: float = TRACE_CLEAR) -> list[dict]:
     """The passages a trace draws from, best first: clearing TRACE_BAR, in the date range's decades, not fragments,
     not the Church's own publications unless sources names them, not in a skipped talk; a reprint as its first printing.
-    Best is closest, or with a keyword ranking, best on both as search blends them."""
+    Best is closest, or with a keyword ranking, best on both as search blends them. With words, a passage must also
+    name one (FTS5's stemmed match on its text) or be at least `clear` close."""
     best = np.argsort(-scores)[:min(int((scores >= TRACE_BAR).sum()), 30000)]  # 30,000: under SQLite's limit on ? per query
     score = {int(ids[i]): float(scores[i]) for i in best}
     order = list(score)
     if not order:
         return []
     if keyword:
-        clear = set(order)
-        order = [r for r in fused(list(keyword), order) if r in clear]
+        passed = set(order)
+        order = [r for r in fused(list(keyword), order) if r in passed]
     # Without the text, which only seats need (trace reads theirs); spaces count the words, as near as matters here
     rows = {r[0]: r for r in con.execute(
         f"SELECT rowid, speaker, name, title, source, date, url, anchor, '' FROM passages WHERE rowid IN ({','.join('?' * len(order))})"
         f" AND length(text) - length(replace(text, ' ', '')) + 1 >= ?" + ("" if sources else " AND speaker <> ?"),
         [*order, TRACE_WORDS, *([] if sources else [CHURCH_SLUG])])}
+    if words and rows:  # meaning alone lets in passages that never name the subject: share a word of it (its stem) or be clearly closer
+        named_it = {r for (r,) in con.execute(
+            f"SELECT rowid FROM passages WHERE passages MATCH ? AND rowid IN ({','.join('?' * len(rows))})",
+            [f"text : ({' OR '.join(chr(34) + w + chr(34) for w in words)})", *rows])}
+        rows = {r: row for r, row in rows.items() if r in named_it or score[r] >= clear}
     origin = con.execute(f"SELECT DISTINCT url, speaker, title, date FROM passages WHERE url IN ({','.join('?' * len(skip))})", list(skip)).fetchall() if skip else []
     printing = first_printings(con, {r[6] for r in rows.values()} | set(skip), list({(r[6], r[1], r[3], r[5]) for r in rows.values()} | set(origin)))
     skipped = {printing[u] for u in skip}
@@ -765,11 +794,11 @@ def decade_counts(pool: list[dict]) -> str:
 
 
 def trace(con: sqlite3.Connection, ids: np.ndarray, scores: np.ndarray, what: str, speakers: list[str] | None,
-          sources: list[str] | None, from_date: str | None, to_date: str | None, skip: set[str] = frozenset(), keyword: list[int] = ()) -> str:
+          sources: list[str] | None, from_date: str | None, to_date: str | None, skip: set[str] = frozenset(), keyword: list[int] = (), words: list[str] = (), clear: float = TRACE_CLEAR) -> str:
     """A trace (#131) from closeness scores: each decade from the range's start (or the first seat's) to its end (or
     today's) under its heading, its seats in full, oldest first, or one line saying nothing there clears the bar."""
     one = bool(speakers) and len(speakers) == 1
-    pool = trace_pool(con, ids, scores, sources, from_date, to_date, skip, keyword)
+    pool = trace_pool(con, ids, scores, sources, from_date, to_date, skip, keyword, words, clear)
     seats = seated(pool, one)
     if not seats:
         return f"Nothing in the collection is close enough to {what} to trace it. Try other words, or search without over_time."
@@ -835,8 +864,10 @@ def related_passages(con: sqlite3.Connection, talk: str, paragraph: int, limit: 
     ids, scores = closeness_to(con, "passages", vectors[where[0]].astype(np.float32) / 127, *filters)
     scores[np.isin(ids, list(numbers))] = -1  # never the same talk
     origin = con.execute("SELECT title, name FROM passages WHERE rowid = ?", (at[0],)).fetchone()
-    if over_time:
-        return trace(con, ids, scores, f'¶{paragraph} of "{origin[0]}" ({named(origin[1])})', None, sources, None, None, {url})
+    if over_time:  # no subject in words: the start paragraph's own rarest words stand in for them
+        start = con.execute("SELECT text FROM passages WHERE rowid = ?", (at[0],)).fetchone()[0]
+        return trace(con, ids, scores, f'¶{paragraph} of "{origin[0]}" ({named(origin[1])})', None, sources, None, None, {url},
+                     words=distinctive(con, plain_words(start), RELATED_WORDS), clear=2)  # 2: passages score high against a passage, so no way around the words
     order = [i for i in np.argsort(-scores)[:400] if scores[i] >= MIN_MEANING]
     score = {int(ids[i]): float(scores[i]) for i in order}
     best = list(score)

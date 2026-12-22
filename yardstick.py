@@ -9,8 +9,9 @@ uv run yardstick.py --rescore RUN.json   grades a saved run again by today's che
 uv run yardstick.py --compare OLD NEW [job ...]   two saved runs' answers side by side, unlabelled; records your choices
 
 How the must-finds are asked never changes, or scores stop comparing: each question's own words go to search (talks) and
-search_scriptures (verses); a verse-study question also goes to search with cites. "Top 10" means a 10-result call
-returns it, "top 50" only a 50-result call.
+search_scriptures (verses); a verse-study question also goes to search with cites, and to related with that reference
+(#125; one verse only, so only 1 Nephi 3:7's question gets parallels; its cross-references are one call at any depth).
+"Top 10" means a 10-result call returns it, "top 50" only a 50-result call.
 shortcut: the question's words are the only query, where Claude would rephrase and search several times, so this is a
 floor for an answer's must-finds; upgrade by looking for them in the tool text each saved run keeps."""
 
@@ -30,7 +31,9 @@ from datetime import date, timedelta
 
 import evals
 from fetch import CALLINGS, DB, book_key
-from server import search_passages, search_verses, talk_id, talk_link
+from server import cross_referenced, related_verses, search_passages, search_verses, talk_id, talk_link, verse_parallels
+
+GUARD_EVERY = 200  # the guard asks about every 200th verse with cross-references: 94 verses, a few seconds
 
 RUNS = os.path.join(evals.HERE, "yardstick-runs")
 
@@ -186,12 +189,45 @@ def is_verse(ref: str, want: str) -> bool:
     return ref == want or (":" not in want and ref.startswith(want + ":"))
 
 
-def searched(con: sqlite3.Connection, question: str, cites: str | None, depth: int) -> tuple[set[str], set[str], list[str]]:
-    """Talk IDs from search, talk IDs from search with cites, and verse references from search_scriptures."""
+def searched(con: sqlite3.Connection, question: str, cites: str | None, depth: int) -> tuple[set[str], set[str], list[str], list[str], list[str]]:
+    """Talk IDs from search, talk IDs from search with cites, verse references from search_scriptures, and from related
+    with the cites reference its cross-references and its related verses."""
     ids = lambda text: set(re.findall(r"^Talk ID: (.+)$", text, re.M))
     plain = ids(search_passages(con, question, None, depth))
     cited = ids(search_passages(con, question, None, depth, cites=cites)) if cites else set()
-    return plain, cited, re.findall(r"^## (.+)$", search_verses(con, question, None, depth), re.M)
+    return plain, cited, re.findall(r"^## (.+)$", search_verses(con, question, None, depth), re.M), *parallels(verse_parallels(con, cites) if cites else "")
+
+
+def parallels(text: str) -> tuple[list[str], list[str]]:
+    """related's answer for a verse as (each verse its cross-references link, its related verses); "1 Kings 17:13 (11–13)"
+    is three verses, "1 Nephi 17:3, 50" two, and a whole chapter stays "Alma 32"."""
+    links, _, close = text.partition("## Related verses")
+    verses = []
+    for ref in re.findall(r"\[([^\]]+)\]\(", links):
+        chapter, _, nums = ref.partition(":")
+        nums = nums.split("(")[-1].rstrip(")")  # "15 (11–15)": the range in brackets is every verse to read
+        spans = [[int(n) for n in run.split("–")] for run in nums.split(", ")] if nums else []
+        verses += [f"{chapter}:{v}" for span in spans for v in range(span[0], span[-1] + 1)] or [ref]
+    return verses, re.findall(r"^### \[(.+?)\]", close, re.M)
+
+
+def guard(con: sqlite3.Connection, every: int = GUARD_EVERY) -> str:
+    """The related-verse guard (#125): how often a verse's related verses, before its cross-references are filtered out,
+    include one of them. "Must not get worse", never a target."""
+    # Recorded 2026-12-22 with the 0.70 bar: 21 of 94 verses (22%). Later changes compare with this.
+    asked, hit = 0, 0
+    for url, verse in con.execute("SELECT DISTINCT url, verse FROM verse_links WHERE kind = 'cross-ref' ORDER BY url, verse").fetchall()[::every]:
+        found = related_verses(con, url, verse)
+        if found is None:
+            continue
+        linked_to = cross_referenced(con, url, verse)
+        asked += 1
+        hit += any((link.split("&id=")[0], int(link.split("#p")[1])) in linked_to or (link.split("&id=")[0], None) in linked_to
+                   for _, _, link, _ in found)
+    if not asked:
+        return "Related-verse guard: no verse has both cross-references and meanings yet."
+    return (f"Related-verse guard (must not get worse): {hit} of {asked} verses with cross-references ({hit / asked:.0%}) have one among "
+            f"their related verses before those are filtered out.")
 
 
 def linked(text: str) -> list[tuple[str, str]]:
@@ -352,7 +388,8 @@ def must_finds(con: sqlite3.Connection) -> str:
                 if isinstance(want, tuple):
                     mine = {talk_id(u) for u in want}
                     return " and ".join(name for name, hit in (("search", got[0]), ("cites", got[1])) if mine & hit)
-                return "search_scriptures" if any(is_verse(ref, want) for ref in got[2]) else ""
+                return " and ".join(name for name, refs in (("search_scriptures", got[2]), ("related cross-reference", got[3]), ("related verse", got[4]))
+                                    if any(is_verse(ref, want) for ref in refs))
             place = "top 10" if how(near) else "top 50" if how(far) else "nowhere"
             counts[place] += 1
             via = how(near) or how(far)
@@ -529,12 +566,12 @@ def main():
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     if mode in ("--ask", "--rescore"):
         path = (rescore(saved, con, evals.library(str(DB))) if saved else
-                run(jobs or [1, 2, 3, 4, 5, "simple"], con, evals.library(str(DB)), evals.ask, RUNS, date.today(), must_finds(con)))
+                run(jobs or [1, 2, 3, 4, 5, "simple"], con, evals.library(str(DB)), evals.ask, RUNS, date.today(), must_finds(con) + "\n\n" + guard(con)))
         with open(path[:-5] + ".md", encoding="utf-8") as f:
             print(f.read().split("\n<details>")[0])
         print(f"Saved: {path}")
         return
-    print(must_finds(con))
+    print(must_finds(con) + "\n\n" + guard(con))
 
 
 if __name__ == "__main__":

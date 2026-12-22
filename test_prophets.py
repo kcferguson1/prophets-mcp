@@ -747,6 +747,57 @@ assert fetch.chapter_footnotes(vf) is True and vf.execute("SELECT COUNT(*) FROM 
 fetch.time.sleep = real_sleep
 fetch.get = real_get
 
+# related with a reference (#125): the Church's cross-references, every one, one reference per link, before related
+# verses found by meaning, which skip the verse itself, its next-door verses, its cross-references and weak matches.
+vp = connect(":memory:")
+ne17, kgs17, alma32, ether12 = (f"{S}/{p}?lang=eng" for p in ("bofm/1-ne/17", "ot/1-kgs/17", "bofm/alma/32", "bofm/ether/12"))
+for ref, url, v, cos in [("1 Nephi 3:7", ne3, 7, 1.0), ("1 Nephi 3:6", ne3, 6, 0.99), ("1 Nephi 3:8", ne3, 8, 0.99), ("1 Nephi 3:15", ne3, 15, 0.95),
+                         ("1 Nephi 17:3", ne17, 3, 0.97), ("1 Nephi 17:50", ne17, 50, 0.5), ("Alma 32:21", alma32, 21, 0.98),
+                         ("Ether 12:6", ether12, 6, 0.90), ("Genesis 1:1", gen1, 1, 0.3)] + [(f"1 Kings 17:{n}", kgs17, n, 0.5) for n in range(11, 16)]:
+    book, chapter = ref.rsplit(" ", 1)[0], int(ref.split(" ")[-1].split(":")[0])
+    vp.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", (ref, f"Text of {ref}.", "V", book, chapter, v, url, f"p{v}"))
+    vp.execute("INSERT INTO meanings VALUES ('verses', last_insert_rowid(), ?)", (meaning(cos),))
+server._meanings.clear()
+vp.execute("SAVEPOINT unready")
+vp.execute("DELETE FROM meanings")
+assert "Meanings aren't ready yet" in server.verse_parallels(vp, "1 Nephi 3:7")
+vp.execute("ROLLBACK TO unready")
+server._meanings.clear()
+no_notes = server.verse_parallels(vp, "1 Nephi 3:7")  # an older library: its footnotes come with the next update
+assert "next weekly update" in no_notes and "## Related verses" in no_notes and "[1 Nephi 3:15]" in no_notes, no_notes
+vp.execute("INSERT INTO pages VALUES (?, ?)", (ne3, b""))  # the chapter's footnotes read: none link anything
+assert "This verse's footnotes link no other verse." in server.verse_parallels(vp, "1 Nephi 3:7")
+vp.executemany("INSERT INTO verse_footnotes VALUES (?,?,?,?,?,?)", [(ne3, 7, "a", "cross-ref", "will", ""), (ne3, 7, "c", "cross-ref", "prepare", "")])
+vp.executemany("INSERT INTO verse_links VALUES (?,?,?,?,?,?,?)", [(ne3, 7, "a", "cross-ref", kgs17, n, n == 15) for n in range(11, 16)] + [
+    (ne3, 7, "c", "cross-ref", ne17, 3, True), (ne3, 7, "c", "cross-ref", ne17, 50, False), (ne3, 7, "c", "cross-ref", alma32, None, False),
+    (ne3, 7, "c", "trn", ether12, 6, True)])  # a Hebrew note's link isn't a cross-reference
+parallels = server.verse_parallels(vp, "1 Nephi 3:7")
+assert parallels.startswith("# Gospel parallels to 1 Nephi 3:7\n"), parallels
+# the Church's own form: the verse it names, then the range to read, linked at the named verse; a list stays a list
+assert (f"## Cross-references (the Church's, from this verse's footnotes)\n- 7a, on “will”: [1 Kings 17:15 (11–15)]({kgs17}&id=p15#p15)\n"
+        f"- 7c, on “prepare”: [1 Nephi 17:3, 50]({ne17}&id=p3#p3) · [Alma 32]({alma32})\n") in parallels, parallels
+related_part = parallels.split("## Related verses")[1]
+assert re.findall(r"\[(.+?)\]", related_part) == ["1 Nephi 3:15", "Ether 12:6"], related_part  # not 3:6, 3:8, 17:3, Alma 32:21 or Genesis 1:1
+assert "use only one that teaches the same truth" in related_part.split("\n")[1] and "never call it the Church's link" in related_part.split("\n")[1]
+assert "Text of Ether 12:6." in related_part and parallels.index("## Cross-references") < parallels.index("## Related verses")
+assert [r[0] for r in server.related_verses(vp, ne3, 7, bar=0)][:3] == ["Alma 32:21", "1 Nephi 17:3", "1 Nephi 3:15"]  # unfiltered, for the guard
+vp.execute("DELETE FROM meanings WHERE tbl = 'verses' AND id IN (SELECT rowid FROM verses WHERE ref IN ('1 Nephi 3:15', 'Ether 12:6'))")
+server._meanings.clear()
+assert "None is close enough in meaning" in server.verse_parallels(vp, "1 Nephi 3:7")
+# A whole-chapter cross-reference skips a whole chapter of close verses: the related verses past them are still found
+wide = connect(":memory:")
+alma1, alma2, ether1 = (f"{S}/bofm/{p}?lang=eng" for p in ("alma/1", "alma/2", "ether/1"))
+for ref, url, v, cos in [("Alma 1:1", alma1, 1, 1.0), ("Ether 1:1", ether1, 1, 0.9)] + [(f"Alma 2:{n}", alma2, n, 0.99) for n in range(1, 31)]:
+    wide.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", (ref, "x", "V", ref.split(" ")[0], int(ref.split(" ")[1].split(":")[0]), v, url, f"p{v}"))
+    wide.execute("INSERT INTO meanings VALUES ('verses', last_insert_rowid(), ?)", (meaning(cos),))
+wide.execute("INSERT INTO pages VALUES (?, ?)", (alma1, b""))
+wide.execute("INSERT INTO verse_links VALUES (?, 1, 'a', 'cross-ref', ?, NULL, 0)", (alma1, alma2))
+server._meanings.clear()
+assert "[Ether 1:1]" in server.verse_parallels(wide, "Alma 1:1"), server.verse_parallels(wide, "Alma 1:1")
+server._meanings.clear()
+assert "Give one verse" in server.verse_parallels(vp, "1 Kings 17:11-13") and "No book called" in server.verse_parallels(vp, "Hezekiah 1:1")
+server._meanings.clear()
+
 con.execute(f"PRAGMA user_version = {fetch.VERSION}")  # citations built (none cite these verses)
 assert "haven't been downloaded" in lookup_verses(con, "Moroni 10:4") and "haven't been downloaded" in search_verses(con, "faith", None)
 for ref, text, volume, book, ch, v in [
@@ -1636,12 +1687,22 @@ def yardstick_checks():
     real = yardstick.QUESTIONS, yardstick.searched
     con.execute("INSERT INTO verses VALUES ('Joel 1:2', 'words', 'V', 'Joel', 1, 2, 'u', 'p2')")
     talks = [t[4:-1] for t in new]
-    yardstick.QUESTIONS = [(2, "Q", "Joel 1", [("https://x.org/other", talks[0]), (talks[1],), (talks[2],), "Joel 1", "Joel 1:2"])]
+    con.executemany("INSERT INTO verses VALUES (?, 'words', 'V', 'Joel', ?, ?, 'u', 'p')", [("Joel 2:3", 2, 3), ("Joel 3:1", 3, 1)])
+    yardstick.QUESTIONS = [(2, "Q", "Joel 1", [("https://x.org/other", talks[0]), (talks[1],), (talks[2],), "Joel 1", "Joel 1:2", "Joel 2:3", "Joel 3:1"])]
     ids_of = [yardstick.talk_id(t) for t in talks]
-    yardstick.searched = lambda c, q, cites, depth: ({ids_of[0]}, set(), []) if depth == 10 else ({ids_of[0]}, {ids_of[1]}, ["Joel 1:1"])
+    # related's cross-references and related verses (#125) are one call, whatever the depth
+    yardstick.searched = lambda c, q, cites, depth: ({ids_of[0]}, set(), [], ["Joel 2:3"], ["Joel 3:1"]) if depth == 10 else ({ids_of[0]}, {ids_of[1]}, ["Joel 1:1"], ["Joel 2:3"], ["Joel 3:1"])
     scores = yardstick.must_finds(con)
     yardstick.QUESTIONS, yardstick.searched = real
-    assert "| 2 | Q | 1 | 3 | 5 |" in scores and "| | **Total** | 1 | 3 | 5 |" in scores and f"- top 50 (cites): {ids_of[1]}" in scores and "- nowhere: Joel 1:2" in scores, scores
+    assert "| 2 | Q | 3 | 5 | 7 |" in scores and "| | **Total** | 3 | 5 | 7 |" in scores and f"- top 50 (cites): {ids_of[1]}" in scores and "- nowhere: Joel 1:2" in scores, scores
+    assert "- top 10 (related cross-reference): Joel 2:3" in scores and "- top 10 (related verse): Joel 3:1" in scores, scores
+    # related's answer read back as verses: a link's verses each count, a range's too
+    assert yardstick.parallels(server.verse_parallels(vp, "1 Nephi 3:7")) == (
+        ["1 Kings 17:11", "1 Kings 17:12", "1 Kings 17:13", "1 Kings 17:14", "1 Kings 17:15", "1 Nephi 17:3", "1 Nephi 17:50", "Alma 32"], [])
+    assert yardstick.parallels("Give one verse") == ([], [])
+    # The guard (#125): before cross-references are filtered out, how often related verses include one, and the one rule's bar
+    assert yardstick.guard(vp, every=1) == ("Related-verse guard (must not get worse): 1 of 1 verses with cross-references (100%) have one among "
+                                            "their related verses before those are filtered out."), yardstick.guard(vp, every=1)
     # Blind comparison: the page never says which answer is newer, the choice is recorded by run, and unanswered questions are left out
     def saved_as(name, word):
         p = runs / name

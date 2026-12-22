@@ -30,7 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 import evals
-from fetch import CALLINGS, DB, book_key
+from fetch import CALLINGS, DB, book_key, connect
 from server import cross_referenced, related_verses, search_passages, search_verses, talk_id, talk_link, verse_parallels
 
 GUARD_EVERY = 200  # the guard asks about every 200th verse with cross-references: 94 verses, a few seconds
@@ -563,6 +563,7 @@ def main():
         return
     if not DB.exists():
         sys.exit(f"No database at {DB}: run uv run fetch.py (or --restore) first.")
+    connect().close()  # adds any table newer than the library, which a read-only connection can't
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     if mode in ("--ask", "--rescore"):
         path = (rescore(saved, con, evals.library(str(DB))) if saved else

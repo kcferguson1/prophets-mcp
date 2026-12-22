@@ -606,6 +606,8 @@ def fill_meanings(con) -> None:
     text is embedded once however many rows share it, shortest first, since a batch costs as much as its longest text.
     Another model's meanings all go first, in one step with the new record, so no reader ever sees the two mixed."""
     if con.execute("SELECT name FROM meaning_model").fetchone() != (MEANING_MODEL,):
+        if meaning_model(con) not in (None, MEANING_MODEL):
+            embed(["test"])  # a model that can't load stops here, before the old meanings go
         with con:
             if meaning_model(con) != MEANING_MODEL:
                 con.execute("DELETE FROM meanings")

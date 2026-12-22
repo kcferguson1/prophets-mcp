@@ -1021,10 +1021,16 @@ try:
     assert search_verses(mc, "sorrow", None).startswith("No verse matched")
     assert "Meanings aren't ready" in server.related_passages(rel, "t/A", 1)  # nor related
     assert server.related_verses(mc, "https://s/matt/5?lang=eng", 4) is None  # nor verse parallels
+    old = mc.execute("SELECT COUNT(*) FROM meanings").fetchone()[0]
+    fetch.embed = no_model
+    fetch.meanings_step(mc)  # the new model can't load: nothing is dropped, so going back needs no rebuild
+    assert mc.execute("SELECT COUNT(*) FROM meanings").fetchone()[0] == old and fetch.meaning_model(mc) == real_model
     def stops(texts, query=False):
-        raise OSError("stopped mid-rebuild")
+        if len(texts) > 1:
+            raise OSError("stopped mid-rebuild")
+        return fake_embed(texts)
     fetch.embed = stops
-    fetch.meanings_step(mc)  # the rebuild starts by dropping every old meaning, then stops
+    fetch.meanings_step(mc)  # the new model loads, every old meaning is dropped, then the rebuild stops
     assert mc.execute("SELECT COUNT(*) FROM meanings").fetchone()[0] == 0 and "Hope" not in search_passages(mc, "sorrow", None)
     fetch.embed = fake_embed
     embedded.clear()

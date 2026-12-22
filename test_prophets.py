@@ -833,6 +833,64 @@ server._meanings.clear()
 assert "Give one verse" in server.verse_parallels(vp, "1 Kings 17:11-13") and "No book called" in server.verse_parallels(vp, "Hezekiah 1:1")
 server._meanings.clear()
 
+# A study result for a well-cited verse (#126): footnotes linked by name, counts by decade, who cites it most, the verse's
+# own phrases counted from talk text, and passages chosen for the speaker's own words, one per speaker and decade.
+st = connect(":memory:")
+st.execute(f"PRAGMA user_version = {fetch.VERSION}")
+alma5, mosiah27 = f"{S}/bofm/alma/5?lang=eng", f"{S}/bofm/mosiah/27?lang=eng"
+born = "And now behold, I ask of you, my brethren of the church, have ye spiritually been born of God? Have ye received his image in your countenances?"
+st.executemany("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", [("Alma 5:14", born, "Book of Mormon", "Alma", 5, 14, alma5, "p14"),
+    ("Mosiah 27:25", "Marvel not that all mankind must be born again.", "Book of Mormon", "Mosiah", 27, 25, mosiah27, "p25")])
+st.execute("INSERT INTO pages VALUES (?, ?)", (alma5, b""))
+st.executemany("INSERT INTO verse_footnotes VALUES (?,?,?,?,?,?)", [(alma5, 14, "a", "cross-ref", "born", "Mosiah 27:25."), (alma5, 14, "a", "tg", "born", "TG Born of God.")])
+st.execute("INSERT INTO verse_links VALUES (?, 14, 'a', 'cross-ref', ?, 25, 1)", (alma5, mosiah27))
+own = " Every one of us must answer this question for ourselves, honestly and often, as we kneel in prayer and look at the way we treat the people closest to us each day."
+for slug, name, date, text, note in [
+    ("david-a-bednar", "David A. Bednar", "1985-04", "Alma asked the members of the church in Zarahemla a searching question in Alma 5:14." + own, None),
+    ("dallin-h-oaks", "Dallin H. Oaks", "1998-04", "Alma asked, “Have ye spiritually been born of God?”" + own, None),
+    ("dallin-h-oaks", "Dallin H. Oaks", "2000-01", "Alma asked, “Have ye spiritually been born of God?”" + own, None),  # the same talk in the Ensign
+    # Shares only five words: an echo, below every passage that quotes or teaches it, though its decade is new
+    ("gordon-b-hinckley", "Gordon B. Hinckley", "1975-04", "My brethren of the church, have we" + own[:-1] + "?", 1),  # 6 words, 2 distinctive
+    ("church", "The Church of Jesus Christ of Latter-day Saints", "2024-02", "Alma speaks to “my brethren of the church.”", 1),
+    ("church", "The Church of Jesus Christ of Latter-day Saints", "2024-03", "Alma speaks to “my brethren of the whole church.”", 1),  # an added word
+    ("henry-b-eyring", "Henry B. Eyring", "2005-04", "“" + born + "”", 1),
+    ("dallin-h-oaks", "Dallin H. Oaks", "2010-04", "Alma's words ring out: “have ye spiritually been born of God?”" + own, 2),
+    ("jeffrey-r-holland", "Jeffrey R. Holland", "2015-04", "Can we say we have “received his image in [our] countenances”?" + own, 3),
+    ("church", "The Church of Jesus Christ of Latter-day Saints", "2024-01", "Ponder the questions Alma asks the people. How would you answer them?", 1),
+]:
+    link, title = f"https://x/{slug}/{date}", "Talk 1998-04" if date == "2000-01" else f"Talk {date}"
+    st.executemany("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", [(title, text, slug, name, "General Conference", date, link, "p1"),
+                                                                     (title, "The next paragraph, where the speaker goes on.", slug, name, "General Conference", date, link, "p2")])
+    st.execute("INSERT INTO citations VALUES (?, 1, ?, 14, ?)", (link, alma5, note))
+studied = lookup_verses(st, "Alma 5:14")
+assert f"### Church-made links (verse footnotes)\n- 14a “born”: [Mosiah 27:25]({mosiah27}&id=p25#p25); TG Born of God.\n" in studied, studied
+# A talk printed twice (same speaker and title within a few years) is one talk, of its first printing's decade (#126 review)
+assert "\n9 passages in 9 talks cite Alma 5:14.\nTalks by decade: 1970s — 1 · 1980s — 1 · 1990s — 1 · 2000s — 1 · 2010s — 2 · 2020s — 3\n" in studied, studied
+assert "Cite it most (talks): Dallin H. Oaks — 2 · " in studied and "Latter-day Saints —" not in studied, studied  # the Church's lessons aren't a speaker
+# A short phrase needs all its distinctive words, and an added word ("whole") breaks a quote, where a swapped one ("[our]") doesn't
+assert ("Phrases of the verse quoted most (talks quoting each, counted from their text): “my brethren of the church” — 3 · "
+        "“have ye spiritually been born of God” — 3 · “Have ye received his image in your countenances” — 2\n") in studied, studied
+# Own words first, one per speaker and decade (Oaks once); then the verse quoted back, marked; the footnote-only lesson not at all
+assert re.findall(r"^## \d\. (.+?), ", studied, re.M) == ["David A. Bednar", "Dallin H. Oaks", "Henry B. Eyring", "Jeffrey R. Holland (died 2025)"], studied
+assert studied.count("Talk 1998-04") == 2 and "2000-01" not in studied and "Talk 2010-04" not in studied, studied  # 2: heading, credit
+assert "How it uses the verse: names the verse in its text without quoting it." in studied
+assert "How it uses the verse: quotes the verse, with the speaker's own words around it." in studied
+assert "How it uses the verse: only quotes the verse, with few words of its own; any comment would follow in ¶2 (get_talk)." in studied
+assert 'For every citing passage, call search with cites="Alma 5:14"' in studied and "Credit: — **Henry B. Eyring**, *Talk 2005-04*" in studied
+assert "Mostly" not in studied and "Meanings aren't ready yet" in studied  # no meanings: related verses say so, the rest still shows
+assert "Dallin H. Oaks — 2" not in lookup_verses(st, "Alma 5:14", speaker="dallin-h-oaks")  # one speaker's server: their talks only
+oaks_only = lookup_verses(st, "Alma 5:14", speaker="dallin-h-oaks")
+assert "How it uses the verse: echoes a phrase of it (“my brethren of the church”) without quoting it at length." in lookup_verses(st, "Alma 5:14", speaker="gordon-b-hinckley")
+assert "2 passages in 2 talks by Dallin H. Oaks cite Alma 5:14." in oaks_only and "### 2 of the passages in full\nChosen for the speaker's own words about this verse; oldest first." in oaks_only, oaks_only
+light = server.lookup_references(st, "Alma 5:14; Mosiah 27:25")  # light: links by name only, one count line, nothing else
+assert light.split("\n\n---\n\n")[0].endswith(f"\n\n14 {born}\n\nChurch-made links:\n- 14a “born”: Mosiah 27:25; TG Born of God.\n"
+                                                "Cited by 9 talks. Ask for Alma 5:14 alone for its full study: who taught from it, with passages."), light
+
+# A whole chapter: a count per verse, as before, and its most-taught verses (#116)
+st.executemany("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", [(f"Alma 5:{v}", "x", "Book of Mormon", "Alma", 5, v, alma5, f"p{v}") for v in (1, 2, 3)])
+st.executemany("INSERT INTO citations VALUES (?, 1, ?, ?, NULL)", [(f"https://x/c{v}{n}", alma5, v) for v in (1, 2, 3) for n in range(v)])
+assert "\nTalks citing each verse: 1 — 1 · 2 — 2 · 3 — 3 · 14 — 9\nMost taught: Alma 5:14 (9 talks) · Alma 5:3 (3 talks) · Alma 5:2 (2 talks)\n" in lookup_verses(st, "Alma 5")
+
 con.execute(f"PRAGMA user_version = {fetch.VERSION}")  # citations built (none cite these verses)
 assert "haven't been downloaded" in lookup_verses(con, "Moroni 10:4") and "haven't been downloaded" in search_verses(con, "faith", None)
 for ref, text, volume, book, ch, v in [
@@ -853,6 +911,7 @@ assert "No book called" in lookup_verses(con, "Hezekiah 1:1")
 assert "has no verse 9" in lookup_verses(con, "Moroni 10:9")
 assert "Give a reference" in lookup_verses(con, "Moroni")
 # Context: verses around the request, within the chapter; the heading names only what was asked, and the asked verses are bold.
+# One verse is a study result (#126): a bare library (no footnotes, meanings or citing talk) says so in each part.
 assert lookup_verses(con, "Moroni 10:4", context=1) == """## Moroni 10:4 (with 1 verse of context)
 Source: https://s/Moroni/10?lang=eng&id=p4#p4
 
@@ -860,16 +919,35 @@ Source: https://s/Moroni/10?lang=eng&id=p4#p4
 **4** Ask God with a sincere heart, with real intent, having faith in Christ.
 5 By the power of the Holy Ghost ye may know the truth of all things.
 
-No talks cite these verses.""", lookup_verses(con, "Moroni 10:4", context=1)
+### Church-made links (verse footnotes)
+This library doesn't have the verse footnotes yet: they arrive with the next weekly update. That is not the same as having none.
+
+### Related verses (machine-found by meaning, not the Church's)
+Meanings aren't ready yet (the next update fills them in), so related verses can't be found now.
+
+### Who taught from it
+No talk in the collection cites this verse, and none cites Moroni 10.""", lookup_verses(con, "Moroni 10:4", context=1)
 edge = lookup_verses(con, "Moroni 10:4-5", context=3)  # the chapter's stored verses run out after 5: no error, nothing invented
-assert edge.startswith("## Moroni 10:4-5 (with 3 verses of context)\n") and edge.endswith("\n3 Behold, I would exhort you.\n**4** Ask God with a sincere heart, with real intent, having faith in Christ.\n**5** By the power of the Holy Ghost ye may know the truth of all things.\n\nNo talks cite these verses."), edge
+assert edge.startswith("## Moroni 10:4-5 (with 3 verses of context)\n") and "\n3 Behold, I would exhort you.\n**4** Ask God with a sincere heart, with real intent, having faith in Christ.\n**5** By the power of the Holy Ghost ye may know the truth of all things.\n\n### Church-made links (verse footnotes)\n" in edge, edge
+assert "No talk in the collection cites these verses" in edge, edge
 assert "has no verse 9" in lookup_verses(con, "Moroni 10:9", context=10)  # neighbours exist, the asked verse doesn't
 assert lookup_verses(con, "Moroni 10", context=2) == lookup_verses(con, "Moroni 10")  # a whole chapter has nothing around it
 assert lookup_verses(con, "Moroni 10:4-5", context=-1) == lookup_verses(con, "Moroni 10:4-5")  # negative context means none
 # Several references in one call (#123), split by semicolons: each answered as if asked alone, a wrong one without losing the rest.
-assert server.lookup_references(con, "Moroni 10:4; Hezekiah 1:1; D&C 121:7;", context=1) == "\n\n---\n\n".join(
-    lookup_verses(con, ref, context=1) for ref in ("Moroni 10:4", "Hezekiah 1:1", "D&C 121:7"))
+# Several means fetch (#116): a light study result each, never a full one, with context as asked.
+several = server.lookup_references(con, "Moroni 10:4; Hezekiah 1:1; D&C 121:7;", context=1)
+assert several.split("\n\n---\n\n")[:2] == ["""## Moroni 10:4 (with 1 verse of context)
+Source: https://s/Moroni/10?lang=eng&id=p4#p4
+
+3 Behold, I would exhort you.
+**4** Ask God with a sincere heart, with real intent, having faith in Christ.
+5 By the power of the Holy Ghost ye may know the truth of all things.
+
+Verse footnotes: not in this library yet.
+No talk cites it. Ask for Moroni 10:4 alone for its full study: who taught from it, with passages.""", 'No book called "Hezekiah" in the standard works.'], several
+assert "peace be unto thy soul" in several and "###" not in several, several
 assert server.lookup_references(con, "Moroni 10:4") == lookup_verses(con, "Moroni 10:4")
+assert server.lookup_references(con, "Moroni 10:4; moroni 10:4") == lookup_verses(con, "Moroni 10:4")  # one distinct reference: the study
 con.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", ("Ether 1:1", "word " * 5000, "Book of Mormon", "Ether", 1, 1, "https://s/Ether/1?lang=eng", "p1"))
 assert server.lookup_references(con, "Ether 1; Moroni 10:4; Moroni 10:5").endswith("\n\nNot shown, because this call is full: Moroni 10:4; Moroni 10:5. Call again for the rest.")
 con.execute("DELETE FROM verses WHERE book = 'Ether'")
@@ -1146,10 +1224,15 @@ long_note = "See Moroni 10:4. " + "word " * 68  # 70 words
 up.execute("INSERT INTO footnotes VALUES (?, 1, 3, ?)", (intent, long_note.strip()))
 up.execute("INSERT INTO reread VALUES (?)", (intent,))
 pointer = 'To read the citing passages, call search with cites="Moroni 10:4-5" (query can be empty).'
-assert lookup_verses(up, "Moroni 10:4-5").endswith("\n\nTalks citing each verse: 4 — 2 · 5 — 1\n" + pointer), lookup_verses(up, "Moroni 10:4-5")
-assert "\n\nTalks by Henry B. Eyring citing each verse: 4 — 1 · 5 — 1\n" in lookup_verses(up, "Moroni 10:4-5", speaker="henry-b-eyring")
-assert lookup_verses(up, "Moroni 10:3").endswith("\n\nNo talks cite these verses.")
-assert lookup_verses(up, "Moroni 10:4", speaker="gerrit-w-gong").endswith("\n\nNo talks by Gerrit W. Gong cite these verses.")
+# A thinly cited range (#116): no counts by decade or phrases under 5 talks; each passage says how it cites, by verse.
+thin = lookup_verses(up, "Moroni 10:4-5")
+assert "\n### Who taught from it\n2 passages in 2 talks cite Moroni 10:4-5.\nTalks citing each verse: 4 — 2 · 5 — 1\n\n### 2 of the passages in full\n" in thin and "by decade" not in thin, thin
+assert "How it uses them: cites v. 4 only in a footnote, without quoting them.\n\nAsk God with real intent" in thin, thin
+assert "How it uses them: cites v. 4–5 only in a footnote" in thin and "For all" not in thin, thin  # nothing more to point to
+assert "1 passage in 1 talk by Henry B. Eyring cites Moroni 10:4-5." in lookup_verses(up, "Moroni 10:4-5", speaker="henry-b-eyring")
+assert lookup_verses(up, "Moroni 10:3").endswith("\n\n### Who taught from it\nNo talk in the collection cites this verse. 2 talks cite Moroni 10 "
+    '(a verse in it or the whole chapter); its most-taught verse is Moroni 10:4, cited by 2 talks. Read them with search, cites="Moroni 10".'), lookup_verses(up, "Moroni 10:3")
+assert "No talk by Gerrit W. Gong in the collection cites this verse, and none cites Moroni 10." in lookup_verses(up, "Moroni 10:4", speaker="gerrit-w-gong")
 up.execute("INSERT INTO citations VALUES (?, 1, ?, NULL, NULL)", (gone, moro))  # a whole-chapter citation
 assert lookup_verses(up, "Moroni 10").endswith(
     "\n\nTalks citing each verse: 4 — 2 · 5 — 1\nMoroni 10 is also cited as a whole chapter by 1 talk.\n"
@@ -1182,7 +1265,9 @@ assert search_passages(up, "", None, cites="Moroni 10:9") == "Moroni 10 has no v
 assert search_passages(up, "", None) == "Give a few words to search for."
 # While the re-read runs, counts give way to progress and cites says some talks may be missing.
 up.execute("PRAGMA user_version = 0")
-assert lookup_verses(up, "Moroni 10:4").endswith("\n\nCitation data is still being built: 4 of 4 talks done.")
+building = lookup_verses(up, "Moroni 10:4")  # says so, and still shows what it has
+assert "### Who taught from it\nCitation data is still being built: 4 of 4 talks done, so some citing talks may be missing.\n2 passages in 2 talks" in building, building
+assert server.lookup_references(up, "Moroni 10:4; Moroni 10:5").count("\nCitation data is still being built: 4 of 4 talks done. Ask for") == 2
 assert search_passages(up, "", None, cites="Moroni 10:4").startswith("Citation data is still being built: 4 of 4 talks done, so some citing talks may be missing.\n2 talks cite")
 up.execute(f"PRAGMA user_version = {fetch.VERSION}")
 # get_talk: footnotes whole, indented under their paragraph.
@@ -1875,10 +1960,12 @@ def yardstick_checks():
     yardstick.QUESTIONS = [(2, "Q", "Joel 1", [("https://x.org/other", talks[0]), (talks[1],), (talks[2],), "Joel 1", "Joel 1:2", "Joel 2:3", "Joel 3:1"])]
     ids_of = [yardstick.talk_id(t) for t in talks]
     # related's cross-references and related verses (#125) are one call, whatever the depth
-    yardstick.searched = lambda c, q, cites, depth: ({ids_of[0]}, set(), [], ["Joel 2:3"], ["Joel 3:1"]) if depth == 10 else ({ids_of[0]}, {ids_of[1]}, ["Joel 1:1"], ["Joel 2:3"], ["Joel 3:1"])
+    # and so are the study result's passages (#126)
+    yardstick.searched = lambda c, q, cites, depth: ({ids_of[0]}, set(), [], ["Joel 2:3"], ["Joel 3:1"], {ids_of[2]}) if depth == 10 else ({ids_of[0]}, {ids_of[1]}, ["Joel 1:1"], ["Joel 2:3"], ["Joel 3:1"], {ids_of[2]})
     scores = yardstick.must_finds(con)
     yardstick.QUESTIONS, yardstick.searched = real
-    assert "| 2 | Q | 3 | 5 | 7 |" in scores and "| | **Total** | 3 | 5 | 7 |" in scores and f"- top 50 (cites): {ids_of[1]}" in scores and "- nowhere: Joel 1:2" in scores, scores
+    assert "| 2 | Q | 4 | 6 | 7 |" in scores and "| | **Total** | 4 | 6 | 7 |" in scores and f"- top 50 (cites): {ids_of[1]}" in scores and "- nowhere: Joel 1:2" in scores, scores
+    assert f"- top 10 (study): {ids_of[2]}" in scores, scores
     assert "- top 10 (related cross-reference): Joel 2:3" in scores and "- top 10 (related verse): Joel 3:1" in scores, scores
     # related's answer read back as verses: a link's verses each count, a range's too
     assert yardstick.parallels(server.verse_parallels(vp, "1 Nephi 3:7")) == (

@@ -1,7 +1,7 @@
 """The yardstick (#121): 25 study questions, five for each study job, that every improvement is judged by, before and after,
 and three simple questions scored apart (#139).
 
-uv run yardstick.py                      where search puts each approved must-find (#111); no Claude call, about 10 seconds
+uv run yardstick.py                      where the tools put each approved must-find (#111); no Claude call, about 25 seconds
 uv run yardstick.py --ask [job ...]      asks Claude the questions (all 25 and the 3 simple ones, or only the jobs named:
                                          1 to 5 for their five each, "simple" for the simple three), grades the calendar
                                          rules, records what each answer cost; saves yardstick-runs/<time>.json and .md
@@ -10,7 +10,9 @@ uv run yardstick.py --compare OLD NEW [job ...]   two saved runs' answers side b
 
 How the must-finds are asked never changes, or scores stop comparing: each question's own words go to search (talks) and
 search_scriptures (verses); a verse-study question also goes to search with cites, and to related with that reference
-(#125; one verse only, so only 1 Nephi 3:7's question gets parallels; its cross-references are one call at any depth).
+(#125; one verse only, so only 1 Nephi 3:7's question gets parallels; its cross-references are one call at any depth), and
+to get_verses for its study result's passages (#126, which moved no score; up to 5 verses, so not Alma 32 or Isaiah 53;
+one call at any depth).
 "Top 10" means a 10-result call returns it, "top 50" only a 50-result call.
 shortcut: the question's words are the only query, where Claude would rephrase and search several times, so this is a
 floor for an answer's must-finds; upgrade by looking for them in the tool text each saved run keeps."""
@@ -31,7 +33,7 @@ from datetime import date, timedelta
 
 import evals
 from fetch import CALLINGS, DB, book_key, connect
-from server import cross_referenced, month_year, related_verses, search_passages, search_verses, talk_id, talk_link, taught_since, verse_parallels
+from server import cross_referenced, lookup_verses, month_year, related_verses, search_passages, search_verses, talk_id, talk_link, taught_since, verse_parallels
 
 GUARD_EVERY = 200  # the guard asks about every 200th verse with cross-references: 94 verses, a few seconds
 
@@ -189,13 +191,14 @@ def is_verse(ref: str, want: str) -> bool:
     return ref == want or (":" not in want and ref.startswith(want + ":"))
 
 
-def searched(con: sqlite3.Connection, question: str, cites: str | None, depth: int) -> tuple[set[str], set[str], list[str], list[str], list[str]]:
-    """Talk IDs from search, talk IDs from search with cites, verse references from search_scriptures, and from related
-    with the cites reference its cross-references and its related verses."""
+def searched(con: sqlite3.Connection, question: str, cites: str | None, depth: int) -> tuple[set[str], set[str], list[str], list[str], list[str], set[str]]:
+    """Talk IDs from search, talk IDs from search with cites, verse references from search_scriptures, from related
+    with the cites reference its cross-references and its related verses, and talk IDs from get_verses's study result for it."""
     ids = lambda text: set(re.findall(r"^Talk ID: (.+)$", text, re.M))
     plain = ids(search_passages(con, question, None, depth))
     cited = ids(search_passages(con, question, None, depth, cites=cites)) if cites else set()
-    return plain, cited, re.findall(r"^## (.+)$", search_verses(con, question, None, depth), re.M), *parallels(verse_parallels(con, cites) if cites else "")
+    return (plain, cited, re.findall(r"^## (.+)$", search_verses(con, question, None, depth), re.M), *parallels(verse_parallels(con, cites) if cites else ""),
+            ids(lookup_verses(con, cites)) if cites else set())
 
 
 def parallels(text: str) -> tuple[list[str], list[str]]:
@@ -385,10 +388,10 @@ def must_finds(con: sqlite3.Connection) -> str:
         counts = {"top 10": 0, "top 50": 0, "nowhere": 0}
         detail.append(f"\n**{question}**")
         for want in wanted:
-            def how(got) -> str:  # which call returned it: search, search with cites, search_scriptures
+            def how(got) -> str:  # which calls returned it: search, cites or study for a talk; search_scriptures or related for a verse
                 if isinstance(want, tuple):
                     mine = {talk_id(u) for u in want}
-                    return " and ".join(name for name, hit in (("search", got[0]), ("cites", got[1])) if mine & hit)
+                    return " and ".join(name for name, hit in (("search", got[0]), ("cites", got[1]), ("study", got[5])) if mine & hit)
                 return " and ".join(name for name, refs in (("search_scriptures", got[2]), ("related cross-reference", got[3]), ("related verse", got[4]))
                                     if any(is_verse(ref, want) for ref in refs))
             place = "top 10" if how(near) else "top 50" if how(far) else "nowhere"

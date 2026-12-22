@@ -169,3 +169,11 @@ _Avoid_: Citation (a talk pointing at a verse), footnote (the note that holds it
 **Related verse**:
 A verse that says much the same thing as another verse in other words, found by what it means; a machine-found gospel parallel, never one the Church made.
 _Avoid_: Cross-reference, similar verse, match
+
+**Study result**:
+What get_verses returns for one verse, or a few verses in a row, asked for alone: the verses, the links in their verse footnotes, related verses, and who taught from them, with a few citing passages in full chosen for the speaker's own words about the verse.
+_Avoid_: Verse report, deep dive, full lookup
+
+**Light study result**:
+What each reference gets when several are asked for in one call: its text, the links in its verse footnotes and how many talks cite it, with a note to ask for it alone for the study result.
+_Avoid_: Summary, short lookup

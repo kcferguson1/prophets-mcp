@@ -1,7 +1,7 @@
 """The yardstick (#121): 25 study questions, five for each study job, that every improvement is judged by, before and after,
 and three simple questions scored apart (#139).
 
-uv run yardstick.py                      where search puts each approved must-find (#111); no Claude call, about 10 seconds
+uv run yardstick.py                      where the tools put each approved must-find (#111); no Claude call, about 25 seconds
 uv run yardstick.py --ask [job ...]      asks Claude the questions (all 25 and the 3 simple ones, or only the jobs named:
                                          1 to 5 for their five each, "simple" for the simple three), grades the calendar
                                          rules, records what each answer cost; saves yardstick-runs/<time>.json and .md
@@ -11,7 +11,8 @@ uv run yardstick.py --compare OLD NEW [job ...]   two saved runs' answers side b
 How the must-finds are asked never changes, or scores stop comparing: each question's own words go to search (talks) and
 search_scriptures (verses); a verse-study question also goes to search with cites, and to related with that reference
 (#125; one verse only, so only 1 Nephi 3:7's question gets parallels; its cross-references are one call at any depth), and
-to get_verses for its study result's passages (#126; up to 5 verses, so not Alma 32 or Isaiah 53; one call at any depth).
+to get_verses for its study result's passages (#126, which moved no score; up to 5 verses, so not Alma 32 or Isaiah 53;
+one call at any depth).
 "Top 10" means a 10-result call returns it, "top 50" only a 50-result call.
 shortcut: the question's words are the only query, where Claude would rephrase and search several times, so this is a
 floor for an answer's must-finds; upgrade by looking for them in the tool text each saved run keeps."""
@@ -386,7 +387,7 @@ def must_finds(con: sqlite3.Connection) -> str:
         counts = {"top 10": 0, "top 50": 0, "nowhere": 0}
         detail.append(f"\n**{question}**")
         for want in wanted:
-            def how(got) -> str:  # which call returned it: search, search with cites, search_scriptures
+            def how(got) -> str:  # which calls returned it: search, cites or study for a talk; search_scriptures or related for a verse
                 if isinstance(want, tuple):
                     mine = {talk_id(u) for u in want}
                     return " and ".join(name for name, hit in (("search", got[0]), ("cites", got[1]), ("study", got[5])) if mine & hit)

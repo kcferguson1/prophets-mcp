@@ -828,7 +828,7 @@ for slug, name, date, text, note in [
                                                                      (title, "The next paragraph, where the speaker goes on.", slug, name, "General Conference", date, link, "p2")])
     st.execute("INSERT INTO citations VALUES (?, 1, ?, 14, ?)", (link, alma5, note))
 studied = lookup_verses(st, "Alma 5:14")
-assert f"### Church-made links (the verse's footnotes)\n- 14a “born”: [Mosiah 27:25]({mosiah27}&id=p25#p25); TG Born of God.\n" in studied, studied
+assert f"### Church-made links (verse footnotes)\n- 14a “born”: [Mosiah 27:25]({mosiah27}&id=p25#p25); TG Born of God.\n" in studied, studied
 # A talk printed twice (same speaker and title within a few years) is one talk, of its first printing's decade (#126 review)
 assert "\n9 passages in 9 talks cite Alma 5:14.\nTalks by decade: 1970s — 1 · 1980s — 1 · 1990s — 1 · 2000s — 1 · 2010s — 2 · 2020s — 3\n" in studied, studied
 assert "Cite it most (talks): Dallin H. Oaks — 2 · " in studied and "Latter-day Saints —" not in studied, studied  # the Church's lessons aren't a speaker
@@ -884,8 +884,8 @@ Source: https://s/Moroni/10?lang=eng&id=p4#p4
 **4** Ask God with a sincere heart, with real intent, having faith in Christ.
 5 By the power of the Holy Ghost ye may know the truth of all things.
 
-### Church-made links (the verse's footnotes)
-This library doesn't have the scripture footnotes yet: they arrive with the next weekly update. That is not the same as having none.
+### Church-made links (verse footnotes)
+This library doesn't have the verse footnotes yet: they arrive with the next weekly update. That is not the same as having none.
 
 ### Related verses (machine-found by meaning, not the Church's)
 Meanings aren't ready yet (the next update fills them in), so related verses can't be found now.
@@ -893,7 +893,7 @@ Meanings aren't ready yet (the next update fills them in), so related verses can
 ### Who taught from it
 No talk in the collection cites this verse, and none cites Moroni 10.""", lookup_verses(con, "Moroni 10:4", context=1)
 edge = lookup_verses(con, "Moroni 10:4-5", context=3)  # the chapter's stored verses run out after 5: no error, nothing invented
-assert edge.startswith("## Moroni 10:4-5 (with 3 verses of context)\n") and "\n3 Behold, I would exhort you.\n**4** Ask God with a sincere heart, with real intent, having faith in Christ.\n**5** By the power of the Holy Ghost ye may know the truth of all things.\n\n### Church-made links (the verses' footnotes)\n" in edge, edge
+assert edge.startswith("## Moroni 10:4-5 (with 3 verses of context)\n") and "\n3 Behold, I would exhort you.\n**4** Ask God with a sincere heart, with real intent, having faith in Christ.\n**5** By the power of the Holy Ghost ye may know the truth of all things.\n\n### Church-made links (verse footnotes)\n" in edge, edge
 assert "No talk in the collection cites these verses" in edge, edge
 assert "has no verse 9" in lookup_verses(con, "Moroni 10:9", context=10)  # neighbours exist, the asked verse doesn't
 assert lookup_verses(con, "Moroni 10", context=2) == lookup_verses(con, "Moroni 10")  # a whole chapter has nothing around it
@@ -908,10 +908,11 @@ Source: https://s/Moroni/10?lang=eng&id=p4#p4
 **4** Ask God with a sincere heart, with real intent, having faith in Christ.
 5 By the power of the Holy Ghost ye may know the truth of all things.
 
-Footnotes: not in this library yet.
+Verse footnotes: not in this library yet.
 No talk cites it. Ask for Moroni 10:4 alone for its full study: who taught from it, with passages.""", 'No book called "Hezekiah" in the standard works.'], several
 assert "peace be unto thy soul" in several and "###" not in several, several
 assert server.lookup_references(con, "Moroni 10:4") == lookup_verses(con, "Moroni 10:4")
+assert server.lookup_references(con, "Moroni 10:4; moroni 10:4") == lookup_verses(con, "Moroni 10:4")  # one distinct reference: the study
 con.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", ("Ether 1:1", "word " * 5000, "Book of Mormon", "Ether", 1, 1, "https://s/Ether/1?lang=eng", "p1"))
 assert server.lookup_references(con, "Ether 1; Moroni 10:4; Moroni 10:5").endswith("\n\nNot shown, because this call is full: Moroni 10:4; Moroni 10:5. Call again for the rest.")
 con.execute("DELETE FROM verses WHERE book = 'Ether'")

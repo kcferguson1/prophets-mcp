@@ -410,7 +410,7 @@ Elder Maxwell's count also includes two of his popular BYU speeches from the 197
 | Ezra Taft Benson | `ezra-taft-benson` | 13th President of the Church (died 1994) | 1943 | 62 | 0 | 24 | 4,227 |
 | Howard W. Hunter | `howard-w-hunter` | 14th President of the Church (died 1995) | 1959 | 51 | 0 | 24 | 2,488 |
 | N. Eldon Tanner | `n-eldon-tanner` | First Counselor in the First Presidency (died 1982) | 1962 | 48 | 0 | 0 | 2,293 |
-| Marion G. Romney | `marion-g-romney` | First Counselor in the First Presidency (died 1988) | 1951 | 63 | 0 | 0 | 3,581 |
+| Marion G. Romney | `marion-g-romney` | President of the Quorum of the Twelve Apostles (died 1988) | 1951 | 63 | 0 | 0 | 3,581 |
 | Hugh B. Brown | `hugh-b-brown` | Quorum of the Twelve Apostles (died 1975) | 1958 | 2 | 1 | 0 | 95 |
 | Mark E. Petersen | `mark-e-petersen` | Quorum of the Twelve Apostles (died 1984) | 1944 | 27 | 0 | 0 | 1,863 |
 | Delbert L. Stapley | `delbert-l-stapley` | Quorum of the Twelve Apostles (died 1978) | 1950 | 12 | 0 | 0 | 592 |

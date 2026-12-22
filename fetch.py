@@ -165,7 +165,7 @@ CALLINGS = {
     "ezra-taft-benson": "13th President of the Church (died 1994)",
     "howard-w-hunter": "14th President of the Church (died 1995)",
     "n-eldon-tanner": "First Counselor in the First Presidency (died 1982)",
-    "marion-g-romney": "First Counselor in the First Presidency (died 1988)",
+    "marion-g-romney": "President of the Quorum of the Twelve Apostles (died 1988)",
     "hugh-b-brown": "Quorum of the Twelve Apostles (died 1975)",
     "mark-e-petersen": "Quorum of the Twelve Apostles (died 1984)",
     "delbert-l-stapley": "Quorum of the Twelve Apostles (died 1978)",

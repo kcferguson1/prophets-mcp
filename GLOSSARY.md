@@ -86,6 +86,10 @@ _Avoid_: Hit, snippet, excerpt
 Finding paragraphs and verses by what they say rather than the words they use, blended with word search so a question asked in other words still finds them. Quoted phrases and citation searches use words alone.
 _Avoid_: Semantic search, vector search, AI search
 
+**Meaning model**:
+The model that turns each paragraph, verse and question into numbers for meaning search. The database records which one made its meanings; meanings from different models are never compared.
+_Avoid_: Embedding model, encoder
+
 ### Answers
 
 **Gospel question**:

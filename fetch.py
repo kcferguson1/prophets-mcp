@@ -37,6 +37,9 @@ CHECKED = DB.with_suffix(".checked")  # touched only when a full run finishes cl
 MODELS = DB.with_name("models")  # the meaning model's files; not the system temp folder, which macOS clears
 MODEL = "BAAI/bge-small-en-v1.5"  # small English model, 384 numbers per text, runs on the computer itself
 DIMENSIONS = 384
+# Recorded with the meanings, so changing the model or its size remakes them all, never mixes them (#128).
+MEANING_MODEL = f"{MODEL}, {DIMENSIONS} numbers"
+FIRST_MEANING_MODEL = "BAAI/bge-small-en-v1.5, 384 numbers"  # made every meaning in a database from before the record
 MEANING_BATCH = 2048  # texts embedded and saved per commit, so a stopped run loses little
 CHURCH = "https://www.churchofjesuschrist.org"
 BYU = "https://speeches.byu.edu"
@@ -562,10 +565,18 @@ def connect(path=DB) -> sqlite3.Connection:
     con.execute("CREATE TABLE IF NOT EXISTS verse_links (url TEXT, verse INTEGER, marker TEXT, kind TEXT, to_url TEXT, to_verse INTEGER, named INTEGER)")
     con.execute("CREATE INDEX IF NOT EXISTS verse_footnotes_verse ON verse_footnotes (url, verse)")
     con.execute("CREATE INDEX IF NOT EXISTS verse_links_verse ON verse_links (url, verse)")
-    # Each paragraph's and verse's meaning for search: 384 numbers, one signed byte each (see compact), keyed by its
+    # Each paragraph's and verse's meaning for search: DIMENSIONS numbers, one signed byte each (see compact), keyed by its
     # table and row id.
     con.execute("CREATE TABLE IF NOT EXISTS meanings (tbl TEXT, id INTEGER, vector BLOB, PRIMARY KEY (tbl, id)) WITHOUT ROWID")
+    # One row: the MEANING_MODEL that made every stored meaning.
+    con.execute("CREATE TABLE IF NOT EXISTS meaning_model (name TEXT)")
     return con
+
+
+def meaning_model(con) -> str | None:
+    """The model that made the stored meanings, or None when there are none."""
+    row = con.execute("SELECT name FROM meaning_model").fetchone()
+    return row[0] if row else FIRST_MEANING_MODEL if con.execute("SELECT 1 FROM meanings LIMIT 1").fetchone() else None
 
 
 _model = None
@@ -592,7 +603,16 @@ def compact(vectors: np.ndarray) -> np.ndarray:
 
 def fill_meanings(con) -> None:
     """Embed every paragraph and verse that has no meaning yet, and drop the meanings of rows that are gone. Each
-    text is embedded once however many rows share it, shortest first, since a batch costs as much as its longest text."""
+    text is embedded once however many rows share it, shortest first, since a batch costs as much as its longest text.
+    Another model's meanings all go first, in one step with the new record, so no reader ever sees the two mixed."""
+    if con.execute("SELECT name FROM meaning_model").fetchone() != (MEANING_MODEL,):
+        if meaning_model(con) not in (None, MEANING_MODEL):
+            embed(["test"])  # a model that can't load stops here, before the old meanings go
+        with con:
+            if meaning_model(con) != MEANING_MODEL:
+                con.execute("DELETE FROM meanings")
+            con.execute("DELETE FROM meaning_model")
+            con.execute("INSERT INTO meaning_model VALUES (?)", (MEANING_MODEL,))
     for table, kind in (("passages", "paragraphs"), ("verses", "verses")):
         with con:
             con.execute(f"DELETE FROM meanings WHERE tbl = ? AND id NOT IN (SELECT rowid FROM {table})", (table,))

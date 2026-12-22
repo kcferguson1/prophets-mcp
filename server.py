@@ -33,8 +33,7 @@ RRF_K = 60  # reciprocal rank fusion's usual constant: past the first few, ranks
 # Meaning matches less similar than this are noise: on the real index, nonsense ("zzz", "pizza toppings recipe")
 # peaks near 0.69, while real questions ("when prayers seem unanswered") start near 0.73.
 MIN_MEANING = 0.70
-# #110's one rule gives no number here: 1 Nephi 3:7's must-finds are all cross-references, filtered out before related verses.
-# So MIN_MEANING's noise ceiling instead; it keeps 29 of the 31 cross-references related verses found in the guard's sample.
+# The rule for bars (#110) gives no number here, its must-finds being cross-references; this one keeps 29 of 31 in the guard's sample.
 MIN_RELATED_VERSE = MIN_MEANING
 MAX_RELATED_VERSES = 5  # #107
 MIN_WORDS = 8  # shorter paragraphs (headings, dates, "I am with you.") outrank real matches because BM25 favors short text
@@ -722,6 +721,11 @@ def cross_references(con: sqlite3.Connection, url: str, verse: int) -> list[tupl
     return notes
 
 
+def cross_referenced(con: sqlite3.Connection, url: str, verse: int) -> set[tuple[str, int | None]]:
+    """Every verse a verse's cross-references link, as (chapter link, verse), verse None for a whole chapter."""
+    return set(con.execute("SELECT to_url, to_verse FROM verse_links WHERE url = ? AND verse = ? AND kind = 'cross-ref'", (url, verse)))
+
+
 def related_verses(con: sqlite3.Connection, url: str, verse: int, skip: set = frozenset(), limit: int = MAX_RELATED_VERSES,
                    bar: float = MIN_RELATED_VERSE) -> list[tuple[str, str, str, float]] | None:
     """Up to `limit` verses closest in meaning to one verse, as (reference, text, link, closeness), closest first: never
@@ -737,10 +741,10 @@ def related_verses(con: sqlite3.Connection, url: str, verse: int, skip: set = fr
     scores = np.concatenate([vectors[i:i + 8192].astype(np.float32) @ q for i in range(0, len(vectors), 8192)]) / 127
     # Ruled out before the cut, so a whole-chapter cross-reference (up to 176 verses) can't crowd out the rest
     chapters = {u for u, _ in skip} | {url}
-    out = [r for r, u, v in con.execute(
+    excluded = [r for r, u, v in con.execute(
         f"SELECT rowid, url, CAST(verse AS INTEGER) FROM verses WHERE url IN ({','.join('?' * len(chapters))})", list(chapters))
         if (u == url and abs(v - verse) <= 1) or (u, v) in skip or (u, None) in skip]
-    scores[np.isin(ids, out)] = -1
+    scores[np.isin(ids, excluded)] = -1
     top = np.argpartition(-scores, min(limit, len(scores) - 1))[:limit]
     order = [int(i) for i in top[np.argsort(-scores[top])] if scores[i] >= bar]
     rows = {r[0]: r[1:] for r in con.execute(
@@ -772,16 +776,15 @@ def verse_parallels(con: sqlite3.Connection, reference: str) -> str:
     else:
         out[-1] += "".join(f"\n- {marker}" + (f", on “{word}”" if word else "") + ": " + " · ".join(f"[{r}]({link})" for r, link in refs)
                            for marker, word, refs in notes)
-    skip = {(u, v) for u, v in con.execute("SELECT to_url, to_verse FROM verse_links WHERE url = ? AND verse = ? AND kind = 'cross-ref'", (url, first))}
-    found = related_verses(con, url, first, skip)
-    out.append("## Related verses (machine-found by meaning, not the Church's; never a cross-reference or a next-door verse). Many match "
-               "on wording alone: read each, use only one that teaches the same truth, and present it never as the Church's link")
+    found = related_verses(con, url, first, cross_referenced(con, url, first))
+    out.append("## Related verses (machine-found by meaning, not the Church's)")
     if found is None:
         out[-1] += "\nMeanings aren't ready yet (the next update fills them in), so related verses can't be found now."
     elif not found:
         out[-1] += "\nNone is close enough in meaning to show."
     else:
-        out[-1] += ", closest first" + "".join(f"\n\n### [{ref}]({link})\n{text}" for ref, text, link, _ in found)
+        out[-1] += ("\nClosest first. Many match on wording alone: use only one that teaches the same truth, "
+                    "and never call it the Church's link.") + "".join(f"\n\n### [{ref}]({link})\n{text}" for ref, text, link, _ in found)
     return "\n\n".join(out) + f"\n\nGet any of these verses' exact text with get_verses. {QUOTE_VERSES}"
 
 
@@ -1095,10 +1098,10 @@ def main():
 
         @mcp.tool(description="Use to draw parallels for a gospel question. Given one passage (its Talk ID and ¶ number from search or get_talk), find up to 6 passages from other talks that say much the same thing in other words, across speakers, sources and decades: at most one per talk, the closest of each kind of source included, closest first. Optional sources narrows them, e.g. [\"Saints\"] for the history behind a teaching. "
                                  "Or, instead of a passage, give reference, one verse like \"1 Nephi 3:7\", for its gospel parallels in scripture: first every cross-reference the Church put in its footnotes, then up to 5 related verses found by meaning, each kind labelled.")
-        def related(talk: str = "", paragraph: int = 0, limit: int = 6, sources: list[str] | None = None, reference: str = "") -> str:
+        def related(talk: str = "", paragraph: int | None = None, limit: int = 6, sources: list[str] | None = None, reference: str = "") -> str:
             if reference:
                 return verse_parallels(con, reference)
-            if not talk:
+            if not talk or paragraph is None:
                 return 'Give a passage (its Talk ID and ¶ number) or a verse (reference, like "1 Nephi 3:7").'
             return related_passages(con, talk, paragraph, max(1, min(limit, 12)), sources)
 

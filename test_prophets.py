@@ -758,6 +758,11 @@ for ref, url, v, cos in [("1 Nephi 3:7", ne3, 7, 1.0), ("1 Nephi 3:6", ne3, 6, 0
     vp.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", (ref, f"Text of {ref}.", "V", book, chapter, v, url, f"p{v}"))
     vp.execute("INSERT INTO meanings VALUES ('verses', last_insert_rowid(), ?)", (meaning(cos),))
 server._meanings.clear()
+vp.execute("SAVEPOINT unready")
+vp.execute("DELETE FROM meanings")
+assert "Meanings aren't ready yet" in server.verse_parallels(vp, "1 Nephi 3:7")
+vp.execute("ROLLBACK TO unready")
+server._meanings.clear()
 no_notes = server.verse_parallels(vp, "1 Nephi 3:7")  # an older library: its footnotes come with the next update
 assert "next weekly update" in no_notes and "## Related verses" in no_notes and "[1 Nephi 3:15]" in no_notes, no_notes
 vp.execute("INSERT INTO pages VALUES (?, ?)", (ne3, b""))  # the chapter's footnotes read: none link anything
@@ -773,7 +778,7 @@ assert (f"## Cross-references (the Church's, from this verse's footnotes)\n- 7a,
         f"- 7c, on “prepare”: [1 Nephi 17:3, 50]({ne17}&id=p3#p3) · [Alma 32]({alma32})\n") in parallels, parallels
 related_part = parallels.split("## Related verses")[1]
 assert re.findall(r"\[(.+?)\]", related_part) == ["1 Nephi 3:15", "Ether 12:6"], related_part  # not 3:6, 3:8, 17:3, Alma 32:21 or Genesis 1:1
-assert "use only one that teaches the same truth" in related_part.split("\n")[0] and "never as the Church's" in related_part.split("\n")[0]
+assert "use only one that teaches the same truth" in related_part.split("\n")[1] and "never call it the Church's link" in related_part.split("\n")[1]
 assert "Text of Ether 12:6." in related_part and parallels.index("## Cross-references") < parallels.index("## Related verses")
 assert [r[0] for r in server.related_verses(vp, ne3, 7, bar=0)][:3] == ["Alma 32:21", "1 Nephi 17:3", "1 Nephi 3:15"]  # unfiltered, for the guard
 vp.execute("DELETE FROM meanings WHERE tbl = 'verses' AND id IN (SELECT rowid FROM verses WHERE ref IN ('1 Nephi 3:15', 'Ether 12:6'))")

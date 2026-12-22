@@ -31,7 +31,7 @@ from datetime import date, timedelta
 
 import evals
 from fetch import CALLINGS, DB, book_key
-from server import related_verses, search_passages, search_verses, talk_id, talk_link, verse_parallels
+from server import cross_referenced, related_verses, search_passages, search_verses, talk_id, talk_link, verse_parallels
 
 GUARD_EVERY = 200  # the guard asks about every 200th verse with cross-references: 94 verses, a few seconds
 
@@ -220,7 +220,7 @@ def guard(con: sqlite3.Connection, every: int = GUARD_EVERY) -> str:
         found = related_verses(con, url, verse)
         if found is None:
             continue
-        linked_to = set(con.execute("SELECT to_url, to_verse FROM verse_links WHERE url = ? AND verse = ? AND kind = 'cross-ref'", (url, verse)))
+        linked_to = cross_referenced(con, url, verse)
         asked += 1
         hit += any((link.split("&id=")[0], int(link.split("#p")[1])) in linked_to or (link.split("&id=")[0], None) in linked_to
                    for _, _, link, _ in found)

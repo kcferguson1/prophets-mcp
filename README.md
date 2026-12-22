@@ -11,7 +11,7 @@ It works with Claude, Cursor and Codex.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f6feb.svg)](LICENSE)
 [![Speakers](https://img.shields.io/badge/speakers-237-202020.svg)](#whos-included)
-[![Talks](https://img.shields.io/badge/talks%20%26%20articles-6%2C562-202020.svg)](#whats-inside)
+[![Talks](https://img.shields.io/badge/talks%20%26%20articles-6%2C560-202020.svg)](#whats-inside)
 [![Self-check](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml)
 [![MCP](https://img.shields.io/badge/MCP-stdio-4a4a4a.svg)](https://modelcontextprotocol.io)
 
@@ -178,7 +178,7 @@ The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never i
 
 | What | How many | Notes |
 |---|---|---|
-| General Conference talks | 2,463 | The roster's talks from every year, every talk by the First Presidency and the Twelve since 1971, and every speaker's talks since April 2021 |
+| General Conference talks | 2,461 | The roster's talks from every year, every talk by the First Presidency and the Twelve since 1971, and every speaker's talks since April 2021 |
 | Bible Dictionary entries | 1,275 | A study aid, not scripture or official doctrine |
 | Ensign articles | 513 | 1971–2020 |
 | Teachings of Presidents of the Church chapters | 483 | One book for each Church president, Joseph Smith through Russell M. Nelson; their teachings only |
@@ -196,9 +196,9 @@ The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never i
 | For the Strength of Youth guide chapters | 15 | The guide for youth, kept current like the Handbook |
 | Gospel Topics essays | 14 | The Church's essays on doctrine and history |
 | Proclamations | 3 | The Family (1995), The Living Christ (2000) and the Restoration (2020) |
-| **Total** | **6,562** | |
+| **Total** | **6,560** | |
 | Scripture verses | 42,033 | All the standard works |
-| Citations | 173,831 | Places where a paragraph points to a verse |
+| Citations | 173,829 | Places where a paragraph points to a verse |
 | Verse footnotes | 47,192 | The Church's lettered notes on the words of 25,615 verses |
 | Links between verses | 46,559 | Places where a verse footnote points to another verse |
 
@@ -381,15 +381,15 @@ Roster as of March 2026, plus apostles who died since October 2021. Counts inclu
 
 ### Apostles who died before October 2021
 
-Every General Conference talk they gave from 1971 on (the start of the Church's online archive) while they were in the First Presidency or the Quorum of the Twelve. Talks they gave before that call, such as an Assistant to the Twelve's, aren't included. Callings are as the Church Newsroom reported them. "Called" is the year each joined the Twelve or the First Presidency.
+Every General Conference talk they gave from 1971 on (the start of the Church's online archive) while they were in the First Presidency or the Quorum of the Twelve. Talks they gave before that call, such as an Assistant to the Twelve's, aren't included. Callings are as the Church Newsroom reported them; for those who died before 2000, the calling printed on their last conference talk. "Called" is the year each joined the Twelve or the First Presidency.
 
 **Served since 2000.** Their other talks from 2000 on are collected too, from every source, including the First Presidency Messages in the Ensign and Liahona.
 
 | Speaker | Slug | Calling | Called | Conference talks | BYU speeches | Other talks & articles | Passages |
 |---|---|---|---|---|---|---|---|
-| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) | 1961 | 212 | 4 | 83 | 11,358 |
-| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) | 1963 | 211 | 8 | 123 | 14,530 |
-| James E. Faust | `james-e-faust` | Second Counselor in the First Presidency (died 2007) | 1978 | 93 | 3 | 33 | 4,455 |
+| Gordon B. Hinckley | `gordon-b-hinckley` | 15th President of the Church (died 2008) | 1961 | 211 | 4 | 83 | 11,322 |
+| Thomas S. Monson | `thomas-s-monson` | 16th President of the Church (died 2018) | 1963 | 210 | 8 | 123 | 14,494 |
+| James E. Faust | `james-e-faust` | Second Counselor in the First Presidency (died 2007) | 1978 | 92 | 3 | 33 | 4,419 |
 | Boyd K. Packer | `boyd-k-packer` | President of the Quorum of the Twelve Apostles (died 2015) | 1970 | 90 | 5 | 32 | 7,647 |
 | L. Tom Perry | `l-tom-perry` | Quorum of the Twelve Apostles (died 2015) | 1974 | 84 | 6 | 22 | 4,248 |
 | Richard G. Scott | `richard-g-scott` | Quorum of the Twelve Apostles (died 2015) | 1988 | 53 | 8 | 17 | 2,477 |
@@ -406,11 +406,11 @@ Elder Maxwell's count also includes two of his popular BYU speeches from the 197
 |---|---|---|---|---|---|---|---|
 | Joseph Fielding Smith | `joseph-fielding-smith` | 10th President of the Church (died 1972) | 1910 | 9 | 0 | 26 | 1,094 |
 | Harold B. Lee | `harold-b-lee` | 11th President of the Church (died 1973) | 1941 | 16 | 0 | 24 | 1,654 |
-| Spencer W. Kimball | `spencer-w-kimball` | 12th President of the Church (died 1985) | 1943 | 75 | 0 | 24 | 4,569 |
+| Spencer W. Kimball | `spencer-w-kimball` | 12th President of the Church (died 1985) | 1943 | 74 | 0 | 24 | 4,547 |
 | Ezra Taft Benson | `ezra-taft-benson` | 13th President of the Church (died 1994) | 1943 | 62 | 0 | 24 | 4,227 |
 | Howard W. Hunter | `howard-w-hunter` | 14th President of the Church (died 1995) | 1959 | 51 | 0 | 24 | 2,488 |
-| N. Eldon Tanner | `n-eldon-tanner` | First Counselor in the First Presidency (died 1982) | 1962 | 49 | 0 | 0 | 2,335 |
-| Marion G. Romney | `marion-g-romney` | President of the Quorum of the Twelve Apostles (died 1988) | 1951 | 63 | 0 | 0 | 3,581 |
+| N. Eldon Tanner | `n-eldon-tanner` | First Counselor in the First Presidency (died 1982) | 1962 | 48 | 0 | 0 | 2,293 |
+| Marion G. Romney | `marion-g-romney` | First Counselor in the First Presidency (died 1988) | 1951 | 63 | 0 | 0 | 3,581 |
 | Hugh B. Brown | `hugh-b-brown` | Quorum of the Twelve Apostles (died 1975) | 1958 | 2 | 1 | 0 | 95 |
 | Mark E. Petersen | `mark-e-petersen` | Quorum of the Twelve Apostles (died 1984) | 1944 | 27 | 0 | 0 | 1,863 |
 | Delbert L. Stapley | `delbert-l-stapley` | Quorum of the Twelve Apostles (died 1978) | 1950 | 12 | 0 | 0 | 592 |
@@ -419,7 +419,7 @@ Elder Maxwell's count also includes two of his popular BYU speeches from the 197
 | Marvin J. Ashton | `marvin-j-ashton` | Quorum of the Twelve Apostles (died 1994) | 1971 | 42 | 0 | 0 | 1,749 |
 | Bruce R. McConkie | `bruce-r-mcconkie` | Quorum of the Twelve Apostles (died 1985) | 1972 | 27 | 0 | 0 | 1,410 |
 
-President Brown's BYU speech is one of the popular BYU speeches.
+President Brown's BYU speech is one of the popular BYU speeches. The 1980 proclamation for the Church's 150th anniversary, which President Kimball read in conference, is credited to the First Presidency and the Twelve together, like the other proclamations.
 
 ### Women leaders
 
@@ -441,7 +441,7 @@ Presidencies as listed on the Church's leadership pages in October 2026. The Pri
 
 ### The proclamations
 
-The First Presidency and the Quorum of the Twelve Apostles wrote three proclamations together. A proclamation is a formal statement to the whole world. The three are *The Family: A Proclamation to the World* (1995), *The Living Christ: The Testimony of the Apostles* (2000) and the Restoration proclamation (2020). Together they have 31 passages.
+The First Presidency and the Quorum of the Twelve Apostles wrote three proclamations together. A proclamation is a formal statement to the whole world. The three are *The Family: A Proclamation to the World* (1995), *The Living Christ: The Testimony of the Apostles* (2000) and the Restoration proclamation (2020). Together they have 31 passages. A fourth, for the Church's 150th anniversary in 1980, was read in General Conference: it is credited to them the same way and listed with that conference's talks.
 
 Each one is credited to the two groups together, as one speaker, not to each leader who signed it. (Why: [docs/adr/0002](docs/adr/0002-proclamations-credited-to-the-presiding-councils.md).) So a search for one leader's words, like `speakers: ["russell-m-nelson"]`, won't find them. A normal search will, and so will `sources: ["Proclamations"]`. Each is dated the day it was first given. The Church's note saying who read it aloud is left out, since those aren't the apostles' words.
 

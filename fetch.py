@@ -165,7 +165,7 @@ CALLINGS = {
     "ezra-taft-benson": "13th President of the Church (died 1994)",
     "howard-w-hunter": "14th President of the Church (died 1995)",
     "n-eldon-tanner": "First Counselor in the First Presidency (died 1982)",
-    "marion-g-romney": "President of the Quorum of the Twelve Apostles (died 1988)",
+    "marion-g-romney": "First Counselor in the First Presidency (died 1988)",
     "hugh-b-brown": "Quorum of the Twelve Apostles (died 1975)",
     "mark-e-petersen": "Quorum of the Twelve Apostles (died 1984)",
     "delbert-l-stapley": "Quorum of the Twelve Apostles (died 1978)",
@@ -214,7 +214,9 @@ APOSTLES = frozenset(s for s, c in CALLINGS.items() if re.search(r"First Preside
 
 # Counselors read these as procedure; they're lists of names, not teaching. The family proclamation, read in the 1995
 # conference, is held as a proclamation, credited to the two councils, not to the president who read it (docs/adr/0002).
-SKIP_TITLES = re.compile(r"sustaining of|auditing department|statistical report|solemn assembly|\bexcerpts\b|^the family: a proclamation to the world$", re.I)
+# A video presentation is a film, not a talk, and would be pinned on whoever is credited with it (#132).
+SKIP_TITLES = re.compile(r"sustaining of|officers sustained|auditing department|statistical report|solemn assembly|\bexcerpts\b|\[video presentation\]"
+                         r"|^the family: a proclamation to the world$", re.I)
 
 MAGAZINES = {"liahona": "Liahona", "ensign": "Ensign", "new-era": "New Era", "ftsoy": "For the Strength of Youth"}
 VOLUMES = {
@@ -691,6 +693,8 @@ def speaker_page(url: str) -> str | None:
 
 
 def conference(slug: str, done: set[str]):
+    """A speaker's conference talks, from their speaker page, as record() gives them: credited from each page's bylines,
+    so a joint talk goes to everyone on it, never to the one whose page listed it (#132)."""
     listing = speaker_page(f"{CHURCH}/study/general-conference/speakers/{slug}?lang=eng") or ""
     # Links end in ?lang=eng since the Dec 2026 redesign; the old pattern, wanting a quote there, found nothing (#55).
     for path in sorted(set(re.findall(r'href="/study/general-conference/(\d{4}/\d{2}/[^"?]+)[?"]', listing))):
@@ -700,7 +704,10 @@ def conference(slug: str, done: set[str]):
         data = page(f"/general-conference/{path}")
         title = (data or {}).get("meta", {}).get("title", "")
         if data and title and not SKIP_TITLES.search(title):
-            yield "General Conference", title, path[:7].replace("/", "-"), url, read_talk(data["content"]["body"])
+            who = credits(data) or ([slug], SPEAKERS[slug])  # no byline: their own page lists it
+            if f"/general-conference/{path}" in COUNCIL_TALKS:
+                who = [COUNCILS_SLUG], COUNCILS_NAME
+            yield *who, "General Conference", title, path[:7].replace("/", "-"), url, read_talk(data["content"]["body"])
 
 
 def speech(url: str) -> dict | None:
@@ -782,7 +789,7 @@ def record(uri: str, label: str, data: dict | None = None, everyone: bool = Fals
         return None
     try:
         body, title = data["content"]["body"], data["meta"]["title"]
-        who = credits(data, everyone)
+        who = ([COUNCILS_SLUG], COUNCILS_NAME) if uri in COUNCIL_TALKS else credits(data, everyone)
     except (KeyError, TypeError, ValueError, AttributeError) as e:  # one odd page shouldn't stop the whole source
         print(f"  ! skipped an unreadable page: {uri} ({e!r})", file=sys.stderr)
         return None
@@ -833,6 +840,7 @@ def conference_tocs(seen: set[str]):
             except OSError as e:
                 strikes.failed(toc, e)
                 continue
+            strikes.row = 0
             if not data:
                 continue  # a conference not held yet
             complete = True
@@ -1080,6 +1088,8 @@ PROCLAMATIONS = {
         ("The Restoration of the Fulness of the Gospel of Jesus Christ: A Bicentennial Proclamation to the World", "2020-04-05"),
 }
 COUNCILS_SLUG, COUNCILS_NAME = "first-presidency-and-twelve", "The First Presidency and the Quorum of the Twelve Apostles"
+# A proclamation read in General Conference that isn't one of the three: kept there, credited to the two councils (#132).
+COUNCIL_TALKS = {"/general-conference/1980/04/proclamation"}  # the 150th anniversary proclamation, read by President Kimball
 READ_BY = re.compile(r"<p\b[^>]*>\s*This proclamation was read by.*?</p>", re.S)  # the Church's note, not their words
 
 
@@ -1131,6 +1141,7 @@ def bible_dictionary(seen: set[str]):
 
 
 TOPICS = "/manual/gospel-topics"  # Topics and Questions (#132)
+EMPTY = "?empty-since-"  # a key in seen: the month a Topics and Questions page was first found gone or empty
 TOPICS_YEAR = re.compile(r"<cite>Topics and Questions</cite>\s*\((\d{4})\)")  # its citation line: "“Zion,” Topics and Questions (2023)"
 
 
@@ -1146,6 +1157,7 @@ def topics(seen: set[str]):
     if not pages:  # the layout changed: stop loudly rather than find nothing
         raise ValueError(f"no pages on {TOPICS}")
     strikes = Strikes()
+    empty = dict(k.split(EMPTY) for k in seen if EMPTY in k)
     for uri in pages:
         if uri in seen:
             continue
@@ -1157,7 +1169,11 @@ def topics(seen: set[str]):
         strikes.row = 0
         # Its citation line's year, or, on a page without one, its page data's (the two agree where both are given)
         year = data and (TOPICS_YEAR.search(data["content"]["body"]) or re.search(r'"datePublished":"(\d{4})', data["meta"]["structuredData"]))
-        if not year:  # gone, or no year to date it by: never guessed, so tried again next update
+        if not year:  # gone, empty, or no year to date it by (never guessed): tried again for two months, like a recent page
+            if uri not in empty:
+                yield f"{uri}{EMPTY}{time.strftime('%Y-%m')}", None
+            elif months(time.strftime("%Y-%m")) - months(empty[uri]) >= 2:
+                yield uri, None
             continue
         talk = read_talk(citation_lines(data["content"]["body"])[0])
         if all(t.startswith("See ") for _, t in talk.paras):
@@ -1668,7 +1684,10 @@ def main():
         for source in (conference,) if slug in CONFERENCE_ONLY else (conference, byu):
             try:
                 for hit in source(slug, done):
-                    if in_range(slug, hit[2], hit[0]):
+                    if source is conference:  # credited from the page, maybe to several of ours
+                        save_record(con, hit)
+                        done.add(hit[5])
+                    elif in_range(slug, hit[2], hit[0]):
                         save(con, slug, *hit)
                     else:  # a speech before this speaker's start: remembered, so it isn't fetched every week
                         con.execute("INSERT OR IGNORE INTO seen VALUES (?)", (hit[3],))

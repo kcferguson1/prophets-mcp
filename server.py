@@ -114,10 +114,12 @@ def level(slug: str) -> int:
 
 
 def works(slug: str) -> str:
-    """What a one-speaker server searches: an apostle who died before 2000 has only his conference talks (#132) and,
-    for a president, his Teachings of Presidents of the Church book."""
+    """What a one-speaker server searches: an apostle who died before 2000 has only his conference talks (#132),
+    a president's Teachings of Presidents of the Church book, and any popular BYU speech."""
     if slug in CONFERENCE_ONLY:
-        return "General Conference talks" + (" and Teachings of Presidents of the Church chapters" if slug in PRESIDENTS else "")
+        popular = sum(path.split("/")[0] == slug for path in POPULAR_BYU)
+        return " and ".join(["General Conference talks", *(["Teachings of Presidents of the Church chapters"] if slug in PRESIDENTS else []),
+                             *([f"{'a popular BYU speech' if popular == 1 else 'popular BYU speeches'}"] if popular else [])])
     return "General Conference talks, devotionals, magazine articles and BYU speeches"
 
 

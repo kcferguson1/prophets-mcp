@@ -592,7 +592,7 @@ roster_and_others = server.speaker_list(con)
 assert roster_and_others.startswith("Leaders whose talks are all collected:\n- Dallin H. Oaks, President of the Church (slug: dallin-h-oaks): "), roster_and_others[:200]
 assert "\n\nApostles who died before October 2021 (their General Conference talks from 1971 on, given while in the First Presidency or the Twelve; for those who served since 2000, their other talks from 2000 on):\n- Gordon B. Hinckley, 15th President of the Church (died 2008) (slug: gordon-b-hinckley): " in roster_and_others, roster_and_others
 assert roster_and_others.index("Theresa A. Collins") < roster_and_others.index("Apostles who died before") < roster_and_others.index("Spencer W. Kimball, 12th President")
-assert server.works("spencer-w-kimball") == "General Conference talks and Teachings of Presidents of the Church chapters" and server.works("marvin-j-ashton") == "General Conference talks"
+assert server.works("spencer-w-kimball") == "General Conference talks and Teachings of Presidents of the Church chapters" and server.works("marvin-j-ashton") == "General Conference talks" and server.works("hugh-b-brown") == "General Conference talks and a popular BYU speech"
 assert server.works("dallin-h-oaks") == "General Conference talks, devotionals, magazine articles and BYU speeches"
 assert roster_and_others.endswith("\n\nOther General Conference speakers since April 2021 (their conference talks and BYU speeches):\n- Kevin J. Hathaway (slug: kevin-j-hathaway): 1 talk"), roster_and_others[-300:]
 # The Church's own essays: a section of their own at the end, and a source of their own.
@@ -1618,8 +1618,22 @@ def speaker_site(url):
         return f'<html><title>New Talk</title><main><article data-uri="{uri}"><p id="p1">A talk given in April 2005 about faith and courage.</p></article></main></html>'
     raise urllib.error.HTTPError(url, 404, "test", None, None)
 fetch.get = speaker_site
-assert [h[3] for h in fetch.conference("james-e-faust", set())] == [f"{fetch.CHURCH}/study/general-conference/2005/04/new-talk?lang=eng"]
+assert [h[:2] + h[5:6] for h in fetch.conference("james-e-faust", set())] == [(["james-e-faust"], "James E. Faust", f"{fetch.CHURCH}/study/general-conference/2005/04/new-talk?lang=eng")]
 assert not any("1975/10" in u for u in asked), asked  # never fetched
+# #132: a joint page on a speaker's own page is credited from its bylines, like the conference tables do; a video
+# presentation and the 1980 proclamation's heading as a Kimball talk are not his talks.
+def joint_site(url):
+    if "/speakers/" in url:
+        return '<a href="/study/general-conference/1997/04/footstep?lang=eng">v</a><a href="/study/general-conference/1990/04/joint?lang=eng">j</a><a href="/study/general-conference/1980/04/proclamation?lang=eng">p</a>'
+    uri = url.split("/study", 1)[1].split("?")[0]
+    title = {"/general-conference/1997/04/footstep": "Faith in Every Footstep: The Epic Pioneer Journey [Video Presentation]", "/general-conference/1990/04/joint": "Together", "/general-conference/1980/04/proclamation": "Proclamation"}[uri]
+    return (f'<html><title>{title}</title><main><article data-uri="{uri}"><p class="author-name">By President Gordon B. Hinckley</p><p class="author-name">President Thomas S. Monson</p>'
+            '<p id="p1">A message given together about faith and the pioneers.</p></article></main></html>')
+fetch.get = joint_site
+got = list(fetch.conference("gordon-b-hinckley", set()))
+assert [h[:4] for h in got] == [(["first-presidency-and-twelve"], fetch.COUNCILS_NAME, "General Conference", "Proclamation"),
+                                (["gordon-b-hinckley", "thomas-s-monson"], "Gordon B. Hinckley and Thomas S. Monson", "General Conference", "Together")], got
+assert fetch.SKIP_TITLES.search("Revelation on Priesthood Accepted, Church Officers Sustained") and fetch.SKIP_TITLES.search("Faith in Every Footstep [Video Presentation]")
 fetch.get = real_get
 # A magazine or conference-table record before a roster start date isn't saved; after it, it is.
 sr = connect(":memory:")
@@ -1663,6 +1677,13 @@ fetch.page = flaky
 with contextlib.redirect_stderr(io.StringIO()):
     found = [u for u, _ in fetch.conference_tocs(set())]
 assert found == ["/general-conference/1975/04/good"], found
+def spotty(uri, listing=False):  # every other contents page fails: never five in a row
+    if uri.endswith("/04"):
+        raise urllib.error.HTTPError(uri, 500, "test", None, None)
+    return {"content": {"body": ""}} if re.fullmatch(r"/general-conference/(19[78]\d)/10", uri) else None
+fetch.page = spotty
+with contextlib.redirect_stderr(io.StringIO()):
+    assert [u for u, _ in fetch.conference_tocs(set())] == [f"/general-conference/{y}/10" for y in range(1971, 1990)]
 fetch.page = lambda uri, listing=False: flaky("/general-conference/1975/04/bad")
 with contextlib.redirect_stderr(io.StringIO()):
     try:
@@ -1771,7 +1792,12 @@ assert [(u, h and h[1:5]) for u, h in got] == [
     (f"{tq}/zion", ("The Church of Jesus Christ of Latter-day Saints", "Topics and Questions", "Topics and Questions, Zion", "2023")),
     (f"{tq}/seeking-answers/03-be-patient", ("The Church of Jesus Christ of Latter-day Saints", "Topics and Questions", "Topics and Questions, Be Patient", "2026")),
     (f"{tq}/becoming-like-god", None),
-    (f"{tq}/abuse", ("The Church of Jesus Christ of Latter-day Saints", "Topics and Questions", "Topics and Questions, Abuse", "2023"))], got
+    (f"{tq}/abuse", ("The Church of Jesus Christ of Latter-day Saints", "Topics and Questions", "Topics and Questions, Abuse", "2023"))], got  # debt failed: no mark, tried again
+gh_pages[tq] = gh_pages[tq].replace("</main>", f'<a href="/study{tq}/gone">g</a><a href="/study{tq}/gone-long">l</a></main>')
+with contextlib.redirect_stderr(io.StringIO()):
+    later = list(fetch.topics({f"{tq}/zion", f"{tq}/seeking-answers/03-be-patient", f"{tq}/becoming-like-god", f"{tq}/abuse",
+                               f"{tq}/gone?empty-since-{time.strftime('%Y-%m')}", f"{tq}/gone-long?empty-since-2020-01"}))
+assert later == [(f"{tq}/gone-long", None)], later  # gone this month: still tried; gone for years: given an end
 fetch.get = real_get
 
 # 11: the update loop. A failing source leaves the week unchecked, so the next start tries again; a listing it read

@@ -433,7 +433,7 @@ def mark(answers: list[dict], con: sqlite3.Connection, text: str, today: date) -
             if rule:
                 a["rule_broken"] = grade(con, rule, a["answer"], a["returned"], today)
             a["answer_rules_broken"] = evals.check(a["question"], "none" if rule == "nothing" else "yardstick", a["answer"], text, a["size"])
-            a["words"] = evals.words(a["answer"])
+            a["words"] = evals.own_words(a["answer"])
 
 
 def run(jobs: list, con: sqlite3.Connection, text: str, ask, folder, today: date, scores: str) -> str:
@@ -494,7 +494,7 @@ def report(saved: dict) -> str:
            f"- Kept every answer rule (exact quotes, credits, length and quotes for its size): {kept(main)}"]
     lengths = [(s, [a["words"] for a in done if a["size"] == s]) for s in ("simple", "ordinary", "deep")]
     if done:
-        out.append("- Length (median words): " + ", ".join(f"{s} {statistics.median(w):g}" for s, w in lengths if w))
+        out.append("- Length (median words, quotes left out): " + ", ".join(f"{s} {statistics.median(w):g}" for s, w in lengths if w))
     if found := [a for a in answers if "must_finds_of" in a]:
         out.append(f"- Must-find talks in the answers: {sum(a['must_finds_used'] for a in found)} used, "
                    f"{sum(a['must_finds_listed'] for a in found)} only listed under More on this, of {sum(a['must_finds_of'] for a in found)}")

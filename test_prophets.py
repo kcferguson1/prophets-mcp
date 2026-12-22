@@ -503,6 +503,7 @@ assert reprint(con, "dallin-h-oaks", "Liahona", "Talk A", "2025-11")
 assert not reprint(con, "dallin-h-oaks", "Church broadcast", "Talk A", "2025-11")
 assert not reprint(con, "dallin-h-oaks", "Liahona", "Talk A", "2027-01")
 assert set(CALLINGS) == set(SPEAKERS), set(CALLINGS) ^ set(SPEAKERS)  # every speaker shows a calling
+assert fetch.SKIP_TITLES.search("The Family: A Proclamation to the World") and not fetch.SKIP_TITLES.search("The Family Proclamation and Your Home")  # held under Proclamations
 # #132: apostles who died before October 2021 come in for their General Conference talks from their call to the Twelve or
 # the First Presidency; those who died before 2000 for nothing else, except a Teachings book credited to its president.
 assert fetch.in_range("james-e-faust", "1978-10", "General Conference") and not fetch.in_range("james-e-faust", "1975-04", "General Conference")
@@ -1749,13 +1750,16 @@ def topic(uri, title, year, text):
     return (f'<html><title>{title}</title><main><article data-uri="{uri}"><p class="reference" id="reference1">“{title},” <cite>Topics and Questions</cite> ({year})</p>'
             f'<p id="p1">{text}</p></article></main></html>')
 gh_pages.update({
-    tq: '<html><main>' + "".join(f'<a href="/study{tq}/{t}?lang=eng">{t}</a>' for t in ("zion", "zion-study-guide", "seeking-answers/03-be-patient", "becoming-like-god", "abuse")) + "</main></html>",
+    tq: '<html><main>' + "".join(f'<a href="/study{tq}/{t}?lang=eng">{t}</a>' for t in ("zion", "zion-study-guide", "seeking-answers/03-be-patient", "becoming-like-god", "abuse", "debt")) + "</main></html>",
     f"{tq}/zion": topic(f"{tq}/zion", "Zion", 2023, "The word Zion appears repeatedly in all the books of scripture."),
     f"{tq}/seeking-answers/03-be-patient": topic(f"{tq}/seeking-answers/03-be-patient", "Be Patient", 2026, "Some answers come slowly, line upon line."),
     f"{tq}/becoming-like-god": topic(f"{tq}/becoming-like-god", "Becoming Like God", 2023, "See Becoming Like God in the Topics and Questions Essays."),
+    # some pages have no citation line; their page data still carries the year
+    f"{tq}/abuse": topic(f"{tq}/abuse", "Abuse", 2023, "Abuse is the mistreatment of others.").replace('<p class="reference" id="reference1">“Abuse,” <cite>Topics and Questions</cite> (2023)</p>', "")
+        .replace("<main>", '<script type="application/ld+json">{"@type":"WebPage","datePublished":"2023-01-01T00:00:00.000Z"}</script><main>'),
 })
 def topics_site(url):
-    if "/abuse" in url:
+    if "/debt" in url:
         raise urllib.error.HTTPError(url, 401, "test", None, None)
     if "study-guide" in url:
         raise AssertionError("a study guide was read")
@@ -1766,7 +1770,8 @@ with contextlib.redirect_stderr(io.StringIO()):
 assert [(u, h and h[1:5]) for u, h in got] == [
     (f"{tq}/zion", ("The Church of Jesus Christ of Latter-day Saints", "Topics and Questions", "Topics and Questions, Zion", "2023")),
     (f"{tq}/seeking-answers/03-be-patient", ("The Church of Jesus Christ of Latter-day Saints", "Topics and Questions", "Topics and Questions, Be Patient", "2026")),
-    (f"{tq}/becoming-like-god", None)], got
+    (f"{tq}/becoming-like-god", None),
+    (f"{tq}/abuse", ("The Church of Jesus Christ of Latter-day Saints", "Topics and Questions", "Topics and Questions, Abuse", "2023"))], got
 fetch.get = real_get
 
 # 11: the update loop. A failing source leaves the week unchecked, so the next start tries again; a listing it read

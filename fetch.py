@@ -212,8 +212,9 @@ def in_range(slug: str, date: str, source: str) -> bool:
 # The First Presidency and the Quorum of the Twelve, living or died since 2021: the first level of authority in search results.
 APOSTLES = frozenset(s for s, c in CALLINGS.items() if re.search(r"First Presidency|Twelve|President of the Church", c))
 
-# Counselors read these as procedure; they're lists of names, not teaching.
-SKIP_TITLES = re.compile(r"sustaining of|auditing department|statistical report|solemn assembly|\bexcerpts\b", re.I)
+# Counselors read these as procedure; they're lists of names, not teaching. The family proclamation, read in the 1995
+# conference, is held as a proclamation, credited to the two councils, not to the president who read it (docs/adr/0002).
+SKIP_TITLES = re.compile(r"sustaining of|auditing department|statistical report|solemn assembly|\bexcerpts\b|^the family: a proclamation to the world$", re.I)
 
 MAGAZINES = {"liahona": "Liahona", "ensign": "Ensign", "new-era": "New Era", "ftsoy": "For the Strength of Youth"}
 VOLUMES = {
@@ -1135,7 +1136,7 @@ TOPICS_YEAR = re.compile(r"<cite>Topics and Questions</cite>\s*\((\d{4})\)")  # 
 
 def topics(seen: set[str]):
     """Topics and Questions: its topic pages and its pages on seeking answers and helping others with their questions,
-    credited to the Church, a study aid like the Bible Dictionary, dated by the year its citation line gives; read once.
+    credited to the Church, a study aid like the Bible Dictionary, dated by the year it was last revised; read once.
     Not its study guides, nor a page that only points elsewhere, as to a Gospel Topics essay already held.
     Yields (uri to mark seen, record or None)."""
     listing = get(f"{CHURCH}/study{TOPICS}?lang=eng")
@@ -1154,7 +1155,8 @@ def topics(seen: set[str]):
             strikes.failed(uri, e)
             continue
         strikes.row = 0
-        year = data and TOPICS_YEAR.search(data["content"]["body"])
+        # Its citation line's year, or, on a page without one, its page data's (the two agree where both are given)
+        year = data and (TOPICS_YEAR.search(data["content"]["body"]) or re.search(r'"datePublished":"(\d{4})', data["meta"]["structuredData"]))
         if not year:  # gone, or no year to date it by: never guessed, so tried again next update
             continue
         talk = read_talk(citation_lines(data["content"]["body"])[0])

@@ -4,3 +4,4 @@ prophets.*
 *.log
 models/
 evals-report-*.md
+yardstick-runs/

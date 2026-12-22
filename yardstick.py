@@ -33,7 +33,7 @@ from datetime import date, timedelta
 
 import evals
 from fetch import CALLINGS, DB, book_key, connect
-from server import cross_referenced, lookup_verses, related_verses, search_passages, search_verses, talk_id, talk_link, verse_parallels
+from server import cross_referenced, lookup_verses, month_year, related_verses, search_passages, search_verses, talk_id, talk_link, taught_since, verse_parallels
 
 GUARD_EVERY = 200  # the guard asks about every 200th verse with cross-references: 94 verses, a few seconds
 
@@ -344,8 +344,9 @@ def grade(con: sqlite3.Connection, rule: str, answer: str, returned: str, today:
         case "twelve":
             return at_least(3, by(twelve, 2 * 365), "talks by the Twelve from the last 2 years")
         case "added":
-            fresh = {talk_id(u) for (u,) in con.execute("SELECT url FROM added WHERE date(at) >= ?", (str(today - timedelta(days=30)),))}
-            return [f"names a talk not added in the last 30 days: {t}" for t in talks if t not in fresh] if talks else ["names no talk"]
+            first = taught_since(today, 30)  # whats_new's own measure of new (#127): taught or published, not collected
+            month = month_year(first)
+            return [f"names a talk taught or published before {month}: {t}" for t in talks if about(con, t)[2][:7] < first] if talks else ["names no talk"]
         case "lesson":
             url, title = lesson(con, today) or ("", "")
             if not (m := re.search(r"([A-Z][a-z]+) (\d+)–(?:[A-Z][a-z]+ )?(\d+)", title)):

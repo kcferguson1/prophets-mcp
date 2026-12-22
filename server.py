@@ -38,6 +38,10 @@ MIN_MEANING = 0.70
 # The rule for bars (#110) gives no number here, its must-finds being cross-references; this one keeps 29 of 31 in the guard's sample.
 MIN_RELATED_VERSE = MIN_MEANING
 MAX_RELATED_VERSES = 5  # #107
+CURRENT_SEATS = 2  # results of a plain search held for current teaching (#106), a quarter of a short list
+# A seat needs this closeness in meaning. Set on bge-small with the fix (#130): the lowest bar that pushes no must-find out
+# of the yardstick's default 8 (0.75 pushed out 2), since seats bring none in; redo the sweep after a model change.
+SEAT_MEANING = 0.76
 MIN_WORDS = 8  # shorter paragraphs (headings, dates, "I am with you.") outrank real matches because BM25 favors short text
 FILLER = set(
     "a about am an and are as at be but by can could did do does for from has have he her his how i if in into is it its "
@@ -433,23 +437,23 @@ def meanings(con: sqlite3.Connection, table: str) -> tuple[np.ndarray, np.ndarra
     return _meanings[table][1:]
 
 
-def closest(con: sqlite3.Connection, table: str, query: str, where: list[str], params: list, pool: int) -> list[int]:
-    """Row ids of up to `pool` rows passing `where` whose meaning is closest to the query's, closest first. Empty
+def closest(con: sqlite3.Connection, table: str, query: str, where: list[str], params: list, pool: int) -> dict[int, float]:
+    """Up to `pool` rows passing `where` whose meaning is closest to the query's, closest first: row id to closeness. Empty
     while meanings aren't ready (none filled in yet, or the model not downloaded), so search falls back to keywords."""
     ids, vectors = meanings(con, table)
     if not len(ids):
-        return []
+        return {}
     try:
         q = fetch.embed([query], query=True)[0]
     except Exception:
-        return []
+        return {}
     # A float copy of a slice at a time, never of every vector; / 127 undoes compact's scale, giving cosine similarity.
     scores = np.concatenate([vectors[i:i + 8192].astype(np.float32) @ q for i in range(0, len(vectors), 8192)]) / 127
     if where:
         allowed = [rowid for (rowid,) in con.execute(f"SELECT rowid FROM {table} WHERE {' AND '.join(where)}", params)]
         scores[~np.isin(ids, allowed)] = -1
     best = np.argsort(-scores)[:pool]
-    return [int(ids[i]) for i in best if scores[i] >= MIN_MEANING]
+    return {int(ids[i]): float(scores[i]) for i in best if scores[i] >= MIN_MEANING}
 
 
 def fused(*rankings: list[int]) -> list[int]:
@@ -462,7 +466,7 @@ def fused(*rankings: list[int]) -> list[int]:
     return sorted(points, key=points.get, reverse=True)
 
 
-def blend(con: sqlite3.Connection, table: str, columns: str, keyword: list[tuple], sense: list[int]) -> list[tuple]:
+def blend(con: sqlite3.Connection, table: str, columns: str, keyword: list[tuple], sense: dict[int, float]) -> list[tuple]:
     """Keyword-ranked rows (row id first) and closest() row ids as one list of rows, best of both first."""
     if not sense:
         return keyword
@@ -473,9 +477,31 @@ def blend(con: sqlite3.Connection, table: str, columns: str, keyword: list[tuple
     return [known[rowid] for rowid in fused([row[0] for row in keyword], sense) if rowid in known]
 
 
+def current(row: tuple, today: date) -> bool:
+    """Current teaching: a passages row by a living member of the First Presidency or the Twelve, of the last five years."""
+    return row[1] in LIVING and row[5] >= f"{today.year - 5}-{today.month:02d}"
+
+
+def seated(picks: list[tuple], rest, sense: dict[int, float], rank: dict[int, int], seats: int, spread: int, today: date) -> list[tuple]:
+    """Reserved seats (#130): the best-matching current teaching among the candidates not picked, if close enough in
+    meaning, replaces the weakest-matching other pick until `seats` are current; the per-talk cap and spread still hold."""
+    picks = list(picks)
+    for row in rest:
+        if sum(current(p, today) for p in picks) >= seats:
+            break
+        if not current(row, today) or sense.get(row[0], 0) < SEAT_MEANING or len(row[8].split()) < MIN_WORDS:
+            continue
+        if sum(p[6] == row[6] for p in picks) >= MAX_PER_TALK or any(p[8] == row[8] for p in picks):
+            continue
+        room = not spread or sum(p[4] == row[4] for p in picks) < spread
+        if out := [p for p in picks if not current(p, today) and (room or p[4] == row[4])]:
+            picks[picks.index(max(out, key=lambda p: rank[p[0]]))] = row
+    return picks
+
+
 def search_passages(
     con: sqlite3.Connection, query: str, speakers: list[str] | None, limit: int = 8, sources: list[str] | None = None,
-    from_date: str | None = None, to_date: str | None = None, cites: str | None = None,
+    from_date: str | None = None, to_date: str | None = None, cites: str | None = None, today: date | None = None,
 ) -> str:
     speakers = speaker_slugs(con, speakers or [])
     if isinstance(speakers, str):
@@ -522,6 +548,7 @@ def search_passages(
         # outnumber them; plain searches stop at a fixed pool.
         (*params, -1 if exact or cite else limit * POOL),
     )
+    sense = {}
     if not exact and not cite:  # a quoted phrase or cites asks for exact words or verses, which meaning would only blur
         sense = closest(con, "passages", query, filters[0], filters[1], limit * POOL)
         rows = blend(con, "passages", "speaker, name, title, source, date, url, anchor, text", rows.fetchall(), sense)
@@ -533,8 +560,10 @@ def search_passages(
     # the held-back best matches come back if the other kinds can't fill it.
     spread = limit // 2 if not sources and not cite else 0
     per_source: dict[str, int] = {}
-    held = []
+    held, rank = [], {}
+    rows = iter(rows)  # seats read on from where the picks stop
     for row in rows:
+        rank[row[0]] = len(rank)
         rowid, *_, url, _, text = row
         if match and len(text.split()) < MIN_WORDS:
             continue
@@ -565,6 +594,9 @@ def search_passages(
             shown.add(row[8])
             per_talk[row[6]] = per_talk.get(row[6], 0) + 1
             passages.append(row)
+    if sense and not speakers and not from_date and not to_date:  # a date range or speakers asked for: no seats (#106)
+        left = [row for row in held if row not in passages]  # held back rows matched better than any not yet read
+        passages = seated(passages, [*left, *rows], sense, rank, min(CURRENT_SEATS, limit // 4), spread, today or date.today())
     # The best matches, highest authority first (issue #32); sorted() keeps match order within a level, living before died.
     passages = sorted(passages, key=lambda row: (level(row[1]), named(row[2]) != row[2]))
     if passages and not cite:

@@ -675,6 +675,50 @@ assert server.related_passages(rel, "t/A", 9) == "This talk has 2 paragraphs: as
 assert server.related_passages(rel, "t/Z", 1).startswith("No talk with the ID t/Z.")
 assert server.related_passages(rel, "t/A", 1, sources=["Conference"]).startswith("Unknown source: Conference.")
 server._meanings.clear()
+# Seats for current teaching (#130): in a plain search, up to 2 results go to a living apostle's talk of the last five
+# years that clears the bar, in place of the weakest other picks; the order, the per-talk cap and the spread still hold.
+seat = connect(":memory:")
+for title, slug, source, when, cos, n in [
+    *[(f"P{i}", "kevin-j-hathaway", f"S{i}", "2023-04", 0.97 - i / 100, 3) for i in range(7)],
+    ("P7", "kevin-j-hathaway", "General Conference", "2023-04", 0.90, 3),  # the weakest pick, and the only conference one
+    ("Old", "dallin-h-oaks", "General Conference", "2019-10", 0.99, 1),  # a living apostle, but too long ago
+    ("Gone", "jeffrey-r-holland", "General Conference", "2024-10", 0.99, 1),  # recent, but he has died
+    ("Now", "dallin-h-oaks", "General Conference", "2024-04", 0.88, 1),  # three paragraphs: the cap lets in two
+    ("Now", "dallin-h-oaks", "General Conference", "2024-04", 0.87, 1),
+    ("Now", "dallin-h-oaks", "General Conference", "2024-04", 0.86, 1),
+    ("Weak", "henry-b-eyring", "General Conference", "2025-10", server.SEAT_MEANING - 0.02, 1),  # under the bar
+]:
+    text = " ".join(["Faith in the Savior steadies us through every season of this mortal life"] + ["faith"] * n)
+    seat.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (title, f"{text} ({title} {cos})", slug, SPEAKERS.get(slug, "Kevin J. Hathaway"), source, when, f"https://x/{title}", "p1"))
+    seat.execute("INSERT INTO meanings VALUES ('passages', last_insert_rowid(), ?)", (meaning(cos),))
+server._meanings.clear()
+real_embed, fetch.embed = fetch.embed, lambda texts, query=False: np.eye(1, fetch.DIMENSIONS, dtype=np.float32)
+titles = lambda out: re.findall(r'## \d+\. .+?, "(\w+)"', out)
+seat_day = datetime.date(2026, 12, 22)
+try:
+    bar, server.SEAT_MEANING = server.SEAT_MEANING, 2.0  # nothing clears it: the seats go unused
+    plain = titles(search_passages(seat, "faith", None, today=seat_day))
+    server.SEAT_MEANING = bar
+    assert "Now" not in plain and "Weak" not in plain and len(plain) == 8, plain
+    seated = titles(search_passages(seat, "faith", None, today=seat_day))
+    assert seated.count("Now") == 2 and "Weak" not in seated and len(seated) == 8, seated
+    picks = [t for t in plain if t.startswith("P")]  # in match order within their level
+    assert [t for t in seated if t != "Now"] == [t for t in plain if t not in picks[-2:]], (plain, seated)  # the weakest two go
+    assert seated.index("Now") < seated.index(picks[0])  # an apostle's passage, so it ranks first, as always
+    assert titles(search_passages(seat, "faith", None, 4, today=seat_day)).count("Now") == 1  # a short list holds one seat
+    assert "Now" not in titles(search_passages(seat, "faith", None, 3, today=seat_day))  # and a very short one none
+    for off in ({"from_date": "2020"}, {"to_date": "2026"}):  # seats are off when the caller narrows by date or speaker
+        assert "Now" not in titles(search_passages(seat, "faith", None, today=seat_day, **off)), off
+    assert "Now" not in titles(search_passages(seat, "faith", ["kevin-j-hathaway", "jeffrey-r-holland"], today=seat_day))
+    assert titles(search_passages(seat, "faith", None, today=datetime.date(2029, 5, 1))) == plain  # five years on, no longer current
+    assert titles(search_passages(seat, "faith", None, sources=["General Conference"], today=seat_day)).count("Now") == 2  # sources keep them
+    seat.execute("UPDATE passages SET source = 'S0' WHERE title = 'P7'")
+    seat.execute("UPDATE passages SET source = 'General Conference' WHERE title IN ('P0', 'P1', 'P2')")
+    spread = search_passages(seat, "faith", None, today=seat_day)  # 3 conference picks of a 4 cap: one more, then same-source swaps
+    assert titles(spread).count("Now") == 2 and by_source(spread).count("General Conference") == 4 and "P2" not in titles(spread), spread
+finally:
+    fetch.embed = real_embed
+    server._meanings.clear()
 # The answer shape: a literal credit-line example, exact words only, month-and-year dates.
 assert "every quote exact" in server.ANSWER and "Credit line" in server.ANSWER and "your own words" in server.ANSWER
 for guide in (server.ANSWER, server.HOW_TO_ANSWER):  # #139: three sizes, the user's wish first, then More on this

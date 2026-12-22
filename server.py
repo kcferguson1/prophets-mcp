@@ -416,10 +416,15 @@ _meanings: dict[str, tuple] = {}  # table -> (what it was loaded from, row ids, 
 
 
 def meanings(con: sqlite3.Connection, table: str) -> tuple[np.ndarray, np.ndarray]:
-    """A table's row ids and compact meaning vectors, loaded once and again only after an update changed them."""
-    stamp = con.execute("SELECT COUNT(*), MAX(id) FROM meanings WHERE tbl = ?", (table,)).fetchone()
+    """A table's row ids and compact meaning vectors, loaded once and again only after an update changed them. Empty
+    while another model's meanings are stored (#128): they can't be compared with this model's."""
+    stamp = (fetch.meaning_model(con), *con.execute("SELECT COUNT(*), MAX(id) FROM meanings WHERE tbl = ?", (table,)).fetchone())
+    if stamp[0] != fetch.MEANING_MODEL:
+        return np.empty(0, dtype=np.int64), np.empty((0, DIMENSIONS), dtype=np.int8)
     if table not in _meanings or _meanings[table][0] != stamp:
         rows = con.execute("SELECT id, vector FROM meanings WHERE tbl = ?", (table,)).fetchall()
+        if fetch.meaning_model(con) != stamp[0]:  # an update switched models while these were read
+            return np.empty(0, dtype=np.int64), np.empty((0, DIMENSIONS), dtype=np.int8)
         ids = np.array([rowid for rowid, _ in rows], dtype=np.int64)
         vectors = np.frombuffer(b"".join(v for _, v in rows), dtype=np.int8).reshape(-1, DIMENSIONS)
         _meanings[table] = (stamp, ids, vectors)
@@ -1277,7 +1282,8 @@ def update_if_stale():
                 db.execute(f"SELECT 1 FROM {t} WHERE rowid NOT IN (SELECT id FROM meanings WHERE tbl = '{t}') LIMIT 1").fetchone()
                 for t in ("passages", "verses")
             )
-        except sqlite3.OperationalError:  # no such table: a new install, or an index from before meanings
+            unfilled = unfilled or fetch.meaning_model(db) not in (None, fetch.MEANING_MODEL)  # another model's: remake them all
+        except sqlite3.OperationalError:  # no such table: a new install, or an index from before meanings or their record
             unfilled = True
     stale = not (upgraded and CHECKED.exists() and time.time() - CHECKED.stat().st_mtime < UPDATE_EVERY)
     if not stale and not unfilled:

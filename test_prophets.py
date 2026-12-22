@@ -699,11 +699,52 @@ fetch.get = scripture_site({"/scriptures/bofm/1-ne/3": chapter})
 url = "https://www.churchofjesuschrist.org/study/scriptures/bofm/1-ne/3?lang=eng"
 assert list(fetch.scriptures(set())) == [("/scriptures/bofm/1-ne/3", [
     ("1 Nephi 3:1", "And it came to pass.", "Book of Mormon", "1 Nephi", 3, 1, url, "p1"),
-    ("1 Nephi 3:7", "I will go and do the things which the Lord hath commanded.", "Book of Mormon", "1 Nephi", 3, 7, url, "p7")])]
+    ("1 Nephi 3:7", "I will go and do the things which the Lord hath commanded.", "Book of Mormon", "1 Nephi", 3, 7, url, "p7")],
+    f'<article data-uri="/scriptures/bofm/1-ne/3">{chapter["content"]["body"]}</article>')]  # the page too, kept with its verse footnotes
 assert list(fetch.scriptures({"/scriptures/bofm/1-ne/3"})) == []  # a saved chapter isn't fetched again
 declaration = {"meta": {"title": "Official Declaration 2"}, "content": {"body": '<p id="p1">To Whom It May Concern:</p><p id="p2">We have watched.</p>'}}
 fetch.get = scripture_site({"/scriptures/dc-testament/od/2": declaration})
-assert [row[0] for _, rows in fetch.scriptures(set()) for row in rows] == ["Official Declaration 2:1", "Official Declaration 2:2"]  # nothing numbered: all kept
+assert [row[0] for _, rows, _ in fetch.scriptures(set()) for row in rows] == ["Official Declaration 2:1", "Official Declaration 2:2"]  # nothing numbered: all kept
+
+# Verse footnotes (#124): each kind in a note is a row, with the word its marker wraps; each verse a note links is a
+# link to that verse, in the verses table's own link form, the verse the Church names marked as named.
+S = "https://www.churchofjesuschrist.org/study/scriptures"
+noted = ('<p class="verse" id="p7"><span class="verse-number">7 </span>I <a class="study-note-ref" href="#note7_a"><sup class="marker" '
+         'data-value="a"></sup>will</a> go, for he shall <a class="study-note-ref" href="#note7_c"><sup class="marker" data-value="c"></sup>'
+         'prepare</a> a way.</p><footer class="x inlineFootnotes"><ul><li data-full-marker="7a"><p id="note7_a_p1"><span data-note-category="cross-ref">'
+         '<a class="scripture-ref" href="/study/scriptures/ot/1-kgs/17?lang=eng&amp;id=p11-p13#p13">1 Kgs. 17:13 (11–13)</a>. </span>'
+         '<span data-note-category="tg"><a class="scripture-ref" href="/study/scriptures/tg/faith?lang=eng"><small>TG</small> Faith</a>.</span></p></li>'
+         '<li data-full-marker="7c"><p id="note7_c_p1"><span data-note-category="trn"><small>HEB</small> made <span class="language"><i>ready</i></span>; '
+         'see <a class="scripture-ref" href="/study/scriptures/bofm/1-ne/17?lang=eng&amp;id=p3%2Cp50#p3">1 Ne. 17:3, 50</a>. </span>'
+         '<span data-note-category="jst"><a class="scripture-ref" href="/study/scriptures/jst/jst-gen/1?lang=eng&amp;id=p1#p1"><small>JST</small> Gen. 1:1</a>.</span></p></li></ul></footer>')
+assert fetch.verse_footnotes(noted) == (
+    [(7, "a", "cross-ref", "will", "1 Kgs. 17:13 (11–13)."), (7, "a", "tg", "will", "TG Faith."),
+     (7, "c", "trn", "prepare", "HEB made ready; see 1 Ne. 17:3, 50."), (7, "c", "jst", "prepare", "JST Gen. 1:1.")],
+    [(7, "a", "cross-ref", f"{S}/ot/1-kgs/17?lang=eng", v, v == 13) for v in (11, 12, 13)]
+    + [(7, "c", "trn", f"{S}/bofm/1-ne/17?lang=eng", 3, True), (7, "c", "trn", f"{S}/bofm/1-ne/17?lang=eng", 50, False)])  # no JST appendix link
+twice = '<a class="scripture-ref" href="/study/scriptures/bofm/alma/32?lang=eng">Alma 32</a>' * 2
+assert fetch.verse_footnotes(f'<li data-full-marker="1a"><span data-note-category="cross-ref">{twice}</span></li>')[1] == [
+    (1, "a", "cross-ref", f"{S}/bofm/alma/32?lang=eng", None, False)]  # a whole chapter names no verse; linked twice, kept once
+
+# An older database reads its chapters' footnotes during its next update, once, chapter by chapter: one that fails waits
+# for the next update while the rest are saved, and its verses are never touched.
+vf = connect(":memory:")
+ne3, gen1 = f"{S}/bofm/1-ne/3?lang=eng", f"{S}/ot/gen/1?lang=eng"
+vf.executemany("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", [
+    ("1 Nephi 3:7", "I will go, for he shall prepare a way.", "Book of Mormon", "1 Nephi", 3, 7, ne3, "p7"),
+    ("Genesis 1:1", "In the beginning.", "Old Testament", "Genesis", 1, 1, gen1, "p1")])
+fetch.get = fake_site({"/scriptures/bofm/1-ne/3": f'<article data-uri="/scriptures/bofm/1-ne/3">{noted}</article>'}, error=503)
+real_sleep, fetch.time.sleep = fetch.time.sleep, lambda s: None  # get()'s retry waits
+assert fetch.chapter_footnotes(vf) is False  # Genesis 1 failed: tried again next update
+assert vf.execute("SELECT COUNT(*) FROM verse_footnotes WHERE url = ? AND verse = 7", (ne3,)).fetchone()[0] == 4
+assert vf.execute("SELECT COUNT(*) FROM verse_links WHERE url = ?", (ne3,)).fetchone()[0] == 5
+assert zlib.decompress(vf.execute("SELECT html FROM pages WHERE url = ?", (ne3,)).fetchone()[0]).decode().startswith("<article")
+assert [r for (r,) in vf.execute("SELECT v.ref FROM verse_links c JOIN verses v ON v.url = c.url AND v.verse = c.verse")] == ["1 Nephi 3:7"] * 5
+fetch.get = fake_site({"/scriptures/ot/gen/1": '<article data-uri="/scriptures/ot/gen/1"><p class="verse" id="p1">1 In the beginning.</p></article>'})
+assert fetch.chapter_footnotes(vf) is True and vf.execute("SELECT COUNT(*) FROM pages").fetchone()[0] == 2  # only Genesis 1 asked for
+fetch.get = lambda url: (_ for _ in ()).throw(AssertionError("every chapter is done: nothing to fetch"))
+assert fetch.chapter_footnotes(vf) is True and vf.execute("SELECT COUNT(*) FROM verses").fetchone()[0] == 2
+fetch.time.sleep = real_sleep
 fetch.get = real_get
 
 con.execute(f"PRAGMA user_version = {fetch.VERSION}")  # citations built (none cite these verses)
@@ -1171,7 +1212,7 @@ fetch.get = fake_site({
     "/scriptures/bofm": '<a href="/study/scriptures/bofm/moro/9?lang=eng">9</a><a href="/study/scriptures/bofm/moro/10?lang=eng">10</a>',
     moroni: f'<html><title>Moroni 10</title><main><article data-uri="{moroni}"><p id="p4">4 Ask God.</p></article></main></html>',
 })  # moro/9 answers 404
-assert [uri for uri, _ in fetch.scriptures(set())] == [moroni]
+assert [uri for uri, *_ in fetch.scriptures(set())] == [moroni]
 # 4: no speaker page means no talks; a moved speech address is a failure, never "no page yet".
 def byu_site(pages):
     def get(url):

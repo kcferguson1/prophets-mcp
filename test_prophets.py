@@ -440,20 +440,20 @@ for n in range(1, 5):
     con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Long Speech", f"part{n} " + "word " * 1999, "clark-g-gilbert", "Clark G. Gilbert", "BYU Speeches", "2024-01-09", "https://speeches.byu.edu/talks/clark-g-gilbert/long-speech/", None))
 long = talk_text(con, "byu/clark-g-gilbert/long-speech")
 assert "Talk ID: byu/clark-g-gilbert/long-speech · 4 paragraphs, showing ¶1–¶2\n" in long and "¶2 part2 " in long and "part3" not in long, long[:400]
-assert long.endswith("\n\nContinued: call get_talk again with start=3."), long[-200:]
+assert long.endswith("\n\nContinued: call get_talk again for byu/clark-g-gilbert/long-speech with start=3."), long[-200:]
 rest = talk_text(con, "https://speeches.byu.edu/talks/clark-g-gilbert/long-speech/#p3", start=3)  # a BYU link with an anchor
 assert "showing ¶3–¶4\n" in rest and rest.rstrip().endswith("word") and "Continued" not in rest, rest[-200:]
 assert talk_text(con, "byu/clark-g-gilbert/long-speech", start=1, end=4).endswith("start=3, end=4.")  # reading on keeps the asked-for end
 # Several talks in one call (#123), split by semicolons, each with its own paragraphs; a wrong one doesn't lose the rest.
 gilbert, speech = "general-conference/2026/04/15gilbert", "byu/clark-g-gilbert/long-speech"
-assert server.read_talks(con, f"{gilbert} 2-3; {gilbert} ¶1; {home}&id=p3#p3 ¶2–¶3; t/none 4; {gilbert} 9-12;") == "\n\n---\n\n".join([
-    talk_text(con, gilbert, 2, 3), talk_text(con, gilbert, 1, 1), talk_text(con, gilbert, 2, 3),
+assert server.read_talks(con, f"{gilbert} 2-3; {gilbert} ¶1; {home}&id=p3#p3 ¶1–¶2; t/none 4; {gilbert} 9-12;") == "\n\n---\n\n".join([
+    talk_text(con, gilbert, 2, 3), talk_text(con, gilbert, 1, 1), talk_text(con, gilbert, 1, 2),
     "No talk with the ID t/none. Use a Talk ID from search, list_talks or whats_new.",
     f"{gilbert} has 3 paragraphs: ask for ¶1 to ¶3."])
 assert server.read_talks(con, gilbert, 2, 3) == talk_text(con, gilbert, 2, 3) and server.read_talks(con, speech) == long  # one talk: as before
 full = server.read_talks(con, f"{speech} 1; {speech} 2-4; {speech} 4; {gilbert} 1; {gilbert} 2")  # the word limit covers the whole call
-assert "¶2 part2 " in full and "Continued: call get_talk again with start=3, end=4." in full and "part3" not in full, full[-300:]
-assert full.endswith(f"\n\nNot shown, because this call is full: {gilbert} 1; {gilbert} 2. Call get_talk again for the rest."), full[-300:]
+assert "¶2 part2 " in full and f"Continued: call get_talk again for {speech} with start=3, end=4." in full and "part3" not in full, full[-300:]
+assert full.endswith(f"\n\nNot shown, because this call is full: {gilbert} 1; {gilbert} 2. Call again for the rest."), full[-300:]
 # A one-speaker server reads only that speaker's talks.
 assert talk_text(con, "general-conference/2026/04/15gilbert", speaker="henry-b-eyring") == "general-conference/2026/04/15gilbert isn't one of Henry B. Eyring's talks. Use a Talk ID from this server's search or list_talks."
 assert talk_text(con, "general-conference/2026/04/15gilbert", speaker="clark-g-gilbert") == talk_text(con, "general-conference/2026/04/15gilbert")
@@ -736,6 +736,9 @@ assert lookup_verses(con, "Moroni 10:4-5", context=-1) == lookup_verses(con, "Mo
 assert server.lookup_references(con, "Moroni 10:4; Hezekiah 1:1; D&C 121:7;", context=1) == "\n\n---\n\n".join(
     lookup_verses(con, ref, context=1) for ref in ("Moroni 10:4", "Hezekiah 1:1", "D&C 121:7"))
 assert server.lookup_references(con, "Moroni 10:4") == lookup_verses(con, "Moroni 10:4")
+con.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", ("Ether 1:1", "word " * 5000, "Book of Mormon", "Ether", 1, 1, "https://s/Ether/1?lang=eng", "p1"))
+assert server.lookup_references(con, "Ether 1; Moroni 10:4; Moroni 10:5").endswith("\n\nNot shown, because this call is full: Moroni 10:4; Moroni 10:5. Call again for the rest.")
+con.execute("DELETE FROM verses WHERE book = 'Ether'")
 assert server.lookup_references(con, " ; ").startswith("Give a reference like")
 assert "## Moroni 10:4\n" in search_verses(con, "sincere intent", None)
 assert "No verse matched" in search_verses(con, "sincere intent", "ot")  # volume filter, by short name

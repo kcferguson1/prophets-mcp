@@ -179,7 +179,7 @@ def talk_text(con: sqlite3.Connection, talk: str, start: int | None = None, end:
         text = paras[n][6]
         size = len(text.split()) + sum(len(t.split()) for _, t in notes.get((url, n), []))
         if lines and words + size > budget:
-            last, more = n - 1, f"\n\nContinued: call get_talk again with start={n}{asked_end}."
+            last, more = n - 1, f"\n\nContinued: call get_talk again for {tid} with start={n}{asked_end}."
             break
         lines += [f"¶{n} {text}"] + [f"    {m}. {t}" for m, t in notes.get((url, n), [])]
         words += size
@@ -197,20 +197,28 @@ def talk_text(con: sqlite3.Connection, talk: str, start: int | None = None, end:
 TALK_AND_RANGE = re.compile(r"(\S+)\s+¶?(\d+)(?:\s*[-–]\s*¶?(\d+))?")  # "general-conference/2026/04/15gilbert 3-6" or "… ¶4"
 
 
-def read_talks(con: sqlite3.Connection, talks: str, start: int | None = None, end: int | None = None, speaker: str | None = None) -> str:
-    """talk_text for each talk in a list split by semicolons, each with its own paragraphs or else start and end. The
-    word limit covers the whole call, so several long talks can't flood the context."""
-    each = [t.strip() for t in talks.split(";") if t.strip()] or [talks]
+def each_asked(asked: str, answer) -> str:
+    """answer(one, words left) for each item in a list split by semicolons, until the call holds about WORDS_PER_CALL
+    words, so a long list can't flood the context. A repeated answer is shown once."""
+    items = [a.strip() for a in asked.split(";") if a.strip()] or [asked]
     out, words = [], 0
-    for i, one in enumerate(each):
+    for i, one in enumerate(items):
         if words >= WORDS_PER_CALL:
-            out.append(f"Not shown, because this call is full: {'; '.join(each[i:])}. Call get_talk again for the rest.")
+            out.append(f"Not shown, because this call is full: {'; '.join(items[i:])}. Call again for the rest.")
             break
+        if (text := answer(one, WORDS_PER_CALL - words)) not in out:
+            out.append(text)
+            words += len(text.split())
+    return "\n\n---\n\n".join(out)
+
+
+def read_talks(con: sqlite3.Connection, talks: str, start: int | None = None, end: int | None = None, speaker: str | None = None) -> str:
+    """talk_text for each talk in a list split by semicolons, each with its own paragraphs or else start and end."""
+    def read(one: str, left: int) -> str:
         ranged = TALK_AND_RANGE.fullmatch(one)
         talk, first, last = (ranged[1], int(ranged[2]), int(ranged[3] or ranged[2])) if ranged else (one, start, end)
-        out.append(talk_text(con, talk, first, last, speaker, WORDS_PER_CALL - words))
-        words += len(out[-1].split())
-    return "\n\n---\n\n".join(out)
+        return talk_text(con, talk, first, last, speaker, left)
+    return each_asked(talks, read)
 
 
 def paragraph_numbers(con: sqlite3.Connection, urls: set[str]) -> dict[int, int]:
@@ -700,8 +708,7 @@ def lookup_verses(con: sqlite3.Connection, reference: str, context: int = 0, spe
 
 def lookup_references(con: sqlite3.Connection, references: str, context: int = 0, speaker: str | None = None) -> str:
     """lookup_verses for each reference in a list split by semicolons; what's wrong with one is said in its place."""
-    each = [r for r in references.split(";") if r.strip()] or [references]
-    return "\n\n---\n\n".join(dict.fromkeys(lookup_verses(con, r, context, speaker) for r in each))  # a repeat is shown once
+    return each_asked(references, lambda one, _: lookup_verses(con, one, context, speaker))
 
 
 def citation_counts(con: sqlite3.Connection, book: str, chapter: int, asked: list, reference: str | None, speaker: str | None) -> str:

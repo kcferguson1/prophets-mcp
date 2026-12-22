@@ -558,10 +558,10 @@ def connect(path=DB) -> sqlite3.Connection:
     # The scripture chapters' own footnotes (#124), keyed by chapter link and verse as the verses table stores them: one
     # row per kind of note (cross-ref, tg, trn…), with the word its marker wraps.
     con.execute("CREATE TABLE IF NOT EXISTS verse_footnotes (url TEXT, verse INTEGER, marker TEXT, kind TEXT, word TEXT, text TEXT)")
-    # One row per verse a verse footnote links; to_url and to_verse join the verses table. focus: the verse the Church names.
-    con.execute("CREATE TABLE IF NOT EXISTS cross_references (url TEXT, verse INTEGER, marker TEXT, kind TEXT, to_url TEXT, to_verse INTEGER, focus INTEGER)")
+    # One row per verse a verse footnote links; to_url and to_verse join the verses table. named: the verse the Church names.
+    con.execute("CREATE TABLE IF NOT EXISTS verse_links (url TEXT, verse INTEGER, marker TEXT, kind TEXT, to_url TEXT, to_verse INTEGER, named INTEGER)")
     con.execute("CREATE INDEX IF NOT EXISTS verse_footnotes_verse ON verse_footnotes (url, verse)")
-    con.execute("CREATE INDEX IF NOT EXISTS cross_references_verse ON cross_references (url, verse)")
+    con.execute("CREATE INDEX IF NOT EXISTS verse_links_verse ON verse_links (url, verse)")
     # Each paragraph's and verse's meaning for search: 384 numbers, one signed byte each (see compact), keyed by its
     # table and row id.
     con.execute("CREATE TABLE IF NOT EXISTS meanings (tbl TEXT, id INTEGER, vector BLOB, PRIMARY KEY (tbl, id)) WITHOUT ROWID")
@@ -1172,8 +1172,8 @@ def note_text(fragment: str) -> str:
 
 def verse_footnotes(body: str) -> tuple[list[tuple], list[tuple]]:
     """A chapter page's verse footnotes: (verse, marker, kind, word, text) for each kind of note in each footnote, and
-    (verse, marker, kind, chapter link, verse or None for a whole chapter, focus) for each verse a note links. A link's
-    id names every verse to read ("p11-p13"), its #fragment the one the Church points at: that one is the focus."""
+    (verse, marker, kind, chapter link, verse or None for a whole chapter, named) for each verse a note links. A link's
+    id names every verse to read ("p11-p13"), its #fragment the one the Church points at: that one is the named verse."""
     words = {(int(v), m): note_text(w) for v, m, w in NOTE_MARKER.findall(body)}
     notes, links = [], []
     for v, m, note in VERSE_NOTE.findall(body):
@@ -1182,9 +1182,9 @@ def verse_footnotes(body: str) -> tuple[list[tuple], list[tuple]]:
             notes.append((int(v), m, kind, words.get((int(v), m)), note_text(part)))
             for href in re.findall(r'href="([^"]*)"', part):
                 if hit := cited(html.unescape(href)):
-                    focus = re.search(r"#p(\d+)$", href)
-                    focus = int(focus[1]) if focus else None
-                    links += [(int(v), m, kind, hit[0], t, t is not None and t == focus) for t in hit[1] or [focus]]
+                    named = re.search(r"#p(\d+)$", href)
+                    named = int(named[1]) if named else None
+                    links += [(int(v), m, kind, hit[0], t, t is not None and t == named) for t in hit[1] or [named]]
     return notes, list(dict.fromkeys(links))  # a note can link the same verse twice
 
 
@@ -1192,34 +1192,33 @@ def store_chapter(con, url: str, body: str) -> None:
     """Save a chapter's verse footnotes, cross-references and page, replacing any from an earlier reading."""
     notes, links = verse_footnotes(body)
     con.execute("DELETE FROM verse_footnotes WHERE url = ?", (url,))
-    con.execute("DELETE FROM cross_references WHERE url = ?", (url,))
+    con.execute("DELETE FROM verse_links WHERE url = ?", (url,))
     con.executemany("INSERT INTO verse_footnotes VALUES (?,?,?,?,?,?)", [(url, *n) for n in notes])
-    con.executemany("INSERT INTO cross_references VALUES (?,?,?,?,?,?,?)", [(url, *k) for k in links])
+    con.executemany("INSERT INTO verse_links VALUES (?,?,?,?,?,?,?)", [(url, *k) for k in links])
     con.execute("INSERT OR REPLACE INTO pages VALUES (?,?)", (url, zlib.compress(body.encode())))
 
 
 def chapter_footnotes(con) -> bool:
     """Read the footnotes of every chapter saved before they were kept, once (#124). A chapter's page in pages marks it
-    done, so a stopped update resumes where it left off. True unless a request failed: that chapter waits for the next
-    update while the rest go on; a chapter that's gone is skipped."""
+    done, so a stopped update resumes where it left off. True unless a chapter failed: it waits for the next update
+    while the rest go on, and so does a chapter the site no longer has."""
     todo = [u for (u,) in con.execute("SELECT DISTINCT url FROM verses WHERE url NOT IN (SELECT url FROM pages) ORDER BY url")]
     if todo:
         print(f"Reading {len(todo)} chapters again for their verse footnotes (once)")
-    failed = errors = 0
+    failed, errors = False, 0
     for url in todo:
         try:
             data = page(url.split("/study", 1)[1].split("?")[0])
-        except Exception as e:  # a request error: left without a page, so the next update tries it again
+            if data:
+                with con:
+                    store_chapter(con, url, data["content"]["body"])
+            errors = 0
+        except Exception as e:  # a request or page-layout error: left without a page, so the next update tries it again
             print(f"  ! couldn't read the footnotes of {url}: {e}", file=sys.stderr)
-            failed = errors = errors + 1
+            failed, errors = True, errors + 1
             if errors == 5:
                 print("  ! stopped after 5 errors in a row; the next update goes on from here", file=sys.stderr)
                 return False
-            continue
-        errors = 0
-        if data:
-            with con:
-                store_chapter(con, url, data["content"]["body"])
     return not failed
 
 

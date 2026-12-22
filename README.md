@@ -193,7 +193,7 @@ The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never i
 | Scripture verses | 42,033 | All the standard works |
 | Citations | 148,688 | Places where a paragraph points to a verse |
 | Verse footnotes | 47,192 | The Church's lettered notes on the words of 25,615 verses |
-| Cross-references | 46,559 | Places where a verse footnote points to another verse |
+| Links between verses | 46,559 | Places where a verse footnote points to another verse |
 
 Counts are from December 2026. They grow every week.
 
@@ -475,7 +475,7 @@ The standard works, verse by verse, from the Church's Gospel Library. Look one u
 
 Only the verses are kept: chapter headings, section introductions and signature lines are left out. Scripture text doesn't change, so it downloads once.
 
-The verses' own footnotes are kept too. A footnote is a small letter on a word of a verse, like the *c* on "prepare" in 1 Nephi 3:7. It can point to other verses (a cross-reference), to Topical Guide topics, to the Hebrew or Greek, to another way to say a word, to a short explanation, or to the Joseph Smith Translation. Each one is saved with its kind and the word it hangs on.
+Verse footnotes are kept too. A verse footnote is a small letter on a word of a verse, like the *c* on "prepare" in 1 Nephi 3:7. It can point to other verses (a cross-reference), to Topical Guide topics, to the Hebrew or Greek, to another way to say a word, to a short explanation, or to the Joseph Smith Translation. Each one is saved with its kind and the word it hangs on.
 
 | Kind | Notes |
 |---|---|
@@ -528,7 +528,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 - **Search.** Two rankings are mixed. SQLite's full-text search (FTS5) ranks paragraphs by their words with BM25, a standard way to score a match. Porter stemming lets "repenting" find "repentance", and a matching title helps. Meaning search ranks paragraphs by how close their meaning is to the question. Reciprocal rank fusion (RRF) merges the two lists, so a paragraph high on both comes first. Quoted phrases and `cites` searches use words alone. Footnotes aren't searched, and at most two passages come from one talk.
 - **Meanings.** [`fastembed`](https://github.com/qdrant/fastembed) runs a small open model, [`bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), on your own computer. It turns each paragraph and verse into 384 numbers (an embedding), stored at one byte per number. The model (64 MB) downloads once into a `models` folder. Until it's there, search uses words alone.
 - **Footnotes and citations.** Church pages link each scripture to its exact verses. BYU speeches before 2010 type their references in parentheses, so those are read from the text and checked against the verses. A verse quoted without a reference isn't counted, and a whole-chapter citation doesn't count toward any one verse. Each talk's page is kept, compressed, so it can be re-read later without downloading it again ([ADR 0001](docs/adr/0001-keep-page-html-and-reread-talks.md)).
-- **Verse footnotes.** Each chapter page holds its verses' footnotes at the bottom. `fetch.py` saves each kind of note with the verse and the word it hangs on (`verse_footnotes`), and every verse a note points to (`cross_references`), with ranges spread out verse by verse in the same form as the `verses` table. A link like "D&C 76:24 (20–24)" names verse 24 and asks you to read 20 to 24, so verse 24 is marked as the one it points at. Each chapter's page is kept, compressed, like a talk's.
+- **Verse footnotes.** Each chapter page holds its verses' footnotes at the bottom. `fetch.py` saves each kind of note with the verse and the word it hangs on (`verse_footnotes`), and every verse a note points to (`verse_links`), with ranges spread out verse by verse in the same form as the `verses` table. A link like "D&C 76:24 (20–24)" names verse 24 and asks you to read 20 to 24, so verse 24 is marked as the one it points at. Each chapter's page is kept, compressed, like a talk's.
 - **Answers.** The server tells the AI app how to answer: start with the answer itself, write mostly in its own words with each point linked, quote passages exactly, as long as each needs, with their credit lines, and retell stories briefly. The answer's size fits the question: about 300 words for a simple question (one fact, verse or quote), where one quote is enough; about 600 words and 2–8 quotes for most; and 1,000 words or more for a deep one that covers a lot of ground, with more than 8 quotes allowed once it passes 1,000 words. Asking for more or less always wins. A simple or ordinary answer ends with "More on this": up to five more good talks or verses it found but didn't use. It says to search before saying the sources don't cover something. Questions about Church policies, callings and ordinances count as gospel questions too: the app searches the General Handbook, reads the whole section, and gives its current wording.
 - **Weekly update.** A running server checks when it starts and then once a day. When the last full check is more than 7 days old, it runs `fetch.py` in the background. An operating-system lock makes sure only one update runs at a time.
 

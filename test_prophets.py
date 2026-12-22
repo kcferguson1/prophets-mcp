@@ -707,7 +707,7 @@ fetch.get = scripture_site({"/scriptures/dc-testament/od/2": declaration})
 assert [row[0] for _, rows, _ in fetch.scriptures(set()) for row in rows] == ["Official Declaration 2:1", "Official Declaration 2:2"]  # nothing numbered: all kept
 
 # Verse footnotes (#124): each kind in a note is a row, with the word its marker wraps; each verse a note links is a
-# cross-reference to that verse, in the verses table's own link form, the verse the Church names marked as the focus.
+# link to that verse, in the verses table's own link form, the verse the Church names marked as named.
 S = "https://www.churchofjesuschrist.org/study/scriptures"
 noted = ('<p class="verse" id="p7"><span class="verse-number">7 </span>I <a class="study-note-ref" href="#note7_a"><sup class="marker" '
          'data-value="a"></sup>will</a> go, for he shall <a class="study-note-ref" href="#note7_c"><sup class="marker" data-value="c"></sup>'
@@ -737,9 +737,9 @@ fetch.get = fake_site({"/scriptures/bofm/1-ne/3": f'<article data-uri="/scriptur
 real_sleep, fetch.time.sleep = fetch.time.sleep, lambda s: None  # get()'s retry waits
 assert fetch.chapter_footnotes(vf) is False  # Genesis 1 failed: tried again next update
 assert vf.execute("SELECT COUNT(*) FROM verse_footnotes WHERE url = ? AND verse = 7", (ne3,)).fetchone()[0] == 4
-assert vf.execute("SELECT COUNT(*) FROM cross_references WHERE url = ?", (ne3,)).fetchone()[0] == 5
+assert vf.execute("SELECT COUNT(*) FROM verse_links WHERE url = ?", (ne3,)).fetchone()[0] == 5
 assert zlib.decompress(vf.execute("SELECT html FROM pages WHERE url = ?", (ne3,)).fetchone()[0]).decode().startswith("<article")
-assert [r for (r,) in vf.execute("SELECT v.ref FROM cross_references c JOIN verses v ON v.url = c.url AND v.verse = c.verse")] == ["1 Nephi 3:7"] * 5
+assert [r for (r,) in vf.execute("SELECT v.ref FROM verse_links c JOIN verses v ON v.url = c.url AND v.verse = c.verse")] == ["1 Nephi 3:7"] * 5
 fetch.get = fake_site({"/scriptures/ot/gen/1": '<article data-uri="/scriptures/ot/gen/1"><p class="verse" id="p1">1 In the beginning.</p></article>'})
 assert fetch.chapter_footnotes(vf) is True and vf.execute("SELECT COUNT(*) FROM pages").fetchone()[0] == 2  # only Genesis 1 asked for
 fetch.get = lambda url: (_ for _ in ()).throw(AssertionError("every chapter is done: nothing to fetch"))

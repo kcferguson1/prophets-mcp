@@ -722,6 +722,9 @@ assert fetch.verse_footnotes(noted) == (
      (7, "c", "trn", "prepare", "HEB made ready; see 1 Ne. 17:3, 50."), (7, "c", "jst", "prepare", "JST Gen. 1:1.")],
     [(7, "a", "cross-ref", f"{S}/ot/1-kgs/17?lang=eng", v, v == 13) for v in (11, 12, 13)]
     + [(7, "c", "trn", f"{S}/bofm/1-ne/17?lang=eng", 3, True), (7, "c", "trn", f"{S}/bofm/1-ne/17?lang=eng", 50, False)])  # no JST appendix link
+twice = '<a class="scripture-ref" href="/study/scriptures/bofm/alma/32?lang=eng">Alma 32</a>' * 2
+assert fetch.verse_footnotes(f'<li data-full-marker="1a"><span data-note-category="cross-ref">{twice}</span></li>')[1] == [
+    (1, "a", "cross-ref", f"{S}/bofm/alma/32?lang=eng", None, False)]  # a whole chapter names no verse; linked twice, kept once
 
 # An older database reads its chapters' footnotes during its next update, once, chapter by chapter: one that fails waits
 # for the next update while the rest are saved, and its verses are never touched.

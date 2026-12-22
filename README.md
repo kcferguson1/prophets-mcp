@@ -193,7 +193,7 @@ The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never i
 | Scripture verses | 42,033 | All the standard works |
 | Citations | 148,688 | Places where a paragraph points to a verse |
 | Verse footnotes | 47,192 | The Church's lettered notes on the words of 25,615 verses |
-| Cross-references | 46,647 | Places where a verse footnote points to another verse |
+| Cross-references | 46,559 | Places where a verse footnote points to another verse |
 
 Counts are from December 2026. They grow every week.
 

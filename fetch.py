@@ -1184,8 +1184,8 @@ def verse_footnotes(body: str) -> tuple[list[tuple], list[tuple]]:
                 if hit := cited(html.unescape(href)):
                     focus = re.search(r"#p(\d+)$", href)
                     focus = int(focus[1]) if focus else None
-                    links += [(int(v), m, kind, hit[0], t, t == focus) for t in hit[1] or [focus]]
-    return notes, links
+                    links += [(int(v), m, kind, hit[0], t, t is not None and t == focus) for t in hit[1] or [focus]]
+    return notes, list(dict.fromkeys(links))  # a note can link the same verse twice
 
 
 def store_chapter(con, url: str, body: str) -> None:
@@ -1469,6 +1469,7 @@ def main():
                 con.commit()
                 chapters += bool(rows)
         except Exception as e:  # network or page-layout error; rerunning resumes where it stopped
+            con.rollback()  # half a chapter left for a later commit would be saved again next run
             print(f"  ! scriptures stopped: {e}", file=sys.stderr)
             failed = True
         print(f"  {chapters} new chapters")

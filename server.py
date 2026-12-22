@@ -81,11 +81,6 @@ SIZES = (
     "never to repeat a point. End a simple or ordinary answer with More on this: up to five of the best talks or verses you "
     "found but didn't use, each a linked title with a few words on why; a deep answer uses them in the answer itself."
 )
-ENOUGH = (  # each call costs an answer about 0.65 s, the text it returns almost nothing (#138)
-    "Ask for everything you already know you need in one round of calls. Once your results hold what the answer needs, "
-    "stop and write; a verse's study result often does. Search again only for something the answer still lacks: a "
-    "voice, a period, a kind of source, or a check that a gap is real."
-)
 ANSWER = (
     "Answer a gospel question with insight, not a list. Start with the answer itself; mention what the sources don't cover "
     "only where they fall short, never as an opening disclaimer. Let the question shape the answer: a why question might "
@@ -95,7 +90,7 @@ ANSWER = (
     "(parallels to a passage in other talks, sources and decades), cites (talks resting on the same verse) and the sources "
     "filter. Write mostly in your own words, each point linked to the passages it rests on, quoting each passage exactly and "
     "as long as it needs to be. Retell a story in three to five sentences (read around it with get_talk) and quote its key line rather "
-    "than quoting it paragraph by paragraph. " + SIZES + " " + ENOUGH + " Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
+    "than quoting it paragraph by paragraph. " + SIZES + " Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
     "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, with any words left out marked …, as a block quote with "
     "the Credit line its result gives placed under it as is; verse text quoted from get_verses; and when Saints or an "
     "essay quotes someone, say whose words they are; the Bible Dictionary is a study aid, never scripture or doctrine; Come, Follow Me is a "
@@ -137,7 +132,7 @@ HOW_TO_ANSWER = (
     "Search before saying the sources don't cover something, and then say you didn't find it, not that it isn't there. "
     "Mark any words left out of a quote or verse with …. Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
     "are; the Bible Dictionary is a study aid, never scripture or doctrine; Come, Follow Me is a study guide, not doctrine "
-    "on its own. " + SIZES + " " + ENOUGH
+    "on its own. " + SIZES
 )
 
 

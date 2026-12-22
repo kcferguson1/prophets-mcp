@@ -206,7 +206,7 @@ The server gives your AI app these tools. You don't call them yourself; the app 
 | `get_talk` | Reads a whole talk, paragraph by paragraph (¶1, ¶2…), with its footnotes. Can read parts of several talks at once: `general-conference/2026/04/15gilbert 3-6; general-conference/2025/10/47eyring 10-12`. One call gives about 5,000 words at most. |
 | `list_talks` | Lists talks by speaker (name or slug) or date. With a conference's month, lists its talks in the order given. |
 | `list_speakers` | Lists every speaker, with their calling, their slug and how many talks they have. |
-| `whats_new` | Lists what recent updates added, and when the last update finished. |
+| `whats_new` | Lists what recent updates added, and when the last update finished. Can show just one speaker (name or slug). |
 | `search_scriptures` | Finds verses about a topic in the standard works. |
 | `get_verses` | Gives the exact words of a reference like `Moroni 10:4-5` or `Alma 32`, and how many talks cite each verse. Takes several at once, split by semicolons: `Moroni 10:4-5; D&C 121:7-8`. |
 

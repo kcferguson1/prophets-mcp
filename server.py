@@ -340,7 +340,7 @@ def speaker_name(con: sqlite3.Connection, slug: str) -> str:
     return min(names, key=len) if names else slug  # the shortest is a solo talk's, not a joint one's
 
 
-TITLES = {"president", "elder", "sister", "brother", "bishop"}
+HONORIFICS = {"president", "elder", "sister", "brother", "bishop"}
 
 
 def speaker_slugs(con: sqlite3.Connection, asked: list[str]) -> list[str] | str:
@@ -353,7 +353,7 @@ def speaker_slugs(con: sqlite3.Connection, asked: list[str]) -> list[str] | str:
             slugs.append(one)
             continue
         everyone = everyone or sorted({*SPEAKERS, *(s for (s,) in con.execute("SELECT DISTINCT speaker FROM passages"))})
-        words = [w for w in plain_words(one).split() if w not in TITLES]
+        words = [w for w in plain_words(one).split() if w not in HONORIFICS]
         name = "-".join(words)
         # Only a full name or slug picks these two: "First Presidency" would quietly search its proclamations alone.
         fits = [s for s in everyone if s not in (CHURCH_SLUG, COUNCILS_SLUG) and set(words) <= set(s.split("-"))]

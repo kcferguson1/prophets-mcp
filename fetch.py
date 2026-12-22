@@ -1451,6 +1451,29 @@ def restore(source: str | None = None) -> None:
     print(f"Restored {DB} ({talks:,} talks). The next update adds anything newer.")
 
 
+def listed(con: sqlite3.Connection, sources) -> bool:
+    """Read sources listed by event or issue, saving what's new; True if one stopped early."""
+    failed = False
+    seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
+    saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
+    seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}
+    for source in sources:
+        print(source.__name__.capitalize())
+        try:
+            for uri, hit in source(seen):
+                if hit:
+                    save_record(con, hit)
+                if uri:
+                    seen.add(uri)  # not again this run, either way
+                    if hit or not recent(uri):  # a recent page may still change, so only remember it once saved
+                        con.execute("INSERT OR IGNORE INTO seen VALUES (?)", (uri,))
+                con.commit()
+        except Exception as e:  # network or page-layout error; rerunning resumes where it stopped
+            print(f"  ! {source.__name__} stopped: {e}", file=sys.stderr)
+            failed = True
+    return failed
+
+
 def main():
     if sys.argv[1:2] == ["--snapshot"]:
         return snapshot()
@@ -1461,6 +1484,18 @@ def main():
         if lock is None:
             sys.exit("Another update is already running. Try again when it finishes.")
         meanings_step(connect())
+        return
+    if sys.argv[1:] == ["--conference"]:  # the server's light daily retry after General Conference until its talks are in (#127)
+        lock = hold_lock()
+        if lock is None:
+            sys.exit("Another update is already running. Try again when it finishes.")
+        con = connect()
+        started = con.execute("SELECT datetime('now')").fetchone()[0]
+        print(f"Conference check started {started} UTC", flush=True)
+        listed(con, (conference_tocs,))  # the new conference's table, and its talks once their text is out
+        meanings_step(con)
+        new = con.execute("SELECT COUNT(DISTINCT url) FROM added WHERE at >= ?", (started,)).fetchone()[0]
+        print(f"Conference check finished: {new} new talks")
         return
     slugs = sys.argv[1:] or list(SPEAKERS)
     if unknown := [s for s in slugs if s not in SPEAKERS]:
@@ -1512,23 +1547,7 @@ def main():
     if full:
         rescan_listings(con)
         reread_copyright_lines(con)  # the re-read itself runs near the end of this run
-        seen = {uri for (uri,) in con.execute("SELECT uri FROM seen")}
-        saved = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}  # fresh: includes this run's saves
-        seen |= {url.split("/study", 1)[1].split("?")[0] for url in saved if "/study/" in url}
-        for source in (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me, teachings, jesus_the_christ, proclamations):
-            print(source.__name__.capitalize())
-            try:
-                for uri, hit in source(seen):
-                    if hit:
-                        save_record(con, hit)
-                    if uri:
-                        seen.add(uri)  # not again this run, either way
-                        if hit or not recent(uri):  # a recent page may still change, so only remember it once saved
-                            con.execute("INSERT OR IGNORE INTO seen VALUES (?)", (uri,))
-                    con.commit()
-            except Exception as e:  # network or page-layout error; rerunning resumes where it stopped
-                print(f"  ! {source.__name__} stopped: {e}", file=sys.stderr)
-                failed = True
+        failed |= listed(con, (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me, teachings, jesus_the_christ, proclamations))
         print("General Handbook")
         try:
             print(f"  {update_handbook(con)} chapters new or changed")

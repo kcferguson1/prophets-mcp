@@ -17,7 +17,7 @@ import threading
 import time
 import unicodedata
 from contextlib import closing
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -1022,6 +1022,43 @@ def called(body: bytes) -> str:
     return "".join(c if c.isprintable() else repr(c)[1:-1] for c in line[:500])
 
 
+CONFERENCE_TRIED = DB.with_suffix(".conference")  # touched when the server starts a light conference retry
+CONFERENCE_RETRY_DAYS = 14  # its text came on the Tuesday in Oct 2026 (#102); by two weeks on, something else is wrong
+
+
+def conference_weekend(today: date) -> tuple[str, date]:
+    """The latest General Conference whose Saturday is today or earlier: the month the library dates its talks by
+    ("2026-10", even when its Saturday is the 30th or 31st before) and its Sunday, the first Sunday of April or October."""
+    for year in (today.year, today.year - 1):
+        for month in (10, 4):
+            first = date(year, month, 1)
+            sunday = first + timedelta(days=(6 - first.weekday()) % 7)
+            if sunday - timedelta(days=1) <= today:
+                return f"{year}-{month:02}", sunday
+    raise AssertionError("unreachable: last year's October is always before today")
+
+
+def conference_pending(con: sqlite3.Connection, today: date) -> tuple[str, date] | None:
+    """conference_weekend(today) while it's within CONFERENCE_RETRY_DAYS of its Sunday and the library has none of its talks."""
+    month, sunday = conference_weekend(today)
+    if today > sunday + timedelta(days=CONFERENCE_RETRY_DAYS):
+        return None
+    if con.execute("SELECT 1 FROM passages WHERE source = 'General Conference' AND date = ? LIMIT 1", (month,)).fetchone():
+        return None
+    return month, sunday
+
+
+def conference_update(today: date, sunday: date, checked: date | None, tried: date | None) -> str | None:
+    """For a conference whose text isn't in yet (#105): "full" on the first day from its Wednesday if the last full update
+    finished before that Wednesday, then "conference" (a light retry) once a day until CONFERENCE_RETRY_DAYS after it."""
+    wednesday = sunday + timedelta(days=3)
+    if not wednesday <= today <= sunday + timedelta(days=CONFERENCE_RETRY_DAYS):
+        return None
+    if checked is None or checked < wednesday:
+        return "full"
+    return "conference" if tried is None or tried < today else None
+
+
 def keep_updated():
     """Check at startup and then once a day, so a client left open for weeks still gets new talks."""
     while True:
@@ -1032,11 +1069,17 @@ def keep_updated():
         time.sleep(24 * HOUR)
 
 
-def update_if_stale():
+def update_if_stale(today: date | None = None):
     """Fetch new talks in the background when there's no finished full check from the last week (or none at all),
-    or right away when saved talks still need their one-time re-read for footnotes and citations. Between those,
-    fill in any missing meanings (an update that couldn't download the model, say), which needs no other download."""
+    or right away when saved talks still need their one-time re-read for footnotes and citations. After General
+    Conference, follow conference_update until its talks are in. Between those, fill in any missing meanings (an update
+    that couldn't download the model, say), which needs no other download."""
+    today = today or date.today()
     with closing(sqlite3.connect(DB)) as db:
+        try:
+            pending = conference_pending(db, today)
+        except sqlite3.OperationalError:  # no passages table yet: a new install, which updates anyway
+            pending = None
         upgraded = db.execute("PRAGMA user_version").fetchone()[0] >= VERSION
         try:
             unfilled = any(
@@ -1047,18 +1090,23 @@ def update_if_stale():
         except sqlite3.OperationalError:  # no such table: a new install, or an index from before meanings or their record
             unfilled = True
     stale = not (upgraded and CHECKED.exists() and time.time() - CHECKED.stat().st_mtime < UPDATE_EVERY)
-    if not stale and not unfilled:
+    checked, tried = (date.fromtimestamp(m.stat().st_mtime) if m.exists() else None for m in (CHECKED, CONFERENCE_TRIED))
+    after = pending and not stale and conference_update(today, pending[1], checked, tried)
+    stale = stale or after == "full"
+    if not stale and not after and not unfilled:
         return
     lock = hold_lock()
     if lock is None:
         return  # an update is already running
     # fetch.py takes the lock for itself; if several starting servers each launch one, all but one exit at once.
     lock.close()
+    if after == "conference":
+        CONFERENCE_TRIED.touch()  # tried today, whether it finds the text or not: a restarted server waits for tomorrow
     # Own session and log file: stdin/stdout belong to the MCP client, and the update should outlive this server.
     # Appended, so a later server can't wipe the log of the update that's running.
     log = open(DB.with_name("prophets-update.log"), "a")
     subprocess.Popen(
-        [sys.executable, "-u", str(Path(__file__).with_name("fetch.py")), *([] if stale else ["--meanings"])],  # -u: unbuffered, so the log shows each talk as it's saved
+        [sys.executable, "-u", str(Path(__file__).with_name("fetch.py")), *([] if stale else ["--conference"] if after else ["--meanings"])],  # -u: unbuffered, so the log shows each talk as it's saved
         stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
     )
     log.close()  # the update has its own copy

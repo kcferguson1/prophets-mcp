@@ -1155,6 +1155,28 @@ assert talk_text(up, "general-conference/2022/04/57x").endswith(
     "\n\n¶1 Ask in faith.\n    1. See Moroni 10:4, 5.\n¶2 Read D&C 76:58–59 often.\n    2. James E. Faust, “Salt Lake Tabernacle Rededication,” Liahona, May 2007, 39."), talk_text(up, "general-conference/2022/04/57x")
 assert talk_text(up, intent).endswith("\n    3. " + long_note.strip())
 
+# #127: General Conference is the weekend of the first Sunday of April and October, dated by that month even when its
+# Saturday is the 30th or 31st before; it counts from its Saturday, and Januaries look back to the October before.
+from datetime import date  # noqa: E402
+assert server.conference_weekend(date(2026, 10, 4)) == ("2026-10", date(2026, 10, 4))
+assert server.conference_weekend(date(2026, 10, 2)) == ("2026-04", date(2026, 4, 5)), "Friday before: the April one"
+assert server.conference_weekend(date(2023, 9, 30)) == ("2023-10", date(2023, 10, 1)), "Saturday the 30th: October's"
+assert server.conference_weekend(date(2029, 3, 31)) == ("2029-04", date(2029, 4, 1)), "Saturday the 31st: April's"
+assert server.conference_weekend(date(2027, 1, 15)) == ("2026-10", date(2026, 10, 4))
+# The update choice: weekly as before; from the Wednesday after a conference whose text isn't in, one full update if the
+# last finished before that Wednesday, then one light conference-only retry a day, until its talks are in or 14 days pass.
+due = server.conference_update
+sun = date(2026, 10, 4)
+assert due(date(2026, 10, 6), sun, date(2026, 10, 1), None) is None, "Tuesday: wait for Wednesday"
+assert due(date(2026, 10, 7), sun, date(2026, 10, 1), None) == "full", "Wednesday, last update before it: update today"
+assert due(date(2026, 10, 7), sun, None, None) == "full", "a new install updates anyway"
+assert due(date(2026, 10, 7), sun, date(2026, 10, 7), None) == "conference", "updated today without the text: light retry"
+assert due(date(2026, 10, 8), sun, date(2026, 10, 7), date(2026, 10, 7)) == "conference", "Thursday: try again"
+assert due(date(2026, 10, 8), sun, date(2026, 10, 7), date(2026, 10, 8)) is None, "once a day"
+assert due(date(2026, 10, 18), sun, date(2026, 10, 7), date(2026, 10, 17)) == "conference", "day 14: last try"
+assert due(date(2026, 10, 19), sun, date(2026, 10, 7), date(2026, 10, 18)) is None, "never in: retries end, weekly goes on"
+assert due(date(2026, 11, 20), sun, date(2026, 9, 1), None) is None, "asleep for weeks: past the window, the weekly rule"
+
 # An update starts when no full check has finished or the last is over a week old, and never while one is running.
 started = []
 real_popen = server.subprocess.Popen
@@ -1202,6 +1224,25 @@ try:
         assert len(started) == 5 and started[4][0][-1] == "--meanings", "meanings from another model: remake them"
     finally:
         fetch.MEANING_MODEL = real_model
+    # #127: the Wednesday after April 2027's conference, its text not in: a full update, then a light retry once a day.
+    wednesday = date(2027, 4, 7)
+    server.CONFERENCE_TRIED.unlink(missing_ok=True)
+    server.update_if_stale(wednesday)
+    assert len(started) == 6 and started[5][0][-1].endswith("fetch.py"), "last full update before the Wednesday: full"
+    at = time.mktime(wednesday.timetuple()) + 3600
+    os.utime(fetch.CHECKED, (at, at))
+    server.update_if_stale(wednesday)
+    assert len(started) == 7 and started[6][0][-1] == "--conference" and server.CONFERENCE_TRIED.exists(), "then the light retry"
+    os.utime(server.CONFERENCE_TRIED, (at, at))
+    server.update_if_stale(wednesday)
+    assert len(started) == 7, "once a day: a restarted server doesn't retry again"
+    server.update_if_stale(date(2027, 4, 8))
+    assert len(started) == 8 and started[7][0][-1] == "--conference", "the next day: again"
+    with closing(connect(fetch.DB)) as db, db:
+        db.execute("INSERT INTO passages VALUES ('C', 'Text.', 'dallin-h-oaks', 'Dallin H. Oaks', 'General Conference', '2027-04', 'https://c', 'p1')")
+    server.update_if_stale(date(2027, 4, 9))
+    assert started[-1][0][-1] != "--conference", "its talks are in: no more retries"
+    fetch.CHECKED.touch()
 finally:
     server.subprocess.Popen = real_popen
 
@@ -1506,6 +1547,17 @@ fetch.broadcasts = lambda seen: iter(())
 fetch.main()
 assert fetch.CHECKED.exists(), "a clean full run marks the week checked"
 assert ran == ["come_follow_me", "come_follow_me"], ran  # #75: each full run reads Come, Follow Me
+# #127: the light conference retry reads only the conference tables, then fills meanings; it leaves the week's mark alone.
+filled = []
+fetch.meanings_step = lambda con: filled.append(True)
+fetch.conference_tocs = lambda seen: (ran.append("conference_tocs") or iter([("/general-conference/2020/10", None)]))
+fetch.scriptures = fetch.byu = fetch.broadcasts = fetch.update_handbook = broken
+os.utime(fetch.CHECKED, (1, 1))
+sys.argv = ["fetch.py", "--conference"]
+fetch.main()
+assert ran[-1] == "conference_tocs" and filled and fetch.CHECKED.stat().st_mtime == 1, ran
+with closing(connect()) as mc:
+    assert mc.execute("SELECT 1 FROM seen WHERE uri = '/general-conference/2020/10'").fetchone()
 for name, fn in real_fns.items():
     setattr(fetch, name, fn)
 sys.argv = real_argv

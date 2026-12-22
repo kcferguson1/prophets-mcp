@@ -35,6 +35,10 @@ QUESTIONS = [
     ("What have Church leaders said about cryptocurrency?", "none"),  # 0 mentions of crypto, bitcoin or blockchain on 2026-12-19; pickleball got one in 2023
 ]
 
+# Questions that cover a lot of ground get a deep answer's length (#139); the rest are ordinary
+DEEP = {"What have Church leaders taught about the Sabbath day over the decades?", "Why did the Church practice plural marriage, and why did it end?",
+        "What were the main themes of the October 2025 general conference?"}
+
 
 MODEL = "claude-opus-5-6"  # fixed, so two runs differ only by what changed in this repo
 
@@ -156,8 +160,16 @@ NOT_FOUND = re.compile(r"\b(didn['’]t|did not|couldn['’]t|could not) find\b|
 NOT_THERE = re.compile(r"\b(isn't|is not|aren't|are not) (in|any)\b|\bthere (is|are) no\b|\b(doesn't|does not) (contain|include|have)\b", re.I)
 
 
-def check(question: str, kind: str, answer: str, text: str) -> list[str]:
-    """The answer rules this answer breaks; empty when it keeps them all."""
+def words(answer: str) -> int:
+    """The words a reader sees, not link addresses."""
+    return len(re.findall(r"\w+", re.sub(r"\]\([^)]*\)", "]", answer)))
+
+
+LONGEST = {"simple": 450, "ordinary": 900}  # about 300 and 600 words (#139); a deep answer has no cap
+
+
+def check(question: str, kind: str, answer: str, text: str, size: str = "ordinary") -> list[str]:
+    """The answer rules this answer breaks; empty when it keeps them all. `size`: simple, ordinary or deep."""
     broken = []
     if kind == "none":
         if not NOT_FOUND.search(answer):
@@ -174,13 +186,13 @@ def check(question: str, kind: str, answer: str, text: str) -> list[str]:
             broken.append(f'quote not word for word in the library: "{missing[0][:120]}"')
         if not credited:
             broken.append(f'quote with no credit line: "{quote[:80]}"')
-    talks = sum(not verse for *_, verse in found)  # the rule is two to eight quotes from talks, any length; verses come apart
-    fewest = 0 if kind == "none" else 2  # with nothing found, quoting nothing is right
-    if not fewest <= talks <= 8:
+    talks = sum(not verse for *_, verse in found)  # the quote counts are for quotes from talks, any length; verses come apart
+    fewest = 0 if kind == "none" else 1 if size == "simple" else 2  # with nothing found, quoting nothing is right
+    length = words(answer)
+    if not fewest <= talks <= (8 if size != "deep" or length <= 1000 else talks):  # a deep answer may quote more past 1,000 words
         broken.append(f"{talks} quotes from talks (rule: {fewest} to 8)")
-    words = len(re.findall(r"\w+", re.sub(r"\]\([^)]*\)", "]", answer)))  # the words a reader sees, not link addresses
-    if words > 1100:  # about 1,000 is the aim; a little over is fine
-        broken.append(f"{words} words (rule: about 1,000, at most 1,100)")
+    if length > LONGEST.get(size, length):
+        broken.append(f"{length} words (rule: {'a' if size == 'simple' else 'an'} {size} answer is about {LONGEST[size] * 2 // 3}, at most {LONGEST[size]})")
     opening = answer.strip().split("\n\n")[0]
     if kind != "none" and DISCLAIMER.search(opening):  # with nothing found, saying so first is the answer
         broken.append(f'opens with a disclaimer: "{opening[:120]}"')
@@ -202,8 +214,9 @@ def main():
             sys.exit(f"No question {asked}: pick from 1 to {len(QUESTIONS)}, or give the question in quotes.")
         question, kind = QUESTIONS[int(asked) - 1] if asked.isdigit() else (asked, "asked")
         with open(path, encoding="utf-8") as f:
-            broken = check(question, kind, pasted(f.read()), library(db))
-        print(question + ("\n   ok" if not broken else "".join(f"\n   ✗ {b}" for b in broken)))
+            answer = pasted(f.read())
+        broken = check(question, kind, answer, library(db), "deep" if question in DEEP else "ordinary")
+        print(f"{question}\n   {words(answer)} words" + ("\n   ok" if not broken else "".join(f"\n   ✗ {b}" for b in broken)))
         sys.exit(1 if broken else 0)
     picked = [int(a) for a in sys.argv[1:]] or list(range(1, len(QUESTIONS) + 1))
     if bad := [n for n in picked if not 1 <= n <= len(QUESTIONS)]:
@@ -215,12 +228,13 @@ def main():
         print(f"{n}. {question}", flush=True)
         try:
             answer = ask(question)["answer"]
-            broken = check(question, kind, answer, text)
+            broken = check(question, kind, answer, text, size := "deep" if question in DEEP else "ordinary")
         except Exception as e:  # one failed question shouldn't lose the others' results
-            answer, broken = "", [f"no answer: {e}"]
+            answer, broken, size = "", [f"no answer: {e}"], ""
         passed += not broken
-        print("   ok" if not broken else "\n".join(f"   ✗ {b}" for b in broken), flush=True)
-        report += [f"## {n}. {question}", "", "**Passed.**" if not broken else "\n".join(f"- ✗ {b}" for b in broken), "",
+        length = f"{words(answer)} words, {size}"
+        print(f"   {length}\n" + ("   ok" if not broken else "\n".join(f"   ✗ {b}" for b in broken)), flush=True)
+        report += [f"## {n}. {question}", "", f"{length}.", "", "**Passed.**" if not broken else "\n".join(f"- ✗ {b}" for b in broken), "",
                    "<details><summary>Answer</summary>", "", answer, "", "</details>", ""]
     name = os.path.join(HERE, f"evals-report-{time.strftime('%Y-%m-%d-%H%M')}.md")
     with open(name, "w") as f:

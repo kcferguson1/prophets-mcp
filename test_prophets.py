@@ -1382,6 +1382,18 @@ def verse_layout_and_cost():
         assert evals.check("q", "none", "I didn't find it.\n\n" + layout, lib) == [], layout
     assert evals.quotes("**Coming home**\n\n> Come home! Ye who are weary, come home!") == [("Come home! Ye who are weary, come home!", False, False)]  # a bold heading is no credit
     assert evals.quotes("**2 Nephi 2:27**\n\n> Come home!\n\n— **X**, *T*, General Conference, April 2026")[0][1:] == (True, False)  # the credit under it wins
+    text = "Wherefore, men are free."
+    for above in ("**[Alma 32:21, 27](https://x.org)**", "**[Official Declaration 1](https://x.org)**", "*[Moroni 10:4](https://x.org)*", "### [Moroni 10:4–5](https://x.org)", "[**Moroni 10:4**](https://x.org)"):
+        assert evals.quotes(f"{above}\n\n> {text}") == [(text, True, True)], above
+    for above in ("Moroni 10:4 says it plainly:", "## 2. Peace", "**1. Why we keep it: 3 reasons**"):  # prose and headings that only look like one
+        assert evals.quotes(f"{above}\n\n> {text}") == [(text, False, False)], above
+    assert evals.check("q", "none", "I didn’t find anything on it.", lib) == []  # a curly apostrophe
+    # A talk's footnotes are the library's words too
+    db = os.path.join(tempfile.mkdtemp(), "f.db")
+    notes = fetch.connect(db)
+    notes.execute("INSERT INTO footnotes VALUES ('u', 1, 3, 'Bets and investments both carry risks.')")
+    notes.commit()
+    assert "Bets and investments both carry risks." in evals.library(db)
     # What an answer cost, read from Claude Code's own record of the run (#121)
     stream = "\n".join(json.dumps(e) for e in [
         {"type": "system", "subtype": "init"},
@@ -1453,11 +1465,27 @@ def yardstick_checks():
     assert rule("living on chapters", new[0] + new[1]) == [] and rule("living on chapters", new[0] + holland + oaks_new) == ["1 talks by living apostles that cite a verse in this week's chapters (rule: at least 2)"]
     verse = lambda path, n: f"[v]({CH}scriptures/{path}?lang=eng&id=p{n}#p{n})"
     assert rule("key verse", verse("ot/mal/3", 10) + new[0] + verse("ot/isa/2", 1), new[0] + verse("ot/isa/2", 1)) == []
-    assert rule("key verse", verse("ot/isa/2", 1) + new[0], new[0]) == ["the key verse isn't in this week's chapters: scriptures/ot/isa/2", "1 parallels that the tools returned (rule: at least 2)"][:1] + ["1 parallels that the tools returned (rule: at least 2)"]
+    assert rule("key verse", verse("ot/isa/2", 1) + new[0], new[0]) == ["the key verse isn't in this week's chapters: scriptures/ot/isa/2", "1 parallels that the tools returned (rule: at least 2)"]
+    near = verse("ot/mal/3", 11) + verse("ot/mal/3", 12)  # the verses beside it are its context, not parallels
+    assert rule("key verse", verse("ot/mal/3", 10) + near, near) == ["0 parallels that the tools returned (rule: at least 2)"]
+    # A quote whose credit links no talk can't be checked, so it fails; a verse is no talk
+    unlinked = '> Some words.\n\n— Dallin H. Oaks, "Title," General Conference, April 2024\n\n'
+    assert rule("newest only", quote(new[0]) + unlinked) == ['quotes a talk its credit doesn\'t link, so its date can\'t be checked: "Some words."']
+    assert rule("newest only", quote(new[0]) + f"> A verse.\n\n— {verse('ot/mal/3', 10)}") == []
+    for dates in ("Dec. 14–20", "December 14 to 20", "December 14 – December 20", "Dec 14-20"):
+        assert rule("lesson", f"This week ({dates}) is Malachi.") == [], dates
+    assert rule("lesson", "The lesson for December 14–21.") != []
     one = lambda link: f"**1. A question?**\n\n{verse('ot/mal/3', 10)} and {link}\n\n"
     assert rule("discussion", one(new[0]) * 3) == [] and rule("discussion", one(new[0]) * 2 + one(oaks_new)) == ["2 questions tied to a verse in this week's chapters and a talk that cites its chapter (rule: 3)"]
+    intro = f"This week is Malachi {verse('ot/mal/3', 10)}, as in {new[0]}.\n\n"
+    assert rule("discussion", intro + one(new[0]) * 2 + one(oaks_new)) == ["2 questions tied to a verse in this week's chapters and a talk that cites its chapter (rule: 3)"]
+    ordinal = "".join(f"**{n} question:**\n\n{verse('ot/mal/3', 10)}, {new[0]}\n\n**Question:** Why?\n\n" for n in ("First", "Second", "Third"))
+    assert rule("discussion", ordinal) == [] == rule("discussion", ordinal.replace("**First question:**", "## 1. Waiting").replace("**Second question:**", "## 2. Peace").replace("**Third question:**", "## 3. Joy"))
     saints = talk("history/saints-v1/01", "church", "Saints", "2018-09-04")
     assert rule("saints", quote(saints)) == [] == rule("saints", "I didn't find a chapter that connects.") and rule("saints", quote(new[0])) == ["quotes no Saints chapter, and doesn't say none connects"]
+    assert rule("saints", "None of the Saints chapters connects to this week.") == [] and rule("saints", "I didn't find the lesson text itself, but here: " + quote(new[0])) != []
+    for none in ("The collection has nothing on cryptocurrency.", "I didn’t find anything on it.", "No Church leader has spoken about cryptocurrency."):
+        assert rule("nothing", none) == [], none
     assert rule("nothing", "I didn't find anything on it.") == [] and rule("nothing", "Leaders teach thrift.") == ["doesn't say it found nothing"]
     assert len(yardstick.QUESTIONS) == 13 and len(yardstick.RULES) == 12 and [sum(q[0] == j for q in yardstick.QUESTIONS + yardstick.RULES) for j in range(1, 6)] == [5] * 5
     # A saved run keeps every answer, its cost and what it broke; one failed question doesn't lose the others
@@ -1466,17 +1494,28 @@ def yardstick_checks():
         if "Isaiah 53" in question:
             raise RuntimeError("limit reached")
         return {"answer": f"I didn't find it: {question}", "calls": 4, "characters": 900, "seconds": 12.5, "returned": "tool text"}
-    path = yardstick.run([1, 2], con, "words", fake_ask, runs, day)
+    path = yardstick.run([1, 2], con, "words", fake_ask, runs, day, "| **Total** | 13 |")
     saved_run = json.loads(Path(path).read_text())
     assert [a["job"] for a in saved_run["answers"]] == [1] * 5 + [2] * 5, saved_run
+    assert saved_run["must_finds"] == "| **Total** | 13 |"
     crypto, isaiah = (next(a for a in saved_run["answers"] if w in a["question"]) for w in ("cryptocurrency", "Isaiah 53"))
     assert crypto["rule_broken"] == [] and crypto["calls"] == 4 and crypto["returned"] == "tool text"
     assert isaiah["answer"] == "" and isaiah["failed"] == "limit reached" and "rule_broken" not in isaiah
     report = Path(path).with_suffix(".md").read_text()
-    assert "Calendar rules passed: 1 of 1" in report and "9 of 10 questions answered" in report and "median 4 calls, 900 characters, 12.5 seconds" in report, report[:900]
+    assert "Calendar rules passed: 1 of 1 (job 1: 1 of 1)" in report and "| **Total** | 13 |" in report and "9 of 10 questions answered" in report and "median 4 calls, 900 characters, 12.5 seconds" in report, report[:900]
     # A calendar question that got no answer still counts against the rules
-    failed = yardstick.run([4], con, "words", lambda q: (_ for _ in ()).throw(RuntimeError("down")), runs, day)
+    failed = yardstick.run([4], con, "words", lambda q: (_ for _ in ()).throw(RuntimeError("down")), runs, day, "")
     assert failed != path and "Calendar rules passed: 0 of 5" in Path(failed).with_suffix(".md").read_text()
+    # Must-finds: top 10 when a 10-result call returns it, top 50 when only a 50-result call does; one printing of a talk is enough
+    real = yardstick.QUESTIONS, yardstick.searched
+    con.execute("INSERT INTO verses VALUES ('Joel 1:2', 'words', 'V', 'Joel', 1, 2, 'u', 'p2')")
+    talks = [t[4:-1] for t in new]
+    yardstick.QUESTIONS = [(2, "Q", "Joel 1", [("https://x.org/other", talks[0]), (talks[1],), (talks[2],), "Joel 1", "Joel 1:2"])]
+    ids_of = [yardstick.talk_id(t) for t in talks]
+    yardstick.searched = lambda c, q, cites, depth: ({ids_of[0]}, set(), []) if depth == 10 else ({ids_of[0]}, {ids_of[1]}, ["Joel 1:1"])
+    scores = yardstick.must_finds(con)
+    yardstick.QUESTIONS, yardstick.searched = real
+    assert "| 2 | Q | 1 | 3 | 5 |" in scores and "| | **Total** | 1 | 3 | 5 |" in scores and f"- top 50 (cites): {ids_of[1]}" in scores and "- nowhere: Joel 1:2" in scores, scores
     # Blind comparison: the page never says which answer is newer, the choice is recorded by run, and unanswered questions are left out
     def saved_as(name, word):
         p = runs / name

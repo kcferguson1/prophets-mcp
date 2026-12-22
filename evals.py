@@ -79,7 +79,7 @@ def plain(text: str) -> str:
 
 def blocks(answer: str) -> list[tuple[str, str]]:
     """(quote text, its credit line or "") for each block quote. A credit line starts with "—", inside the quote or just
-    after it; with none, a verse's reference on a bold line above the quote, or at its top, is its credit."""
+    after it; with none, a verse's reference on a line above the quote, or at its top, is its credit (see VERSE_ABOVE)."""
     found, lines = [], answer.splitlines()
     i = 0
     while i < len(lines):
@@ -116,8 +116,9 @@ def quotes(answer: str) -> list[tuple[str, bool, bool]]:
 REFERENCE = re.compile(r"^—\s*(\d )?[A-Z][A-Za-z&.— ]*? \d+:\d+([–-]\d+)?$")
 
 
-# The same reference on a bold line of its own, linked or not: "**[2 Nephi 2:27–28](https://…)**".
-VERSE_ABOVE = re.compile(r"^\*\*\[?(\d )?[A-Z][A-Za-z&.— ]*? \d+:\d+([–-]\d+)?[\].:*(]")
+# A verse's reference on a line of its own above its quote, set in bold, italics or a heading, linked or not:
+# "**[2 Nephi 2:27–28](https://…)**", "### [Alma 32:21, 27](https://…)", "**Official Declaration 1**".
+VERSE_ABOVE = re.compile(r"^(?=[#*]|\[\*)[#*\[ ]+(?:(?:\d )?[A-Z][A-Za-z&.— ]*? \d+:\d+(?:[–-]\d+)?(?:, ?\d+(?:[–-]\d+)?)*|Official Declaration \d)(?=[\].:*(]|$)")
 
 
 def pasted(answer: str) -> str:
@@ -140,9 +141,9 @@ def fragments(quote: str) -> list[str]:
 
 
 def library(db: str) -> str:
-    """Every paragraph and verse, in plain() form, joined so a fragment can be looked up in one step."""
+    """Every paragraph, footnote and verse, in plain() form, joined so a fragment can be looked up in one step."""
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    texts = [t for (t,) in con.execute("SELECT text FROM passages")]
+    texts = [t for (t,) in con.execute("SELECT text FROM passages UNION ALL SELECT text FROM footnotes")]
     # each chapter's verses joined, so a quote across verses ("… for thy good. The Son of Man …", D&C 122:7–8) is found
     texts += [t for (t,) in con.execute("SELECT group_concat(text, ' ') FROM (SELECT url, text FROM verses ORDER BY url, rowid) GROUP BY url")]
     con.close()
@@ -151,7 +152,7 @@ def library(db: str) -> str:
 
 DISCLAIMER = re.compile(r"(sources|collection|library|tools|results)[^.]{0,60}\b(don't|do not|doesn't|does not|didn't|limited)\b"
                         r"|^(unfortunately|i (couldn't|could not|didn't|did not) find)", re.I)
-NOT_FOUND = re.compile(r"\b(didn't|did not|couldn't|could not) find\b|\bfound (no|nothing)\b", re.I)
+NOT_FOUND = re.compile(r"\b(didn['’]t|did not|couldn['’]t|could not) find\b|\bfound (no|nothing)\b", re.I)
 NOT_THERE = re.compile(r"\b(isn't|is not|aren't|are not) (in|any)\b|\bthere (is|are) no\b|\b(doesn't|does not) (contain|include|have)\b", re.I)
 
 

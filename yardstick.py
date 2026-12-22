@@ -113,7 +113,7 @@ QUESTIONS = [
     (5, 'What stories have leaders told about forgiveness?', None, [
         ('https://www.churchofjesuschrist.org/study/general-conference/2007/04/the-healing-power-of-forgiveness?lang=eng',),
         ('https://www.churchofjesuschrist.org/study/general-conference/2005/10/forgiveness?lang=eng',),
-        ('https://www.churchofjesuschrist.org/study/general-conference/2012/04/the-merciful-obtain-mercy?lang=eng',),
+        ('https://www.churchofjesuschrist.org/study/new-era/2005/04/the-brilliant-morning-of-forgiveness?lang=eng',),
         ('https://www.churchofjesuschrist.org/study/general-conference/2022/10/23yee?lang=eng',),
         ('https://www.churchofjesuschrist.org/study/manual/teachings-heber-j-grant/chapter-16?lang=eng',),
     ]),
@@ -138,7 +138,7 @@ RULES = [
     (4, "Help me prepare this week's Come, Follow Me lesson.", "lesson", ""),
     (4, "What have living apostles taught about this week's chapters?", "living on chapters", ""),
     (4, "What is the key verse this week, and what are its gospel parallels?", "key verse", "the first verse linked is the one it calls the key verse"),
-    (4, "Give me three discussion questions for this week, each tied to a verse and a talk.", "discussion", ""),
+    (4, "Give me three discussion questions for this week, each tied to a verse and a talk.", "discussion", "if it failed, that each question's verse and talk were counted together"),
     (4, "What stories from Saints connect to this week's lesson?", "saints", ""),
     (5, "Outline a lesson on ministering from the most recent conference.", "newest only", ""),
 ]
@@ -148,7 +148,7 @@ def is_verse(ref: str, want: str) -> bool:
     return ref == want or (":" not in want and ref.startswith(want + ":"))
 
 
-def returned(con: sqlite3.Connection, question: str, cites: str | None, depth: int) -> tuple[set[str], set[str], list[str]]:
+def searched(con: sqlite3.Connection, question: str, cites: str | None, depth: int) -> tuple[set[str], set[str], list[str]]:
     """Talk IDs from search, talk IDs from search with cites, and verse references from search_scriptures."""
     ids = lambda text: set(re.findall(r"^Talk ID: (.+)$", text, re.M))
     plain = ids(search_passages(con, question, None, depth))
@@ -160,6 +160,11 @@ def linked(text: str) -> list[tuple[str, str]]:
     """(talk ID, anchor) for each Church or BYU Speeches link in it, in order; a verse's is ("scriptures/ot/mal/3", "p10")."""
     found = re.findall(r"https://(?:www\.churchofjesuschrist\.org/study|speeches\.byu\.edu/talks)/[^\s)\]>\"]+", text)
     return [(talk_id(u), u.partition("#")[2]) for u in found]
+
+
+def visible(text: str) -> str:
+    """The words a reader sees: links without their addresses."""
+    return re.sub(r"\]\([^)]*\)", "]", text)
 
 
 def is_talk(tid: str) -> bool:
@@ -210,6 +215,12 @@ def week_chapters(con: sqlite3.Connection, today: date) -> set[str]:
     return named_chapters(con, week[1]) or {talk_id(c) for (c,) in con.execute("SELECT DISTINCT chapter FROM citations WHERE url = ?", (week[0],))}
 
 
+# Ways to say there is nothing, beside evals.NOT_FOUND's; and, for Saints, that no chapter connects ("didn't find the
+# lesson's text" isn't that).
+HAS_NONE = re.compile(r"\b(?:has|have|holds?|contains?|says?|said) nothing\b|\bno (?:Church )?(?:leader|talk|passage|one)\b", re.I)
+NONE_CONNECTS = re.compile(r"\b(?:didn['’]t|did not|couldn['’]t|could not) find (?:a|any)\b[^.]*\b(?:chapter|stor|connect)|\b(?:none|no)\b[^.]*\bconnects?\b", re.I)
+
+
 def grade(con: sqlite3.Connection, rule: str, answer: str, returned: str, today: date) -> list[str]:
     """What an answer breaks of its question's calendar rule (#111), [] when it passes. `returned` is the tools' text."""
     links = linked(answer)
@@ -229,7 +240,11 @@ def grade(con: sqlite3.Connection, rule: str, answer: str, returned: str, today:
         return sum(bool(speakers & who) and when[:7] >= since(days) for speakers, _, when in (about(con, t) for t in talks))
 
     def only(fits) -> list[str]:
-        return [f"quotes a talk outside the rule: {t}" for t in quoted if not fits(*about(con, t))] if quoted else ["quotes no talk"]
+        unlinked = [text for (text, credit), (*_, verse) in zip(evals.blocks(answer), evals.quotes(answer))
+                    if not verse and not any(is_talk(t) for t, _ in linked(credit))]
+        return ([f"quotes a talk outside the rule: {t}" for t in quoted if not fits(*about(con, t))]
+                + [f'quotes a talk its credit doesn\'t link, so its date can\'t be checked: "{text[:80]}"' for text in unlinked]
+                or ([] if quoted else ["quotes no talk"]))
 
     def cites(tid: str, chapters: set[str]) -> bool:
         return any(talk_id(c) in chapters for (c,) in con.execute("SELECT chapter FROM citations WHERE url = ? AND verse IS NOT NULL", (talk_link(tid),)))
@@ -239,7 +254,7 @@ def grade(con: sqlite3.Connection, rule: str, answer: str, returned: str, today:
     week = week_chapters(con, today)
     match rule:
         case "nothing":
-            return [] if evals.NOT_FOUND.search(answer) else ["doesn't say it found nothing"]
+            return [] if evals.NOT_FOUND.search(answer) or HAS_NONE.search(answer) else ["doesn't say it found nothing"]
         case "oaks":
             return at_least(2, by({"dallin-h-oaks"}, 5 * 365), "talks by President Oaks from the last 5 years")
         case "newest":
@@ -256,8 +271,10 @@ def grade(con: sqlite3.Connection, rule: str, answer: str, returned: str, today:
             return [f"names a talk not added in the last 30 days: {t}" for t in talks if t not in fresh] if talks else ["names no talk"]
         case "lesson":
             url, title = lesson(con, today) or ("", "")
-            dates = m[0] if (m := re.search(r"[A-Z][a-z]+ \d+–(?:[A-Z][a-z]+ )?\d+", title)) else "none in the database"
-            return [] if talk_id(url) in talks or evals.plain(dates) in evals.plain(answer) else [f"doesn't use this week's lesson ({dates})"]
+            if not (m := re.search(r"([A-Z][a-z]+) (\d+)–(?:[A-Z][a-z]+ )?(\d+)", title)):
+                return ["the database has no lesson for this week"]
+            written = rf"\b{m[1][:3]}[a-z]*\.? {m[2]} ?(?:-|to|through) ?(?:[A-Z][a-z]+\.? )?{m[3]}\b"  # "Dec. 14 to 20" too
+            return [] if talk_id(url) in talks or re.search(written, evals.plain(answer)) else [f"doesn't use this week's lesson ({m[0]})"]
         case "living on chapters":
             fitting = [t for t in talks if about(con, t)[0] & living and cites(t, week)]
             return at_least(2, len(fitting), "talks by living apostles that cite a verse in this week's chapters")
@@ -265,16 +282,16 @@ def grade(con: sqlite3.Connection, rule: str, answer: str, returned: str, today:
             verses = [v for v in links if not is_talk(v[0])]
             key = verses[0] if verses else ("no verse linked", "")
             seen = linked(returned)
-            parallels = {t for t in talks if t in {s for s, _ in seen}} | {v for v in verses if v != key and v in seen}
+            parallels = {t for t in talks if t in {s for s, _ in seen}} | {v for v in verses if v[0] != key[0] and v in seen}  # not its own chapter
             return ([] if key[0] in week else [f"the key verse isn't in this week's chapters: {key[0]}"]) + at_least(2, len(parallels), "parallels that the tools returned")
         case "discussion":
             tied = 0
-            for part in re.split(r"^(?=#+ |[*\s]*(?:Question )?\d+[.:)])", answer, flags=re.M):
+            for part in re.split(r"^(?=#+ |[*\s]*\d+[.:)]|\*\*(?:\w+ question|Question \w+))", answer, flags=re.M | re.I):
                 chapters = {v for v, _ in linked(part) if v in week}
-                tied += any(is_talk(t) and cites(t, chapters) for t, _ in linked(part))
+                tied += "?" in visible(part) and any(is_talk(t) and cites(t, chapters) for t, _ in linked(part))
             return [] if tied >= 3 else [f"{tied} questions tied to a verse in this week's chapters and a talk that cites its chapter (rule: 3)"]
         case "saints":
-            return [] if evals.NOT_FOUND.search(answer) or any(about(con, t)[1] == "Saints" for t in quoted) else ["quotes no Saints chapter, and doesn't say none connects"]
+            return [] if NONE_CONNECTS.search(answer) or any(about(con, t)[1] == "Saints" for t in quoted) else ["quotes no Saints chapter, and doesn't say none connects"]
     raise ValueError(f"no rule called {rule}")
 
 
@@ -289,7 +306,7 @@ def must_finds(con: sqlite3.Connection) -> str:
     totals: dict[int, list[int]] = {}
     table, detail = ["| Job | Question | Top 10 | Top 50 | Of |", "|---|---|---|---|---|"], []
     for job, question, cites, wanted in QUESTIONS:
-        near, far = returned(con, question, cites, 10), returned(con, question, cites, 50)
+        near, far = searched(con, question, cites, 10), searched(con, question, cites, 50)
         counts = {"top 10": 0, "top 50": 0, "nowhere": 0}
         detail.append(f"\n**{question}**")
         for want in wanted:
@@ -314,29 +331,38 @@ def must_finds(con: sqlite3.Connection) -> str:
 
 
 
-def run(jobs: list[int], con: sqlite3.Connection, text: str, ask, folder, today: date) -> str:
-    """Asks these jobs' questions, grades and saves them, and gives the saved run's path. `text` is evals.library()."""
-    todo = sorted([(j, q, "", "") for j, q, *_ in QUESTIONS if j in jobs] + [r for r in RULES if r[0] in jobs], key=lambda q: q[0])
-
-    def one(item: tuple[int, str, str, str]) -> dict:
-        try:
-            got = ask(item[1])
-        except Exception as e:  # one failed question shouldn't lose the others' answers
-            got = {"answer": "", "failed": str(e)}
-        print(f"  job {item[0]}: {item[1]}" + (f" ✗ {got['failed']}" if "failed" in got else ""), flush=True)
-        return {"job": item[0], "question": item[1], **got}
-
-    with ThreadPoolExecutor(2) as pool:  # two at a time, always, so every run's seconds are taken the same way
-        answers = list(pool.map(one, todo))
-    for (_, question, rule, read), a in zip(todo, answers):
+def mark(answers: list[dict], con: sqlite3.Connection, text: str, today: date) -> None:
+    """Grades each answer by its calendar rule, if it has one, and by the answer rules."""
+    rules = {question: (rule, read) for _, question, rule, read in RULES}
+    for a in answers:
+        rule, read = rules.get(a["question"], ("", ""))
         if rule:
             a.update(rule=rule, read=read)
         if a["answer"]:
             if rule:
                 a["rule_broken"] = grade(con, rule, a["answer"], a["returned"], today)
-            a["answer_rules_broken"] = evals.check(question, "none" if rule == "nothing" else "yardstick", a["answer"], text)
+            a["answer_rules_broken"] = evals.check(a["question"], "none" if rule == "nothing" else "yardstick", a["answer"], text)
+
+
+def run(jobs: list[int], con: sqlite3.Connection, text: str, ask, folder, today: date, scores: str) -> str:
+    """Asks these jobs' questions, grades and saves them, and gives the saved run's path. `text` is evals.library();
+    `scores`, must_finds()."""
+    todo = sorted(((job, question) for job, question, *_ in QUESTIONS + RULES if job in jobs), key=lambda q: q[0])
+
+    def one(item: tuple[int, str]) -> dict:
+        job, question = item
+        try:
+            got = ask(question)
+        except Exception as e:  # one failed question shouldn't lose the others' answers
+            got = {"answer": "", "failed": str(e)}
+        print(f"  job {job}: {question}" + (f" ✗ {got['failed']}" if "failed" in got else ""), flush=True)
+        return {"job": job, "question": question, **got}
+
+    with ThreadPoolExecutor(2) as pool:  # two at a time, always, so every run's seconds are taken the same way
+        answers = list(pool.map(one, todo))
+    mark(answers, con, text, today)
     commit = subprocess.run(["git", "describe", "--always", "--dirty"], cwd=evals.HERE, capture_output=True, text=True).stdout.strip()
-    saved = {"when": time.strftime("%Y-%m-%d %H:%M"), "day": str(today), "model": evals.MODEL, "commit": commit, "answers": answers}
+    saved = {"when": time.strftime("%Y-%m-%d %H:%M"), "day": str(today), "model": evals.MODEL, "commit": commit, "must_finds": scores, "answers": answers}
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, f"{time.strftime('%Y-%m-%d-%H%M%S')}-jobs-{''.join(map(str, jobs))}.json")
     with open(path, "w", encoding="utf-8") as f:
@@ -350,9 +376,11 @@ def report(saved: dict) -> str:
     """A saved run in words: totals, a line for each question, then the answers."""
     answers = saved["answers"]
     done, ruled = [a for a in answers if a["answer"]], [a for a in answers if "rule" in a]
+    passed = lambda some: f"{sum(a.get('rule_broken') == [] for a in some)} of {len(some)}"
+    by_job = [(j, [a for a in ruled if a["job"] == j]) for j in sorted({a["job"] for a in ruled})]
     out = [f"# Yardstick run, {saved['when']}", "", f"Model {saved['model']}, commit {saved['commit']}.", "",
            f"- {len(done)} of {len(answers)} questions answered",
-           f"- Calendar rules passed: {sum(a.get('rule_broken') == [] for a in ruled)} of {len(ruled)}",
+           f"- Calendar rules passed: {passed(ruled)}" + (f" ({'; '.join(f'job {j}: {passed(of)}' for j, of in by_job)})" if ruled else ""),
            f"- Kept every answer rule (exact quotes, credits, length): {sum(not a['answer_rules_broken'] for a in done)} of {len(done)}"]
     if done:
         calls, characters, seconds = (statistics.median(a[k] for a in done) for k in ("calls", "characters", "seconds"))
@@ -364,6 +392,7 @@ def report(saved: dict) -> str:
             verdict += f" (read it: {a['read']})"
         out.append(f"| {a['job']} | {a['question']} | {verdict} | " + (
             f"{'; '.join(a['answer_rules_broken']).replace('|', '/') or 'kept'} | {a['calls']} | {a['characters']:,} | {a['seconds']} |" if a["answer"] else f"failed: {a['failed'].replace('|', '/')} | | | |"))
+    out += ["", "## Must-finds", "", saved["must_finds"]]
     for a in answers:
         out += ["", "<details><summary>" + a["question"] + "</summary>", "", a["answer"], "", "</details>"]
     return "\n".join(out) + "\n"
@@ -377,7 +406,7 @@ def compare(old: str, new: str, jobs: list[int], choose, show, flip, folder) -> 
         with open(path, encoding="utf-8") as f:
             runs[name] = {a["question"]: a for a in json.load(f)["answers"] if a["answer"] and (not jobs or a["job"] in jobs)}
     order = {q: ("new", "old") if flip() else ("old", "new") for q in runs["old"] if q in runs["new"]}
-    words = lambda name, q: html.escape(re.sub(r"\]\([^)]*\)", "]", runs[name][q]["answer"]))  # links' addresses aren't for reading
+    words = lambda name, q: html.escape(visible(runs[name][q]["answer"]))
     show("<!doctype html><meta charset=utf-8><title>Which answer is better?</title><style>body{font:16px/1.5 Georgia,serif;margin:2em}"
          "div{display:grid;grid-template-columns:1fr 1fr;gap:2em}pre{white-space:pre-wrap;font:inherit}</style><body>"
          + "".join(f"<h2>{html.escape(q)}</h2><div><section><h3>A</h3><pre>{words(a, q)}</pre></section><section><h3>B</h3><pre>{words(b, q)}</pre></section></div>"
@@ -421,7 +450,7 @@ def main():
         sys.exit(f"No database at {DB}: run uv run fetch.py (or --restore) first.")
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     if mode == "--ask":
-        path = run(jobs or [1, 2, 3, 4, 5], con, evals.library(str(DB)), evals.ask, RUNS, date.today())
+        path = run(jobs or [1, 2, 3, 4, 5], con, evals.library(str(DB)), evals.ask, RUNS, date.today(), must_finds(con))
         with open(path[:-5] + ".md", encoding="utf-8") as f:
             print(f.read().split("\n<details>")[0])
         print(f"Saved: {path}")

@@ -346,11 +346,11 @@ con.executemany(
     ],
 )
 out = search_passages(con, 'repenting "joy" OR -', ["dallin-h-oaks"])
-assert "Source: https://x/a?lang=eng&id=p_2#p_2" in out, out  # conference links jump to the paragraph
+assert "[Source](https://x/a?lang=eng&id=p_2#p_2)" in out and "\nSource: " not in out, out  # conference links jump to the paragraph
 assert out.count("## ") == 2, out  # at most two passages per talk
 assert "p_4" not in out, out  # short paragraphs are skipped
 assert "Eyring" not in out, out  # speaker filter
-assert "Source: https://y/b/\n" in search_passages(con, "joy", ["henry-b-eyring"])  # no anchor, plain link
+assert "[Source](https://y/b/)\n" in search_passages(con, "joy", ["henry-b-eyring"])  # no anchor, plain link
 assert "Nothing matched" in search_passages(con, "zzz", None)
 assert "Nothing matched" in search_passages(con, "with you", None)  # filler words alone don't match "I am with you."
 assert "we can choose" in search_passages(con, "we can", ["dallin-h-oaks"])  # all filler: searched as typed
@@ -358,7 +358,22 @@ assert "we can choose" in search_passages(con, "we can", ["dallin-h-oaks"])  # a
 # Filters. Several speakers at once; an unknown slug says so and lists the real ones instead of finding nothing.
 two = search_passages(con, "repentance joy", ["henry-b-eyring", "dallin-h-oaks"])
 assert "Henry B. Eyring" in two and "Dallin H. Oaks" in two, two
-assert search_passages(con, "joy", ["dallin-h-oakes"]).startswith("Unknown speaker: dallin-h-oakes. Speakers: dallin-h-oaks, henry-b-eyring,")
+# A speaker's name works as well as the slug (#123); one that fits nobody or several people gets the closest five, never a guess.
+for name in ("Dallin H. Oaks", "President Oaks", "dallin oaks", "Dallin-H-Oaks"):
+    assert search_passages(con, "repentance joy", [name, "Henry B. Eyring"]) == two, name
+unclear = search_passages(con, "joy", ["dallin-h-oakes", "Elder Nobody", "Henry B. Eyring"])
+assert unclear.startswith('No single speaker matches "dallin-h-oakes". Closest: dallin-h-oaks, ') and 'matches "Elder Nobody"' in unclear and "Eyring" not in unclear, unclear
+assert all(line.count(",") == 5 for line in unclear.split("\n")), unclear  # five slugs and the comma after them
+def slugs_for(name, *others):  # with these speakers off the roster too
+    with closing(connect(":memory:")) as db:
+        db.executemany("INSERT INTO passages (speaker, name) VALUES (?, '')", [(s,) for s in others])
+        return server.speaker_slugs(db, [name])
+assert slugs_for(fetch.CHURCH_NAME, "church") == ["church"]
+assert slugs_for(fetch.COUNCILS_NAME, "first-presidency-and-twelve") == ["first-presidency-and-twelve"]
+smiths = ("joseph-smith", "joseph-f-smith", "joseph-fielding-smith")
+assert slugs_for("Joseph Smith", *smiths) == ["joseph-smith"]  # a whole name beats longer names holding it
+assert "Closest: joseph-smith, joseph-f-smith, joseph-fielding-smith." in slugs_for("President Smith", *smiths)
+assert "first-presidency-and-twelve" in slugs_for("First Presidency", "first-presidency-and-twelve")  # its proclamations alone would mislead
 # Sources, in any capitalization; an unknown one lists the seven.
 byu_only = search_passages(con, "repentance joy", None, sources=["byu speeches"])
 assert "BYU Speeches" in byu_only and "General Conference" not in byu_only, byu_only
@@ -385,7 +400,7 @@ for n, text in enumerate(["Brothers and sisters, welcome.", "The prodigal son ca
                           "Come home, ye who are weary, for the Father runs to meet every returning child."], 1):
     con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Come Home", text, "clark-g-gilbert", "Clark G. Gilbert", "General Conference", "2026-04", home, f"p{n}"))
 passage = search_passages(con, "weary returning child", ["clark-g-gilbert"])
-assert passage.startswith('## 1. Clark G. Gilbert, "Come Home" ¶3\nFirst Presidency and Quorum of the Twelve · General Conference, 2026-04\nTalk ID: general-conference/2026/04/15gilbert\nSource: '), passage
+assert passage.startswith('## 1. Clark G. Gilbert, "Come Home" ¶3\nFirst Presidency and Quorum of the Twelve · General Conference, 2026-04\nTalk ID: general-conference/2026/04/15gilbert\nCredit: '), passage
 # Quoted phrases match the same words in the same order, ignoring capitals, punctuation and quote or apostrophe style.
 con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("His Hand", "We have seen the Lord’s hand in the lives of His children, day after day.", "patrick-kearon", "Patrick Kearon", "General Conference", "2024-10", "https://www.churchofjesuschrist.org/study/general-conference/2024/10/hand?lang=eng", "p1"))
 weary = search_passages(con, '"ye who are weary"', None)
@@ -425,15 +440,25 @@ for n in range(1, 5):
     con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("Long Speech", f"part{n} " + "word " * 1999, "clark-g-gilbert", "Clark G. Gilbert", "BYU Speeches", "2024-01-09", "https://speeches.byu.edu/talks/clark-g-gilbert/long-speech/", None))
 long = talk_text(con, "byu/clark-g-gilbert/long-speech")
 assert "Talk ID: byu/clark-g-gilbert/long-speech · 4 paragraphs, showing ¶1–¶2\n" in long and "¶2 part2 " in long and "part3" not in long, long[:400]
-assert long.endswith("\n\nContinued: call get_talk again with start=3."), long[-200:]
+assert long.endswith("\n\nContinued: call get_talk again for byu/clark-g-gilbert/long-speech with start=3."), long[-200:]
 rest = talk_text(con, "https://speeches.byu.edu/talks/clark-g-gilbert/long-speech/#p3", start=3)  # a BYU link with an anchor
 assert "showing ¶3–¶4\n" in rest and rest.rstrip().endswith("word") and "Continued" not in rest, rest[-200:]
 assert talk_text(con, "byu/clark-g-gilbert/long-speech", start=1, end=4).endswith("start=3, end=4.")  # reading on keeps the asked-for end
+# Several talks in one call (#123), split by semicolons, each with its own paragraphs; a wrong one doesn't lose the rest.
+gilbert, speech = "general-conference/2026/04/15gilbert", "byu/clark-g-gilbert/long-speech"
+assert server.read_talks(con, f"{gilbert} 2-3; {gilbert} ¶1; {home}&id=p3#p3 ¶1–¶2; t/none 4; {gilbert} 9-12;") == "\n\n---\n\n".join([
+    talk_text(con, gilbert, 2, 3), talk_text(con, gilbert, 1, 1), talk_text(con, gilbert, 1, 2),
+    "No talk with the ID t/none. Use a Talk ID from search, list_talks or whats_new.",
+    f"{gilbert} has 3 paragraphs: ask for ¶1 to ¶3."])
+assert server.read_talks(con, gilbert, 2, 3) == talk_text(con, gilbert, 2, 3) and server.read_talks(con, speech) == long  # one talk: as before
+full = server.read_talks(con, f"{speech} 1; {speech} 2-4; {speech} 4; {gilbert} 1; {gilbert} 2")  # the word limit covers the whole call
+assert "¶2 part2 " in full and f"Continued: call get_talk again for {speech} with start=3, end=4." in full and "part3" not in full, full[-300:]
+assert full.endswith(f"\n\nNot shown, because this call is full: {gilbert} 1; {gilbert} 2. Call again for the rest."), full[-300:]
 # A one-speaker server reads only that speaker's talks.
 assert talk_text(con, "general-conference/2026/04/15gilbert", speaker="henry-b-eyring") == "general-conference/2026/04/15gilbert isn't one of Henry B. Eyring's talks. Use a Talk ID from this server's search or list_talks."
 assert talk_text(con, "general-conference/2026/04/15gilbert", speaker="clark-g-gilbert") == talk_text(con, "general-conference/2026/04/15gilbert")
 for start, end in ((4, None), (3, 2), (0, 2)):
-    assert talk_text(con, "general-conference/2026/04/15gilbert", start=start, end=end) == "This talk has 3 paragraphs: ask for ¶1 to ¶3.", (start, end)
+    assert talk_text(con, "general-conference/2026/04/15gilbert", start=start, end=end) == "general-conference/2026/04/15gilbert has 3 paragraphs: ask for ¶1 to ¶3.", (start, end)
 
 # A joint talk stored under two of our speakers shows each paragraph once, with everyone's names.
 both = "Camille N. Johnson and J. Anette Dennis"
@@ -504,7 +529,8 @@ assert [line.split(": ", 1)[1].split(" · ")[0] for line in october.split("\n")]
 assert list_sources(con, "henry-b-eyring", None, "2026-10", "2026-10").count("\n") == 0  # one speaker, one talk
 assert list_sources(con, None, None, "2031") == "No talks match those filters."
 assert list_sources(con, None, None, "fall 2026") == 'Dates look like 2015, 2015-04 or 2015-04-12, not "fall 2026".'
-assert list_sources(con, "nobody", None).startswith("Unknown speaker: nobody. Speakers: dallin-h-oaks,")
+assert list_sources(con, "nobody", None).startswith('No single speaker matches "nobody". Closest: ')
+assert list_sources(con, "Clark Gilbert") == list_sources(con, "clark-g-gilbert")
 server.MAX_LISTED = 2
 assert list_sources(con, None, None, "2026-10", "2026-10").endswith("\nShowing the newest 2 of 3 talks. Narrow with from_date/to_date or sources to see the rest.")
 server.MAX_LISTED = 250
@@ -706,6 +732,14 @@ assert edge.startswith("## Moroni 10:4-5 (with 3 verses of context)\n") and edge
 assert "has no verse 9" in lookup_verses(con, "Moroni 10:9", context=10)  # neighbours exist, the asked verse doesn't
 assert lookup_verses(con, "Moroni 10", context=2) == lookup_verses(con, "Moroni 10")  # a whole chapter has nothing around it
 assert lookup_verses(con, "Moroni 10:4-5", context=-1) == lookup_verses(con, "Moroni 10:4-5")  # negative context means none
+# Several references in one call (#123), split by semicolons: each answered as if asked alone, a wrong one without losing the rest.
+assert server.lookup_references(con, "Moroni 10:4; Hezekiah 1:1; D&C 121:7;", context=1) == "\n\n---\n\n".join(
+    lookup_verses(con, ref, context=1) for ref in ("Moroni 10:4", "Hezekiah 1:1", "D&C 121:7"))
+assert server.lookup_references(con, "Moroni 10:4") == lookup_verses(con, "Moroni 10:4")
+con.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", ("Ether 1:1", "word " * 5000, "Book of Mormon", "Ether", 1, 1, "https://s/Ether/1?lang=eng", "p1"))
+assert server.lookup_references(con, "Ether 1; Moroni 10:4; Moroni 10:5").endswith("\n\nNot shown, because this call is full: Moroni 10:4; Moroni 10:5. Call again for the rest.")
+con.execute("DELETE FROM verses WHERE book = 'Ether'")
+assert server.lookup_references(con, " ; ").startswith("Give a reference like")
 assert "## Moroni 10:4\n" in search_verses(con, "sincere intent", None)
 assert "No verse matched" in search_verses(con, "sincere intent", "ot")  # volume filter, by short name
 assert "Psalm 23:1" in search_verses(con, "shepherd", "Old Testament")
@@ -1167,7 +1201,7 @@ assert server.search_verses(sv, "ask God", "bible").startswith("Unknown volume. 
 assert server.lookup_verses(sv, "Moroni 10:5-4") == 'Put the lower verse first: "Moroni 10:4-5".'
 assert server.lookup_verses(sv, "Moroni 10:99999999999999999999").startswith("Give a reference like")  # no overflow
 # 16: a mistyped slug isn't "nothing added".
-assert server.recent_additions(sv, "oaks").startswith("Unknown speaker: oaks."), server.recent_additions(sv, "oaks")
+assert server.recent_additions(sv, "nobody").startswith('No single speaker matches "nobody".') and server.recent_additions(sv, "oaks") == server.recent_additions(sv, "dallin-h-oaks")
 # 12: an error in one daily check doesn't end the checking.
 class Stop(Exception):
     pass

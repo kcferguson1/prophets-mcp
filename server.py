@@ -4,6 +4,7 @@ Usage: uv run server.py --speaker dallin-h-oaks   (leave out --speaker for one s
 """
 import argparse
 import copy
+import difflib
 import hmac
 import json
 import logging
@@ -152,8 +153,8 @@ def talk_link(tid: str) -> str:
     return f"{CHURCH}/study/{tid}?lang=eng"
 
 
-def talk_text(con: sqlite3.Connection, talk: str, start: int | None = None, end: int | None = None, speaker: str | None = None) -> str:
-    """A talk's paragraphs, numbered as in search; speaker limits a one-speaker server to its own talks."""
+def talk_text(con: sqlite3.Connection, talk: str, start: int | None = None, end: int | None = None, speaker: str | None = None, budget: int = WORDS_PER_CALL) -> str:
+    """A talk's paragraphs, numbered as in search, up to about `budget` words; speaker limits a one-speaker server to its own talks."""
     tid = talk_id(talk)
     url = talk_link(tid)
     rows = con.execute(
@@ -170,15 +171,15 @@ def talk_text(con: sqlite3.Connection, talk: str, start: int | None = None, end:
     first = 1 if start is None else start
     last = total if end is None else min(end, total)
     if not 1 <= first <= last:
-        return f"This talk has {total} paragraphs: ask for ¶1 to ¶{total}."
+        return f"{tid} has {total} paragraphs: ask for ¶1 to ¶{total}."
     asked_end = f", end={last}" if end is not None else ""
     notes = footnotes(con, {url})
     lines, words = [], 0
     for n in range(first, last + 1):
         text = paras[n][6]
         size = len(text.split()) + sum(len(t.split()) for _, t in notes.get((url, n), []))
-        if lines and words + size > WORDS_PER_CALL:
-            last, more = n - 1, f"\n\nContinued: call get_talk again with start={n}{asked_end}."
+        if lines and words + size > budget:
+            last, more = n - 1, f"\n\nContinued: call get_talk again for {tid} with start={n}{asked_end}."
             break
         lines += [f"¶{n} {text}"] + [f"    {m}. {t}" for m, t in notes.get((url, n), [])]
         words += size
@@ -191,6 +192,33 @@ def talk_text(con: sqlite3.Connection, talk: str, start: int | None = None, end:
         f"Talk ID: {tid} · {total} paragraphs{shown}\n¶ numbers count this talk's own paragraphs, not the website's."
     )
     return header + "\n\n" + "\n".join(lines) + more
+
+
+TALK_AND_RANGE = re.compile(r"(\S+)\s+¶?(\d+)(?:\s*[-–]\s*¶?(\d+))?")  # "general-conference/2026/04/15gilbert 3-6" or "… ¶4"
+
+
+def each_asked(asked: str, answer) -> str:
+    """answer(one, words left) for each item in a list split by semicolons, until the call holds about WORDS_PER_CALL
+    words, so a long list can't flood the context. A repeated answer is shown once."""
+    items = [a.strip() for a in asked.split(";") if a.strip()] or [asked]
+    out, words = [], 0
+    for i, one in enumerate(items):
+        if words >= WORDS_PER_CALL:
+            out.append(f"Not shown, because this call is full: {'; '.join(items[i:])}. Call again for the rest.")
+            break
+        if (text := answer(one, WORDS_PER_CALL - words)) not in out:
+            out.append(text)
+            words += len(text.split())
+    return "\n\n---\n\n".join(out)
+
+
+def read_talks(con: sqlite3.Connection, talks: str, start: int | None = None, end: int | None = None, speaker: str | None = None) -> str:
+    """talk_text for each talk in a list split by semicolons, each with its own paragraphs or else start and end."""
+    def read(one: str, left: int) -> str:
+        ranged = TALK_AND_RANGE.fullmatch(one)
+        talk, first, last = (ranged[1], int(ranged[2]), int(ranged[3] or ranged[2])) if ranged else (one, start, end)
+        return talk_text(con, talk, first, last, speaker, left)
+    return each_asked(talks, read)
 
 
 def paragraph_numbers(con: sqlite3.Connection, urls: set[str]) -> dict[int, int]:
@@ -320,6 +348,32 @@ def speaker_name(con: sqlite3.Connection, slug: str) -> str:
     return min(names, key=len) if names else slug  # the shortest is a solo talk's, not a joint one's
 
 
+HONORIFICS = {"president", "elder", "sister", "brother", "bishop"}
+
+
+def speaker_slugs(con: sqlite3.Connection, asked: list[str]) -> list[str] | str:
+    """The slug for each slug or name ("Dallin H. Oaks", "President Oaks"), or a message with the closest few for each
+    that fits nobody or several people. A person's slug is their name's words, so names are matched against slugs."""
+    slugs, unclear, everyone = [], [], []
+    for one in asked:
+        one = {fetch.CHURCH_NAME: CHURCH_SLUG, fetch.COUNCILS_NAME: COUNCILS_SLUG}.get(one, one)
+        if one in SPEAKERS or con.execute("SELECT 1 FROM passages WHERE speaker = ? LIMIT 1", (one,)).fetchone():
+            slugs.append(one)
+            continue
+        everyone = everyone or sorted({*SPEAKERS, *(s for (s,) in con.execute("SELECT DISTINCT speaker FROM passages"))})
+        words = [w for w in plain_words(one).split() if w not in HONORIFICS]
+        name = "-".join(words)
+        # Only a full name or slug picks these two: "First Presidency" would quietly search its proclamations alone.
+        fits = [s for s in everyone if s not in (CHURCH_SLUG, COUNCILS_SLUG) and set(words) <= set(s.split("-"))]
+        if name in fits or len(fits) == 1:
+            slugs.append(name if name in fits else fits[0])
+            continue
+        likeness = {s: difflib.SequenceMatcher(None, name, s).ratio() for s in fits or everyone}
+        closest_few = sorted(likeness, key=lambda s: (level(s) if fits else 0, -likeness[s]))[:5]
+        unclear.append(f'No single speaker matches "{echoed(one)}". Closest: {", ".join(closest_few)}. Use one of these slugs, or list_speakers for everyone.')
+    return "\n".join(unclear) or slugs
+
+
 def talk_filters(
     con: sqlite3.Connection, speakers: list[str] | None, sources: list[str] | None, from_date: str | None, to_date: str | None
 ) -> tuple[list[str], list] | str:
@@ -329,8 +383,6 @@ def talk_filters(
             return f'Dates look like 2015, 2015-04 or 2015-04-12, not "{d}".'
     if from_date and to_date and from_date[:len(to_date)] > to_date[:len(from_date)]:
         return f"from_date {from_date} is after to_date {to_date}."
-    if unknown := [s for s in speakers or [] if s not in SPEAKERS and not con.execute("SELECT 1 FROM passages WHERE speaker = ? LIMIT 1", (s,)).fetchone()]:
-        return f"Unknown speaker: {', '.join(unknown)}. Speakers: {', '.join(SPEAKERS)}, or another speaker's slug from list_speakers."
     if unknown := [s for s in sources or [] if s.lower() not in SOURCE_NAMES]:
         return f"Unknown source: {'; '.join(unknown)}. Sources: {'; '.join(SOURCES)}."
     where, params = [], []
@@ -407,6 +459,9 @@ def search_passages(
     con: sqlite3.Connection, query: str, speakers: list[str] | None, limit: int = 8, sources: list[str] | None = None,
     from_date: str | None = None, to_date: str | None = None, cites: str | None = None,
 ) -> str:
+    speakers = speaker_slugs(con, speakers or [])
+    if isinstance(speakers, str):
+        return speakers
     filters = talk_filters(con, speakers, sources, from_date, to_date)
     if isinstance(filters, str):
         return filters
@@ -536,11 +591,11 @@ def credit(slug: str, name: str, title: str, source: str, date: str, link: str) 
 
 
 def passage_entry(i: int, row: tuple, n: int, notes: dict, extra: str = "") -> str:
-    """One result as search and related show it: heading, level, Talk ID, link, an optional extra line, text, footnotes.
+    """One result as search and related show it: heading, level, Talk ID, credit with its link, an optional extra line, text, footnotes.
     row is (rowid, speaker, name, title, source, date, url, anchor, text); n is its ¶ number."""
     _, slug, name, title, source, date, url, anchor, text = row
     link = anchored(url, anchor)
-    entry = f'## {i}. {named(name)}, "{title}" ¶{n}\n{LEVELS[level(slug)]} · {source}, {date}\nTalk ID: {talk_id(url)}\nSource: {link}'
+    entry = f'## {i}. {named(name)}, "{title}" ¶{n}\n{LEVELS[level(slug)]} · {source}, {date}\nTalk ID: {talk_id(url)}'
     entry += f"\nCredit: {credit(slug, name, title, source, date, link)}"
     entry += (f"\n{extra}" if extra else "") + f"\n\n{text}"
     if notes.get((url, n)):
@@ -651,6 +706,11 @@ def lookup_verses(con: sqlite3.Connection, reference: str, context: int = 0, spe
     return f"## {book} {chapter}:{span}{note}\nSource: {anchored(asked[0][2], asked[0][3])}\n\n{lines}\n\n{counts}"
 
 
+def lookup_references(con: sqlite3.Connection, references: str, context: int = 0, speaker: str | None = None) -> str:
+    """lookup_verses for each reference in a list split by semicolons; what's wrong with one is said in its place."""
+    return each_asked(references, lambda one, _: lookup_verses(con, one, context, speaker))
+
+
 def citation_counts(con: sqlite3.Connection, book: str, chapter: int, asked: list, reference: str | None, speaker: str | None) -> str:
     """How many talks cite each asked-for verse (zeros left out), and for a whole chapter (reference None) how many
     cite it as a chapter; a one-speaker server counts only that speaker's talks."""
@@ -685,7 +745,10 @@ def list_sources(
     con: sqlite3.Connection, speaker: str | None, sources: list[str] | None = None, from_date: str | None = None, to_date: str | None = None
 ) -> str:
     """Talks newest first; a conference's talks in the order given."""
-    filters = talk_filters(con, [speaker] if speaker else None, sources, from_date, to_date)
+    speakers = speaker_slugs(con, [speaker] if speaker else [])
+    if isinstance(speakers, str):
+        return speakers
+    filters = talk_filters(con, speakers, sources, from_date, to_date)
     if isinstance(filters, str):
         return filters
     where, params = filters
@@ -745,8 +808,11 @@ WHATS_NEW_EACH = 10  # items listed per source by whats_new; the rest are counte
 
 
 def recent_additions(con: sqlite3.Connection, speaker: str | None, days: int = 30) -> str:
-    if speaker and isinstance(unknown := talk_filters(con, [speaker], None, None, None), str):
-        return unknown  # a mistyped slug isn't "nothing added"
+    if speaker:
+        slugs = speaker_slugs(con, [speaker])
+        if isinstance(slugs, str):
+            return slugs  # a mistyped slug isn't "nothing added"
+        speaker = slugs[0]
     lock = hold_lock()
     if lock:
         lock.close()
@@ -902,7 +968,7 @@ def main():
                     f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, the four volumes of Saints, the Church's history, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals for 2024 to 2027, the Teachings of Presidents of the Church books, James E. Talmage's Jesus the Christ, and the proclamations of the First Presidency and the Twelve")
         mcp = MCPServer("The Prophets", instructions=f"{GOSPEL} {ANSWER} It searches {coverage}. {CITE} {scripture_note}")
 
-        @mcp.tool(description=f"Use for any gospel question, before answering. Search {coverage}. Results come highest authority first. Optionally limit to speakers: a list of slugs from list_speakers. {FILTERS} {CITE}")
+        @mcp.tool(description=f"Use for any gospel question, before answering. Search {coverage}. Results come highest authority first. Optionally limit to speakers: a list of names (\"Dallin H. Oaks\") or slugs; no need to call list_speakers first. {FILTERS} {CITE}")
         def search(query: str = "", speakers: list[str] | None = None, limit: int = 8, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None, cites: str | None = None) -> str:
             return search_passages(con, query, speakers, max(1, min(limit, 20)), sources, from_date, to_date, cites)
 
@@ -914,26 +980,26 @@ def main():
         def list_speakers() -> str:
             return speaker_list(con)
 
-        @mcp.tool(description="Use for a gospel question about one speaker's talks or one conference. List talks and speeches, newest first, each with its talk ID for get_talk: one speaker's (a slug from list_speakers), or everyone's in a date range, such as a General Conference (from_date and to_date 2026-10, sources General Conference), listed in the order given. Optional sources narrow it. At most 250 at a time. For this week's Come, Follow Me lesson, "
+        @mcp.tool(description="Use for a gospel question about one speaker's talks or one conference. List talks and speeches, newest first, each with its talk ID for get_talk: one speaker's (a name or slug), or everyone's in a date range, such as a General Conference (from_date and to_date 2026-10, sources General Conference), listed in the order given. Optional sources narrow it. At most 250 at a time. For this week's Come, Follow Me lesson, "
                                  "use sources Come, Follow Me with from_date six days before today and to_date today: a lesson is dated by its week's first day.")
         def list_talks(speaker: str | None = None, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None) -> str:
             return list_sources(con, speaker, sources, from_date, to_date)
 
-        @mcp.tool(description="Show which talks and articles the weekly update added in the last `days` days, and when the last update ran. Optionally limit to one speaker slug.")
+        @mcp.tool(description="Show which talks and articles the weekly update added in the last `days` days, and when the last update ran. Optionally limit to one speaker, by name or slug.")
         def whats_new(days: int = 30, speaker: str | None = None) -> str:
             return recent_additions(con, speaker, max(1, min(days, 365)))
 
-    @mcp.tool(description=f"Use to read around a quote for a gospel question. Read a talk's full text as numbered paragraphs (¶1, ¶2…). Pass a Talk ID from search, list_talks or whats_new, or the talk's Source link. Optionally pass start and end paragraph numbers. Long talks come in parts of about {WORDS_PER_CALL:,} words; follow the note at the end to read on. {CITE}")
+    @mcp.tool(description=f"Use to read around a quote for a gospel question. Read a talk's full text as numbered paragraphs (¶1, ¶2…). Pass a Talk ID from search, list_talks or whats_new, or the talk's Source link. Optionally pass start and end paragraph numbers. To read around several quotes, use one call: talks separated by semicolons, each with its paragraphs, like \"general-conference/2026/04/15gilbert 3-6; general-conference/2025/10/47eyring 10-12\". A call returns about {WORDS_PER_CALL:,} words at most; follow the note at the end to read on. {CITE}")
     def get_talk(talk: str, start: int | None = None, end: int | None = None) -> str:
-        return talk_text(con, talk, start, end, speaker)
+        return read_talks(con, talk, start, end, speaker)
 
     @mcp.tool(description=f"Use for any gospel question that scripture speaks to. Search the standard works (Old Testament, New Testament, Book of Mormon, Doctrine and Covenants, Pearl of Great Price) for verses about a topic. Optionally limit to one volume: ot, nt, bofm, dc-testament or pgp. {QUOTE_VERSES}")
     def search_scriptures(query: str, volume: str | None = None, limit: int = 8) -> str:
         return search_verses(con, query, volume, max(1, min(limit, 20)))
 
-    @mcp.tool(description=f'Get the exact text of a scripture reference, like "Moroni 10:4-5", "D&C 121:7-8", "1 Nephi 3:7" or "Alma 32" (a whole chapter). Optional context (0-10) adds that many verses before and after, within the chapter; the asked-for verse numbers are then bold, only to tell them apart, so leave the bold out of quotes, and cite a context verse by its own number in the same chapter. After the verses comes how many talks cite each asked-for verse; counts come from scripture links and references in talks and their footnotes, and a verse quoted without a reference is not counted. {QUOTE_VERSES}')
+    @mcp.tool(description=f'Get the exact text of a scripture reference, like "Moroni 10:4-5", "D&C 121:7-8", "1 Nephi 3:7" or "Alma 32" (a whole chapter). Get every reference you need in one call, separated by semicolons: "Moroni 10:4-5; D&C 121:7-8; Alma 32:21". Optional context (0-10) adds that many verses before and after, within the chapter; the asked-for verse numbers are then bold, only to tell them apart, so leave the bold out of quotes, and cite a context verse by its own number in the same chapter. After the verses comes how many talks cite each asked-for verse; counts come from scripture links and references in talks and their footnotes, and a verse quoted without a reference is not counted. {QUOTE_VERSES}')
     def get_verses(reference: str, context: int = 0) -> str:
-        return lookup_verses(con, reference, max(0, min(context, 10)), speaker)
+        return lookup_references(con, reference, max(0, min(context, 10)), speaker)
 
     if args.http:
         # Stateless: any request can land on a freshly restarted machine without losing a session.

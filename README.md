@@ -201,19 +201,20 @@ The server gives your AI app these tools. You don't call them yourself; the app 
 
 | Tool | What it does |
 |---|---|
-| `search` | Finds paragraphs about a topic. Can narrow to certain speakers, dates or sources, or to paragraphs that cite one verse. |
+| `search` | Finds paragraphs about a topic. Can narrow to certain speakers (by name or slug), dates or sources, or to paragraphs that cite one verse. |
 | `related` | Takes one paragraph and finds up to 6 paragraphs in other talks that say much the same thing. |
-| `get_talk` | Reads a whole talk, paragraph by paragraph (¶1, ¶2…), with its footnotes. |
-| `list_talks` | Lists talks by speaker or date. With a conference's month, lists its talks in the order given. |
+| `get_talk` | Reads a whole talk, paragraph by paragraph (¶1, ¶2…), with its footnotes. Can read parts of several talks at once: `general-conference/2026/04/15gilbert 3-6; general-conference/2025/10/47eyring 10-12`. One call gives about 5,000 words at most. |
+| `list_talks` | Lists talks by speaker (name or slug) or date. With a conference's month, lists its talks in the order given. |
 | `list_speakers` | Lists every speaker, with their calling, their slug and how many talks they have. |
-| `whats_new` | Lists what recent updates added, and when the last update finished. |
+| `whats_new` | Lists what recent updates added, and when the last update finished. Can show just one speaker (name or slug). |
 | `search_scriptures` | Finds verses about a topic in the standard works. |
-| `get_verses` | Gives the exact words of a reference like `Moroni 10:4-5` or `Alma 32`, and how many talks cite each verse. |
+| `get_verses` | Gives the exact words of a reference like `Moroni 10:4-5` or `Alma 32`, and how many talks cite each verse. Takes several at once, split by semicolons: `Moroni 10:4-5; D&C 121:7-8`. One call gives about 5,000 words at most. |
 
 A one-speaker server (`--speaker`) has `search`, `list_talks`, `whats_new`, `get_talk`, `search_scriptures` and `get_verses`, all limited to that speaker's talks.
 
 **Search filters:**
 
+- **Speakers:** a name (`Dallin H. Oaks`, `President Oaks`) or a slug (`dallin-h-oaks`). If a name could mean more than one person, you get up to five close matches to pick from.
 - **Exact words:** put a phrase in double quotes: `"faith in Jesus Christ" repentance`. Capitals, punctuation and accents don't matter.
 - **Dates:** `from_date` and `to_date` take `2015`, `2015-04` or `2015-04-12`. Both ends are included.
 - **Sources:** `sources` takes any of these: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ; Proclamations. (They're split by semicolons here because one name has a comma.)
@@ -223,14 +224,14 @@ A one-speaker server (`--speaker`) has `search`, `list_talks`, `whats_new`, `get
 
 ```text
 ## 1. Clark G. Gilbert, "Come Home" ¶30
-General Conference, 2026-04
+First Presidency and Quorum of the Twelve · General Conference, 2026-04
 Talk ID: general-conference/2026/04/15gilbert
-Source: https://www.churchofjesuschrist.org/study/general-conference/2026/04/15gilbert?lang=eng&id=p_vO6YV#p_vO6YV
+Credit: — **Clark G. Gilbert**, *Come Home*, General Conference, April 2026 · [Source](https://www.churchofjesuschrist.org/study/general-conference/2026/04/15gilbert?lang=eng&id=p_vO6YV#p_vO6YV)
 
 Come home! Come home! Ye who are weary, come home!
 ```
 
-Each result also has a ready-made credit line (speaker, title, source, month and year, link), so every quote is credited the same way. Conference links jump straight to the quoted paragraph; BYU links open the speech. ¶ numbers count only the talk's own paragraphs, not footnotes or captions.
+The `Credit:` line is ready-made (speaker, title, source, month and year, link), so every quote is credited the same way. Conference links jump straight to the quoted paragraph; BYU links open the speech. ¶ numbers count only the talk's own paragraphs, not footnotes or captions.
 
 **Result order.** Search picks the best matches. No one kind of source fills more than half the list, unless you ask for that kind with `sources`. Then results are listed by authority:
 

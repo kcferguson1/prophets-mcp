@@ -1398,7 +1398,7 @@ assert evals.check("q", "asked", fact, lib, "simple") == []  # a simple answer m
 assert [b.split(":")[0] for b in evals.check("q", "asked", fact + "\n\n> Come home, you who are weary!", lib, "simple")] == ["quote not word for word in the library", "quote with no credit line"]
 many = good + ("\n\n> Come home! Come home! Ye who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026") * 7
 assert [b for b in evals.check("q", "bd", many, lib) if "quotes from talks" in b] == ["9 quotes from talks (rule: 2 to 8)"]
-assert [b for b in evals.check("q", "bd", many, lib, "deep") if "quotes from talks" in b] == ["9 quotes from talks (rule: 2 to 8)"]  # under 1,000 words
+assert [b for b in evals.check("q", "bd", many, lib, "deep") if "quotes from talks" in b] == ["9 quotes from talks (rule: 2 to 8, more past 1,000 words)"]  # under 1,000 words
 assert evals.check("q", "bd", many + " more" * 700, lib, "deep") == []  # more quotes past 1,000 words
 verse = "\n\n> Wherefore, men are free.\n\n— [2 Nephi 2:27](https://www.churchofjesuschrist.org/study/scriptures/bofm/2-ne/2?lang=eng&id=p27#p27)"
 numbered = "\n\n> 27 Wherefore, men are free, 28 And now, my sons.\n\n— [2 Nephi 2:27–28](https://www.churchofjesuschrist.org/study/scriptures/bofm/2-ne/2?lang=eng&id=p27#p27)"
@@ -1586,7 +1586,7 @@ def yardstick_checks():
     again = yardstick.rescore(str(runs / "before.json"), con, "words")
     assert again.endswith("before-rescored.json") and json.loads((runs / "before.json").read_text()) == before
     redone = {a["question"]: a for a in json.loads(Path(again).read_text())["answers"]}
-    assert redone[alma]["size"] == "deep" and redone[alma]["words"] == 2 and redone[alma]["answer_rules_broken"] == ["0 quotes from talks (rule: 2 to 8)"]
+    assert redone[alma]["size"] == "deep" and redone[alma]["words"] == 2 and redone[alma]["answer_rules_broken"] == ["0 quotes from talks (rule: 2 to 8, more past 1,000 words)"]
     assert (redone[alma]["must_finds_used"], redone[alma]["must_finds_listed"], redone[alma]["must_finds_of"]) == (1, 0, 5)
     again_report = Path(again).with_suffix(".md").read_text()
     assert "Must-find talks in the answers: 1 used, 0 only listed under More on this, of 10" in again_report and "Length (median words): ordinary 7, deep 2" in again_report

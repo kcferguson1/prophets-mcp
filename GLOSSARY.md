@@ -96,6 +96,14 @@ _Avoid_: Religious question (wider than the collection can answer), gospel topic
 An answer that is right and complete: every quote is exact, every claim is true to the source it links, and it draws on the best talks and verses the collection holds on the question. Being right is required of every answer; being complete is a matter of degree.
 _Avoid_: Good answer, quality, correct (when completeness is meant too)
 
+**Answer size**:
+How long an answer to a gospel question should be, set by the question: simple (one fact, verse or quote), ordinary (most questions) or deep (a lot of ground, or depth asked for).
+_Avoid_: Length limit, tier
+
+**More on this**:
+The short list that ends a simple or ordinary answer: the best talks and verses found but not used, each linked with why it is worth reading.
+_Avoid_: Further reading, see also
+
 **Yardstick**:
 The fixed set of study questions, five for each study job, that every improvement is judged by, before and after.
 _Avoid_: Benchmark, test suite, evals

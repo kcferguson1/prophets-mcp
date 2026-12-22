@@ -190,7 +190,7 @@ def check(question: str, kind: str, answer: str, text: str, size: str = "ordinar
     fewest = 0 if kind == "none" or size == "simple" else 2  # with nothing found, or one fact linked, quoting nothing is right
     length = words(answer)
     if not fewest <= talks <= (8 if size != "deep" or length <= 1000 else talks):  # a deep answer may quote more past 1,000 words
-        broken.append(f"{talks} quotes from talks (rule: {fewest} to 8)")
+        broken.append(f"{talks} quotes from talks (rule: {fewest} to 8{', more past 1,000 words' if size == 'deep' else ''})")
     if length > LONGEST.get(size, length):
         broken.append(f"{length} words (rule: {'a' if size == 'simple' else 'an'} {size} answer is about {LONGEST[size] * 2 // 3}, at most {LONGEST[size]})")
     opening = answer.strip().split("\n\n")[0]

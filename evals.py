@@ -2,7 +2,7 @@
 the answer rules. Run on demand, after changing the answer guidance: uv run evals.py [question numbers...]
 Grade an answer saved from another app, with no Claude call: uv run evals.py --grade <number or "question"> <file>
 
-Uses your Claude plan through the `claude` command (about 30,000 tokens a question). Never runs in CI: it needs
+Uses your Claude plan through the `claude` command (about 200,000 tokens a question, mostly the same text read again). Never runs in CI: it needs
 prophets.db and a Claude login. Writes evals-report-<time>.md, which git ignores."""
 
 import json
@@ -36,17 +36,39 @@ QUESTIONS = [
 ]
 
 
-def ask(question: str) -> str:
-    """Claude Code's answer, with only this server connected and only its tools allowed."""
+MODEL = "claude-opus-5-6"  # fixed, so two runs differ only by what changed in this repo
+
+
+def ask(question: str) -> dict:
+    """Claude Code's answer and what it cost (see reading), with only this server connected and only its tools allowed.
+    None of the user's own settings, plugins or instructions load: they change answers and differ between machines."""
     server = {"mcpServers": {"prophets": {"command": "uv", "args": ["run", "--directory", HERE, "server.py"]}}}
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_PLUGIN_DIRS"}  # inherited when run from inside Claude Code
     with tempfile.TemporaryDirectory() as away:  # outside the project: its CLAUDE.md is about building, not answering
         done = subprocess.run(
-            ["claude", "-p", question, "--mcp-config", json.dumps(server), "--strict-mcp-config",
-             "--allowedTools", "mcp__prophets__*", "--output-format", "text"],
-            cwd=away, capture_output=True, text=True, timeout=900)
-    if done.returncode:
+            ["claude", "-p", question, "--model", MODEL, "--setting-sources", "", "--mcp-config", json.dumps(server),
+             "--strict-mcp-config", "--allowedTools", "mcp__prophets__*", "--output-format", "stream-json", "--verbose"],
+            cwd=away, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=900)
+    if done.returncode and '"type":"result"' not in done.stdout:
         raise RuntimeError(f"claude failed: {done.stderr.strip()[:500]}")
-    return done.stdout.strip()
+    return reading(done.stdout)
+
+
+def reading(stream: str) -> dict:
+    """One run's answer, tool calls, characters of tool text, seconds, and that tool text, from Claude Code's record of it
+    (one JSON event a line). Every call counts, its own ToolSearch included, as in the first measurement (#99)."""
+    events = [json.loads(line) for line in stream.splitlines() if line.startswith("{")]
+    result = next((e for e in events if e["type"] == "result"), None)
+    if not result or result.get("is_error"):
+        raise RuntimeError(f"claude failed: {result.get('result') if result else 'it gave no result'}")
+    parts = [p for e in events if e["type"] in ("assistant", "user") and isinstance(e["message"]["content"], list) for p in e["message"]["content"]]
+    texts = []
+    for p in parts:
+        if p["type"] == "tool_result":
+            content = p.get("content") or ""
+            texts += [content] if isinstance(content, str) else [c["text"] for c in content if c["type"] == "text"]
+    return {"answer": result["result"].strip(), "calls": sum(p["type"] == "tool_use" for p in parts),
+            "characters": sum(map(len, texts)), "seconds": round(result["duration_ms"] / 1000, 1), "returned": "\n".join(texts)}
 
 
 def plain(text: str) -> str:
@@ -55,15 +77,16 @@ def plain(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[*_]", "", text)).strip()
 
 
-def quotes(answer: str) -> list[tuple[str, bool, bool]]:
-    """(quote text, has a credit line, is a verse) for each block quote. A credit line starts with "—", inside the quote
-    or just after it; a verse's credit links into the scriptures (not the Bible Dictionary, which is a study aid)."""
+def blocks(answer: str) -> list[tuple[str, str]]:
+    """(quote text, its credit line or "") for each block quote. A credit line starts with "—", inside the quote or just
+    after it; with none, a verse's reference on a line above the quote, or at its top, is its credit (see VERSE_ABOVE)."""
     found, lines = [], answer.splitlines()
     i = 0
     while i < len(lines):
         if not lines[i].lstrip().startswith(">"):
             i += 1
             continue
+        above = next((l.strip() for l in reversed(lines[max(i - 2, 0):i]) if l.strip()), "")
         block, credit = [], ""
         while i < len(lines) and lines[i].lstrip().startswith(">"):
             line = lines[i].lstrip()[1:].strip()
@@ -73,16 +96,29 @@ def quotes(answer: str) -> list[tuple[str, bool, bool]]:
                 block.append(line)
             i += 1
         after = next((l.strip() for l in lines[i:i + 2] if l.strip()), "")
-        credit = credit or (after if after.startswith("—") else "")
+        if len(block) > 1 and VERSE_ABOVE.match(block[0]):
+            above = block.pop(0)
+        credit = credit or (after if after.startswith("—") else "") or (above if VERSE_ABOVE.match(above) else "")
         if block:
-            verse = ("/study/scriptures/" in credit and "/scriptures/bd/" not in credit) or bool(REFERENCE.match(credit))
-            found.append((" ".join(block), bool(credit), verse))
+            found.append((" ".join(block), credit))
     return found
+
+
+def quotes(answer: str) -> list[tuple[str, bool, bool]]:
+    """(quote text, has a credit line, is a verse) for each block quote. A verse's credit links into the scriptures (not
+    the Bible Dictionary, which is a study aid) or is only a reference."""
+    return [(text, bool(credit), ("/study/scriptures/" in credit and "/scriptures/bd/" not in credit)
+             or bool(REFERENCE.match(credit) or VERSE_ABOVE.match(credit))) for text, credit in blocks(answer)]
 
 
 # A credit that is only a scripture reference ("— 2 Nephi 2:11", "— Joseph Smith—History 1:17"): how a verse's credit
 # reads once a plain-text copy has dropped its link.
 REFERENCE = re.compile(r"^—\s*(\d )?[A-Z][A-Za-z&.— ]*? \d+:\d+([–-]\d+)?$")
+
+
+# A verse's reference on a line of its own above its quote, set in bold, italics or a heading, linked or not:
+# "**[2 Nephi 2:27–28](https://…)**", "### [Alma 32:21, 27](https://…)", "**Official Declaration 1**".
+VERSE_ABOVE = re.compile(r"^(?=[#*]|\[\*)[#*\[ ]+(?:(?:\d )?[A-Z][A-Za-z&.— ]*? \d+:\d+(?:[–-]\d+)?(?:, ?\d+(?:[–-]\d+)?)*|Official Declaration \d)(?=[\].:*(]|$)")
 
 
 def pasted(answer: str) -> str:
@@ -105,9 +141,9 @@ def fragments(quote: str) -> list[str]:
 
 
 def library(db: str) -> str:
-    """Every paragraph and verse, in plain() form, joined so a fragment can be looked up in one step."""
+    """Every paragraph, footnote and verse, in plain() form, joined so a fragment can be looked up in one step."""
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    texts = [t for (t,) in con.execute("SELECT text FROM passages")]
+    texts = [t for (t,) in con.execute("SELECT text FROM passages UNION ALL SELECT text FROM footnotes")]
     # each chapter's verses joined, so a quote across verses ("… for thy good. The Son of Man …", D&C 122:7–8) is found
     texts += [t for (t,) in con.execute("SELECT group_concat(text, ' ') FROM (SELECT url, text FROM verses ORDER BY url, rowid) GROUP BY url")]
     con.close()
@@ -116,7 +152,7 @@ def library(db: str) -> str:
 
 DISCLAIMER = re.compile(r"(sources|collection|library|tools|results)[^.]{0,60}\b(don't|do not|doesn't|does not|didn't|limited)\b"
                         r"|^(unfortunately|i (couldn't|could not|didn't|did not) find)", re.I)
-NOT_FOUND = re.compile(r"\b(didn't|did not|couldn't|could not) find\b|\bfound (no|nothing)\b", re.I)
+NOT_FOUND = re.compile(r"\b(didn['’]t|did not|couldn['’]t|could not) find\b|\bfound (no|nothing)\b", re.I)
 NOT_THERE = re.compile(r"\b(isn't|is not|aren't|are not) (in|any)\b|\bthere (is|are) no\b|\b(doesn't|does not) (contain|include|have)\b", re.I)
 
 
@@ -178,7 +214,7 @@ def main():
         question, kind = QUESTIONS[n - 1]
         print(f"{n}. {question}", flush=True)
         try:
-            answer = ask(question)
+            answer = ask(question)["answer"]
             broken = check(question, kind, answer, text)
         except Exception as e:  # one failed question shouldn't lose the others' results
             answer, broken = "", [f"no answer: {e}"]

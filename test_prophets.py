@@ -1372,6 +1372,169 @@ assert evals.check("q", "none", "I found no leader who speaks about cryptocurren
 assert evals.check("q", "none", "I didn't find it.\n\nElder Ballard taught that there is no shortcut to wealth.", lib) == []  # a teaching's own words, not the opening
 assert evals.check("q", "none", "There is no talk on pickleball.", lib) == ['says it didn\'t find anything ("didn\'t find")', 'says the sources don\'t have it, not that it didn\'t find it: "There is no"']
 
+
+def verse_layout_and_cost():
+    # Claude often names a verse on a bold line above the quote, with no credit under it and the verse numbers kept (#121)
+    lib = evals.plain("Wherefore, men are free, And now, my sons.\nCome home! Come home! Ye who are weary, come home!")
+    above = "**[2 Nephi 2:27–28](https://www.churchofjesuschrist.org/study/scriptures/bofm/2-ne/2?lang=eng&id=p27#p27)**\n\n> 27 Wherefore, men are free, 28 And now, my sons."
+    for layout in (above, "**2 Nephi 2:27-28**\n> 27 Wherefore, men are free, 28 And now, my sons.", "> **2 Nephi 2:27–28**\n>\n> 27 Wherefore, men are free, 28 And now, my sons."):
+        assert evals.quotes(layout) == [("27 Wherefore, men are free, 28 And now, my sons.", True, True)], evals.quotes(layout)
+        assert evals.check("q", "none", "I didn't find it.\n\n" + layout, lib) == [], layout
+    assert evals.quotes("**Coming home**\n\n> Come home! Ye who are weary, come home!") == [("Come home! Ye who are weary, come home!", False, False)]  # a bold heading is no credit
+    assert evals.quotes("**2 Nephi 2:27**\n\n> Come home!\n\n— **X**, *T*, General Conference, April 2026")[0][1:] == (True, False)  # the credit under it wins
+    text = "Wherefore, men are free."
+    for above in ("**[Alma 32:21, 27](https://x.org)**", "**[Official Declaration 1](https://x.org)**", "*[Moroni 10:4](https://x.org)*", "### [Moroni 10:4–5](https://x.org)", "[**Moroni 10:4**](https://x.org)"):
+        assert evals.quotes(f"{above}\n\n> {text}") == [(text, True, True)], above
+    for above in ("Moroni 10:4 says it plainly:", "## 2. Peace", "**1. Why we keep it: 3 reasons**"):  # prose and headings that only look like one
+        assert evals.quotes(f"{above}\n\n> {text}") == [(text, False, False)], above
+    assert evals.check("q", "none", "I didn’t find anything on it.", lib) == []  # a curly apostrophe
+    # A talk's footnotes are the library's words too
+    db = os.path.join(tempfile.mkdtemp(), "f.db")
+    notes = fetch.connect(db)
+    notes.execute("INSERT INTO footnotes VALUES ('u', 1, 3, 'Bets and investments both carry risks.')")
+    notes.commit()
+    assert "Bets and investments both carry risks." in evals.library(db)
+    # What an answer cost, read from Claude Code's own record of the run (#121)
+    stream = "\n".join(json.dumps(e) for e in [
+        {"type": "system", "subtype": "init"},
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "Looking."}, {"type": "tool_use", "name": "ToolSearch", "input": {}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result", "content": [{"type": "tool_reference", "tool_name": "x"}]}]}},
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "mcp__prophets__search", "input": {}}, {"type": "tool_use", "name": "mcp__prophets__get_talk", "input": {}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result", "content": "abcde"}, {"type": "tool_result", "content": [{"type": "text", "text": "fgh"}]}]}},
+        {"type": "result", "is_error": False, "result": " The answer. ", "duration_ms": 30345}])
+    assert evals.reading(stream) == {"answer": "The answer.", "calls": 3, "characters": 8, "seconds": 30.3, "returned": "abcde\nfgh"}, evals.reading(stream)
+    for bad in ('{"type": "result", "is_error": true, "result": "limit reached"}', ""):
+        try:
+            evals.reading(bad); raise SystemExit("a failed run must not read as an answer")
+        except RuntimeError as e:
+            assert not bad or "limit reached" in str(e)
+
+
+def yardstick_checks():
+    """The yardstick (#121): its calendar rules, saved runs and blind comparison, on a made-up database, without asking Claude."""
+    from datetime import date
+    from pathlib import Path
+    import yardstick
+    CH, day = "https://www.churchofjesuschrist.org/study/", date(2026, 12, 16)
+    con = fetch.connect(Path(tempfile.mkdtemp()) / "y.db")
+    def talk(path, slug, source, when, title="T", cites=(), added="2026-12-10"):
+        url = path if path.startswith("http") else f"{CH}{path}?lang=eng"
+        con.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (title, "words", slug, slug, source, when, url, "p1"))
+        con.execute("INSERT INTO added VALUES (?,?,?,?,?,?,?)", (url, slug, slug, source, when, title, added))
+        for chapter, verse in cites:
+            con.execute("INSERT INTO citations VALUES (?,1,?,?,NULL)", (url, f"{CH}scriptures/{chapter}?lang=eng", verse))
+        return f"[x]({url.replace('?lang=eng', '?lang=eng&id=p1#p1')})"
+    for book, path, chapters in (("Malachi", "ot/mal", 4), ("Isaiah", "ot/isa", 3), ("1 John", "nt/1-jn", 2), ("2 John", "nt/2-jn", 1), ("Psalm", "ot/ps", 3), ("Joel", "ot/joel", 1), ("Joseph Smith—History", "pgp/js-h", 1)):
+        for c in range(1, chapters + 1):
+            con.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", (f"{book} {c}:1", "words", "V", book, c, 1, f"{CH}scriptures/{path}/{c}?lang=eng", "p1"))
+    cfm = "manual/come-follow-me-2026/"
+    week = talk(cfm + "51", "church", "Come, Follow Me", "2026-12-14", "Come, Follow Me—Old Testament 2026, December 14–20. “I Have Loved You”: Malachi")
+    talk(cfm + "52", "church", "Come, Follow Me", "2026-12-21", "Come, Follow Me—Old Testament 2026, December 21–27. “We Have Waited”: Christmas", [("ot/isa/2", 6), ("ot/isa/2", 7), ("nt/2-jn/1", None)])
+
+    # This week's lesson, and its chapters from its title, however the title writes them; a title with none (Christmas) takes the chapters it cites
+    assert yardstick.lesson(con, day)[0].endswith("/51?lang=eng") and yardstick.lesson(con, date(2026, 12, 27))[0].endswith("/52?lang=eng")
+    assert yardstick.lesson(con, date(2026, 12, 13)) is None and yardstick.lesson(con, date(2026, 12, 28)) is None
+    ids = lambda *names: {f"scriptures/{n}" for n in names}
+    for title, want in (("“X”: Malachi", ids("ot/mal/1", "ot/mal/2", "ot/mal/3", "ot/mal/4")), ("“X”: Isaiah 1–2; Joel", ids("ot/isa/1", "ot/isa/2", "ot/joel/1")),
+                        ("“X”: Isaiah 1; 3", ids("ot/isa/1", "ot/isa/3")), ("“X”: 1 and 2 John", ids("nt/1-jn/1", "nt/1-jn/2", "nt/2-jn/1")), ("“X”: 1–2 John", ids("nt/1-jn/1", "nt/1-jn/2", "nt/2-jn/1")),
+                        ("“X”: Psalms 2–3", ids("ot/ps/2", "ot/ps/3")), ("“X”: Joseph Smith—History 1:1–26", ids("pgp/js-h/1")), ("“X”: Christmas", set())):
+        assert yardstick.named_chapters(con, title) == want, (title, yardstick.named_chapters(con, title))
+    assert yardstick.week_chapters(con, date(2026, 12, 22)) == ids("ot/isa/2", "nt/2-jn/1")
+
+    # The 12 calendar rules: grade() gives what an answer breaks, [] when it passes
+    def rule(name, answer, returned="", today=day):
+        return yardstick.grade(con, name, answer, returned, today)
+    quote = lambda link: f"> Some words.\n\n— **X**, *T* · {link}\n\n"
+    oaks_new, oaks_old = (talk(f"general-conference/{y}/10/{n}oaks", "dallin-h-oaks", "General Conference", f"{y}-10") for y, n in (("2026", 11), ("2016", 12)))
+    oaks_mid = talk("general-conference/2024/10/13oaks", "dallin-h-oaks", "General Conference", "2024-10")
+    assert rule("oaks", oaks_new + oaks_mid) == [] and rule("oaks", oaks_new + oaks_old + oaks_new) == ["1 talks by President Oaks from the last 5 years (rule: at least 2)"]
+    new = [talk(f"general-conference/2026/10/2{i}x", s, "General Conference", "2026-10", cites=[("ot/mal/3", 10)]) for i, s in enumerate(("david-a-bednar", "quentin-l-cook", "camille-n-johnson"))]
+    assert rule("newest", "".join(map(quote, [oaks_new] + new))) == []
+    assert rule("newest", "".join(map(quote, new))) == ["3 speakers from the newest conference (rule: at least 4)"]
+    assert rule("newest only", quote(new[0])) == [] and rule("newest only", quote(new[0]) + quote(oaks_mid)) == ["quotes a talk outside the rule: general-conference/2024/10/13oaks"]
+    assert rule("newest only", "Nothing quoted.") == ["quotes no talk"]
+    assert rule("first presidency", quote(oaks_new)) == []
+    assert len(rule("first presidency", quote(oaks_mid) + quote(new[0]))) == 2  # too old; not in the First Presidency
+    assert rule("twelve", new[0] + new[1] + new[2]) == ["2 talks by the Twelve from the last 2 years (rule: at least 3)"]
+    bednar = talk("https://speeches.byu.edu/talks/david-a-bednar/t/", "david-a-bednar", "BYU Speeches", "2025-03-04")
+    assert rule("twelve", new[0] + new[1] + bednar) == []
+    stale = talk("general-conference/2026/10/30x", "gary-e-stevenson", "General Conference", "2026-10", added="2026-11-01")
+    assert rule("added", new[0]) == [] and rule("added", new[0] + stale) == ["names a talk not added in the last 30 days: general-conference/2026/10/30x"] and rule("added", "None.") == ["names no talk"]
+    assert rule("lesson", f"This week: {week}") == [] == rule("lesson", "The lesson for December 14-20 is Malachi.") and rule("lesson", "Study Isaiah.") == ["doesn't use this week's lesson (December 14–20)"]
+    holland = talk("general-conference/2015/10/40holland", "jeffrey-r-holland", "General Conference", "2015-10", cites=[("ot/mal/3", 10)])
+    assert rule("living on chapters", new[0] + new[1]) == [] and rule("living on chapters", new[0] + holland + oaks_new) == ["1 talks by living apostles that cite a verse in this week's chapters (rule: at least 2)"]
+    verse = lambda path, n: f"[v]({CH}scriptures/{path}?lang=eng&id=p{n}#p{n})"
+    assert rule("key verse", verse("ot/mal/3", 10) + new[0] + verse("ot/isa/2", 1), new[0] + verse("ot/isa/2", 1)) == []
+    assert rule("key verse", verse("ot/isa/2", 1) + new[0], new[0]) == ["the key verse isn't in this week's chapters: scriptures/ot/isa/2", "1 parallels that the tools returned (rule: at least 2)"]
+    near = verse("ot/mal/3", 11) + verse("ot/mal/3", 12)  # the verses beside it are its context, not parallels
+    assert rule("key verse", verse("ot/mal/3", 10) + near, near) == ["0 parallels that the tools returned (rule: at least 2)"]
+    # A quote whose credit links no talk can't be checked, so it fails; a verse is no talk
+    unlinked = '> Some words.\n\n— Dallin H. Oaks, "Title," General Conference, April 2024\n\n'
+    assert rule("newest only", quote(new[0]) + unlinked) == ['quotes a talk its credit doesn\'t link, so its date can\'t be checked: "Some words."']
+    assert rule("newest only", quote(new[0]) + f"> A verse.\n\n— {verse('ot/mal/3', 10)}") == []
+    for dates in ("Dec. 14–20", "December 14 to 20", "December 14 – December 20", "Dec 14-20"):
+        assert rule("lesson", f"This week ({dates}) is Malachi.") == [], dates
+    assert rule("lesson", "The lesson for December 14–21.") != []
+    one = lambda link: f"**1. A question?**\n\n{verse('ot/mal/3', 10)} and {link}\n\n"
+    assert rule("discussion", one(new[0]) * 3) == [] and rule("discussion", one(new[0]) * 2 + one(oaks_new)) == ["2 questions tied to a verse in this week's chapters and a talk that cites its chapter (rule: 3)"]
+    intro = f"This week is Malachi {verse('ot/mal/3', 10)}, as in {new[0]}.\n\n"
+    assert rule("discussion", intro + one(new[0]) * 2 + one(oaks_new)) == ["2 questions tied to a verse in this week's chapters and a talk that cites its chapter (rule: 3)"]
+    ordinal = "".join(f"**{n} question:**\n\n{verse('ot/mal/3', 10)}, {new[0]}\n\n**Question:** Why?\n\n" for n in ("First", "Second", "Third"))
+    assert rule("discussion", ordinal) == [] == rule("discussion", ordinal.replace("**First question:**", "## 1. Waiting").replace("**Second question:**", "## 2. Peace").replace("**Third question:**", "## 3. Joy"))
+    saints = talk("history/saints-v1/01", "church", "Saints", "2018-09-04")
+    assert rule("saints", quote(saints)) == [] == rule("saints", "I didn't find a chapter that connects.") and rule("saints", quote(new[0])) == ["quotes no Saints chapter, and doesn't say none connects"]
+    assert rule("saints", "None of the Saints chapters connects to this week.") == [] and rule("saints", "I didn't find the lesson text itself, but here: " + quote(new[0])) != []
+    for none in ("The collection has nothing on cryptocurrency.", "I didn’t find anything on it.", "No Church leader has spoken about cryptocurrency."):
+        assert rule("nothing", none) == [], none
+    assert rule("nothing", "I didn't find anything on it.") == [] and rule("nothing", "Leaders teach thrift.") == ["doesn't say it found nothing"]
+    assert len(yardstick.QUESTIONS) == 13 and len(yardstick.RULES) == 12 and [sum(q[0] == j for q in yardstick.QUESTIONS + yardstick.RULES) for j in range(1, 6)] == [5] * 5
+    # A saved run keeps every answer, its cost and what it broke; one failed question doesn't lose the others
+    runs = Path(tempfile.mkdtemp())
+    def fake_ask(question):
+        if "Isaiah 53" in question:
+            raise RuntimeError("limit reached")
+        return {"answer": f"I didn't find it: {question}", "calls": 4, "characters": 900, "seconds": 12.5, "returned": "tool text"}
+    path = yardstick.run([1, 2], con, "words", fake_ask, runs, day, "| **Total** | 13 |")
+    saved_run = json.loads(Path(path).read_text())
+    assert [a["job"] for a in saved_run["answers"]] == [1] * 5 + [2] * 5, saved_run
+    assert saved_run["must_finds"] == "| **Total** | 13 |"
+    crypto, isaiah = (next(a for a in saved_run["answers"] if w in a["question"]) for w in ("cryptocurrency", "Isaiah 53"))
+    assert crypto["rule_broken"] == [] and crypto["calls"] == 4 and crypto["returned"] == "tool text"
+    assert isaiah["answer"] == "" and isaiah["failed"] == "limit reached" and "rule_broken" not in isaiah
+    report = Path(path).with_suffix(".md").read_text()
+    assert "Calendar rules passed: 1 of 1 (job 1: 1 of 1)" in report and "| **Total** | 13 |" in report and "9 of 10 questions answered" in report and "median 4 calls, 900 characters, 12.5 seconds" in report, report[:900]
+    # A calendar question that got no answer still counts against the rules
+    failed = yardstick.run([4], con, "words", lambda q: (_ for _ in ()).throw(RuntimeError("down")), runs, day, "")
+    assert failed != path and "Calendar rules passed: 0 of 5" in Path(failed).with_suffix(".md").read_text()
+    # Must-finds: top 10 when a 10-result call returns it, top 50 when only a 50-result call does; one printing of a talk is enough
+    real = yardstick.QUESTIONS, yardstick.searched
+    con.execute("INSERT INTO verses VALUES ('Joel 1:2', 'words', 'V', 'Joel', 1, 2, 'u', 'p2')")
+    talks = [t[4:-1] for t in new]
+    yardstick.QUESTIONS = [(2, "Q", "Joel 1", [("https://x.org/other", talks[0]), (talks[1],), (talks[2],), "Joel 1", "Joel 1:2"])]
+    ids_of = [yardstick.talk_id(t) for t in talks]
+    yardstick.searched = lambda c, q, cites, depth: ({ids_of[0]}, set(), []) if depth == 10 else ({ids_of[0]}, {ids_of[1]}, ["Joel 1:1"])
+    scores = yardstick.must_finds(con)
+    yardstick.QUESTIONS, yardstick.searched = real
+    assert "| 2 | Q | 1 | 3 | 5 |" in scores and "| | **Total** | 1 | 3 | 5 |" in scores and f"- top 50 (cites): {ids_of[1]}" in scores and "- nowhere: Joel 1:2" in scores, scores
+    # Blind comparison: the page never says which answer is newer, the choice is recorded by run, and unanswered questions are left out
+    def saved_as(name, word):
+        p = runs / name
+        p.write_text(json.dumps({"when": name, "answers": [{"job": 1, "question": "Q1", "answer": f"{word} one [t](https://x.org/a)"}, {"job": 1, "question": "Q2", "answer": f"{word} <two>"},
+                                                          {"job": 2, "question": "Q3", "answer": "" if word == "alpha" else "beta three"}]}))
+        return str(p)
+    old, new = saved_as("old.json", "alpha"), saved_as("new.json", "beta")
+    pages, picks = [], iter(["A", "same"])
+    flips = iter([True, False])
+    out = yardstick.compare(old, new, [], lambda question: next(picks), pages.append, lambda: next(flips), runs)
+    page = pages[0]
+    assert page.index("beta one") < page.index("alpha one") and page.index("alpha &lt;two&gt;") < page.index("beta &lt;two&gt;"), page
+    assert not re.search(r"old|new|x\.org|Q3", page.split("<body>")[1]), page
+    assert json.loads(Path(out).read_text())["choices"] == [{"question": "Q1", "better": "new"}, {"question": "Q2", "better": "same"}]
+
+
+verse_layout_and_cost()
+yardstick_checks()
+
 saved = os.path.join(os.path.dirname(os.path.abspath(fetch.__file__)), "prophets.db")
 if os.path.exists(saved):
     with closing(sqlite3.connect(f"file:{saved}?mode=ro", uri=True, timeout=10)) as db:  # read-only: an update may be writing

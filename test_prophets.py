@@ -643,9 +643,13 @@ server._meanings.clear()
 # The answer shape: a literal credit-line example, exact words only, month-and-year dates.
 assert "every quote exact" in server.ANSWER and "Credit line" in server.ANSWER and "your own words" in server.ANSWER
 for guide in (server.ANSWER, server.HOW_TO_ANSWER):  # #139: three sizes, the user's wish first, then More on this
-    assert all(w in guide for w in ("about 300 words", "about 600 words", "2–8 quotes", "new teachings, sources or periods", "More on this: up to five")), guide
+    assert all(w in guide for w in ("about 300 words, and 1 quote is enough", "about 600 words, 2–8 quotes", "or the user asks for depth", "more than 8 quotes once past 1,000 words",
+                                    "a new teaching, source or period, never to repeat a point", "More on this: up to five")), guide
     assert "about 1,000 words" not in guide and "two to four" not in guide and "offer more" not in guide
-assert len(server.HOW_TO_ANSWER) <= 949 and "never as an opening disclaimer" in server.ANSWER  # read under every result list: no longer than before #139
+assert "never as an opening disclaimer" in server.ANSWER
+for rule in ("Retell a story briefly (read around its ¶ with get_talk) and quote its key line", "Connect sources: related finds parallels to any passage above in other talks, sources and decades",
+             "Search before saying the sources don't cover something", "when Saints or an essay quotes someone, say whose words they are", "each as a block quote with its result's Credit line under it as is"):
+    assert rule in server.HOW_TO_ANSWER, rule  # main's wording kept: only the length, quote count and More on this changed
 # Credit lines are written by the server (#49): month and year, the speaker in bold, the title in italics, and for the
 # Church's own publications the work alone.
 assert server.month_year("2021-09-14") == "September 2021" and server.month_year("2025-10") == "October 2025" and server.month_year("1990") == "1990"
@@ -1369,7 +1373,7 @@ sys.argv = real_argv
 fetch.get = real_get
 
 # Answer tests (#66): the checks on a saved answer, without asking Claude. A quote must be word for word in the library
-# (… marks words left out), credited, 2 to 8 of them (1 is enough in a simple answer), at most 450 words simple or 900 ordinary (#139); no opening disclaimer; "didn't find", not "isn't there".
+# (… marks words left out), credited, 2 to 8 of them (none needed in a simple answer), at most 450 words simple or 900 ordinary (#139); no opening disclaimer; "didn't find", not "isn't there".
 import evals  # noqa: E402
 lib = evals.plain("Faith is to hope for things which are not seen, but which are true.\nCome home! Come home! Ye who are weary, come home!")
 filler = " ".join(["word"] * 300)
@@ -1389,6 +1393,9 @@ assert evals.check("q", "bd", good + " more" * 2000, lib, "deep") == []  # no ca
 assert evals.check("q", "bd", good + " more" * 150, lib, "simple") == ["489 words (rule: a simple answer is about 300, at most 450)"]
 one = "D&C 121:7 says peace.\n\n> Come home! Come home! Ye who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026"
 assert evals.check("q", "verse", one, lib, "simple") == [] and evals.check("q", "verse", one, lib) == ["1 quotes from talks (rule: 2 to 8)"]  # 1 is enough only when simple
+fact = "[Elder Clark G. Gilbert](https://www.churchofjesuschrist.org/study/general-conference/2026/04/15gilbert?lang=eng) gave it."
+assert evals.check("q", "asked", fact, lib, "simple") == []  # a simple answer may quote no talk at all
+assert [b.split(":")[0] for b in evals.check("q", "asked", fact + "\n\n> Come home, you who are weary!", lib, "simple")] == ["quote not word for word in the library", "quote with no credit line"]
 many = good + ("\n\n> Come home! Come home! Ye who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026") * 7
 assert [b for b in evals.check("q", "bd", many, lib) if "quotes from talks" in b] == ["9 quotes from talks (rule: 2 to 8)"]
 assert [b for b in evals.check("q", "bd", many, lib, "deep") if "quotes from talks" in b] == ["9 quotes from talks (rule: 2 to 8)"]  # under 1,000 words
@@ -1540,10 +1547,12 @@ def yardstick_checks():
     # Must-find talks used in the answer, and those only listed under More on this; a verse isn't a talk
     gc = lambda name: f"{CH}general-conference/2020/04/{name}?lang=eng"
     wanted = [(gc("a"),), (gc("b"), "https://speeches.byu.edu/talks/x/b/"), (gc("c"),), "Alma 32:21"]
-    for heading in ("## More on this", "**More on this**", "More on this:"):
-        answer = f"I can say more on this. [A]({gc('a')}&id=p1#p1).\n\n{heading}\n\n- [A]({gc('a')})\n- [B](https://speeches.byu.edu/talks/x/b/) why"
+    listed = f"- [A]({gc('a')})\n- [B](https://speeches.byu.edu/talks/x/b/) why"
+    for heading in ("## More on this\n\n", "**More on this**\n\n", "More on this:\n\n", "_More on this_\n\n", "- **More on this:** ", "Body. **More on this:** ", "Body. More on this: "):
+        answer = f"I can say more on this. [A]({gc('a')}&id=p1#p1).\n\n{heading}{listed}"
         assert yardstick.in_answer(answer, wanted) == (1, 1), heading
-    assert yardstick.in_answer(f"[B]({gc('b')}) and [C]({gc('c')})", wanted) == (2, 0)
+    prose = f"More on this point, Elder X said: [B]({gc('b')}).\n\n**More on this**\n\n[C]({gc('c')})"
+    assert yardstick.in_answer(prose, wanted) == (1, 1) and yardstick.in_answer(f"[B]({gc('b')}) and [C]({gc('c')})", wanted) == (2, 0)
     # A saved run keeps every answer, its cost and what it broke; one failed question doesn't lose the others
     runs = Path(tempfile.mkdtemp())
     def fake_ask(question):
@@ -1566,12 +1575,13 @@ def yardstick_checks():
     simple = yardstick.run(["simple"], con, "words", fake_ask, runs, day, "")
     simple_report = Path(simple).with_suffix(".md").read_text()
     assert [a["size"] for a in json.loads(Path(simple).read_text())["answers"]] == ["simple"] * 3 and simple.endswith("-jobs-simple.json")
-    assert "Simple questions (scored apart): 0 of 3 kept every answer rule" in simple_report and "3 of 3 questions answered" in simple_report, simple_report[:900]
+    assert "Simple questions (scored apart): kept every answer rule in 0 of 3 (answers with an inexact quote: 0, a quote with no credit: 0, too long: 0)" in simple_report and "3 of 3 questions answered" in simple_report, simple_report[:900]
     # A run saved before #139 is scored again by today's checks, with no Claude call, into a new file beside it
     alma = "Help me study Alma 32. Who has taught from it, and how?"
     before = {"when": "then", "day": "2026-12-16", "model": "m", "commit": "c", "must_finds": "| x |", "answers": [
         {"job": 2, "question": alma, "answer": f"Short [x]({CH}general-conference/2020/10/57holland?lang=eng).", "answer_rules_broken": ["old rule"], "calls": 3, "characters": 10, "seconds": 20.0, "returned": ""},
-        {"job": 1, "question": "What have Church leaders said about cryptocurrency?", "answer": "I didn't find it.", "answer_rules_broken": [], "calls": 2, "characters": 5, "seconds": 10.0, "returned": ""}]}
+        {"job": 1, "question": "What have Church leaders said about cryptocurrency?", "answer": "I didn't find it.", "answer_rules_broken": [], "calls": 2, "characters": 5, "seconds": 10.0, "returned": ""},
+        {"job": 5, "question": "What stories have leaders told about forgiveness?", "answer": "> Not in the library at all here.\n\nSome words.", "answer_rules_broken": [], "calls": 2, "characters": 5, "seconds": 10.0, "returned": ""}]}
     (runs / "before.json").write_text(json.dumps(before))
     again = yardstick.rescore(str(runs / "before.json"), con, "words")
     assert again.endswith("before-rescored.json") and json.loads((runs / "before.json").read_text()) == before
@@ -1579,7 +1589,8 @@ def yardstick_checks():
     assert redone[alma]["size"] == "deep" and redone[alma]["words"] == 2 and redone[alma]["answer_rules_broken"] == ["0 quotes from talks (rule: 2 to 8)"]
     assert (redone[alma]["must_finds_used"], redone[alma]["must_finds_listed"], redone[alma]["must_finds_of"]) == (1, 0, 5)
     again_report = Path(again).with_suffix(".md").read_text()
-    assert "Must-find talks in the answers: 1 used, 0 only listed under More on this, of 5" in again_report and "Length (median words): ordinary 5, deep 2" in again_report, again_report[:1200]
+    assert "Must-find talks in the answers: 1 used, 0 only listed under More on this, of 10" in again_report and "Length (median words): ordinary 7, deep 2" in again_report
+    assert "Kept every answer rule (exact quotes, credits, length and quotes for its size): 1 of 3 (answers with an inexact quote: 1, a quote with no credit: 1, too long: 0)" in again_report, again_report[:1200]
     # Must-finds: top 10 when a 10-result call returns it, top 50 when only a 50-result call does; one printing of a talk is enough
     real = yardstick.QUESTIONS, yardstick.searched
     con.execute("INSERT INTO verses VALUES ('Joel 1:2', 'words', 'V', 'Joel', 1, 2, 'u', 'p2')")

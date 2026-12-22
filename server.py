@@ -67,6 +67,15 @@ GOSPEL = (
     "and answer only from what the tools return, never from general knowledge. If they find nothing, say the collection has "
     "nothing on it and suggest a nearby topic they did find. Questions about other faiths are not gospel questions."
 )
+# How long an answer is and how many passages it quotes (#139), in ANSWER and HOW_TO_ANSWER alike
+SIZES = (
+    "Fit the length to the question; the user's \"go deeper\" or \"keep it short\" always wins. Simple (one fact, verse or "
+    "quote): about 300 words, and 1 quote is enough. Ordinary (most questions): about 600 words, 2–8 quotes. Deep (many "
+    "decades, a whole chapter, a full lesson or talk, or the user asks for depth): 1,000 words or more and 2–8 quotes, more "
+    "than 8 quotes once past 1,000 words; go past 1,000 only while each added part brings a new teaching, source or period, "
+    "never to repeat a point. End a simple or ordinary answer with More on this: up to five of the best talks or verses you "
+    "found but didn't use, each a linked title with a few words on why; a deep answer uses them in the answer itself."
+)
 ANSWER = (
     "Answer a gospel question with insight, not a list. Start with the answer itself; mention what the sources don't cover "
     "only where they fall short, never as an opening disclaimer. Let the question shape the answer: a why question might "
@@ -76,13 +85,7 @@ ANSWER = (
     "(parallels to a passage in other talks, sources and decades), cites (talks resting on the same verse) and the sources "
     "filter. Write mostly in your own words, each point linked to the passages it rests on, quoting each passage exactly and "
     "as long as it needs to be. Retell a story in three to five sentences (read around it with get_talk) and quote its key line rather "
-    "than quoting it paragraph by paragraph. Fit the length to the question; the user's \"go deeper\" or \"keep it short\" "
-    "always wins. Simple (one fact, verse or quote): about 300 words, and 1 quote is enough. Ordinary (most questions): about "
-    "600 words, 2–8 quotes. Deep (many decades, a whole chapter, a full lesson or talk, or depth asked for): 1,000 words or "
-    "more, 2–8 quotes and more past 1,000 words, going past 1,000 only for new teachings, sources or periods, never to repeat "
-    "a point. End a simple or ordinary answer with More on this: up to five of the best talks or verses you found but didn't "
-    "use, each a linked title with a few words on why; a deep answer uses them in the answer itself. "
-    "Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
+    "than quoting it paragraph by paragraph. " + SIZES + " Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
     "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, with any words left out marked …, as a block quote with "
     "the Credit line its result gives placed under it as is; verse text quoted from get_verses; and when Saints or an "
     "essay quotes someone, say whose words they are; the Bible Dictionary is a study aid, never scripture or doctrine; Come, Follow Me is a "
@@ -117,14 +120,14 @@ MAX_TERMS = 64  # distinct words a search uses; FTS5's cost grows faster than th
 
 # The answer shape again, under every result list: clients weigh what tools return far above server instructions (#45).
 HOW_TO_ANSWER = (
-    "\n\n---\n\nHow to answer: start with the answer itself, no opening disclaimer. Mostly your own words, each point linked. "
-    "Length (the user's request wins): simple (one fact, verse or quote) about 300 words, 1 quote; ordinary (most) about 600 "
-    "words, 2–8 quotes; deep (many decades, a whole chapter, lesson or talk) 1,000+ words, 2–8 quotes, more past 1,000 only "
-    "for new teachings, sources or periods. Quote exactly as block quotes, the result's Credit line under each as is; mark "
-    "words left out of a quote or verse with …. Retell stories briefly; quote the key line. related finds parallels. Search "
-    "first, then say you didn't find it, not that it isn't there. Only these tools; verses via get_verses; name whom "
-    "Saints or an essay quotes; the Bible Dictionary is a study aid, never scripture or doctrine; Come, Follow Me is a study "
-    "guide, not doctrine. Simple and ordinary answers end with More on this: up to five unused best finds, linked, each with why."
+    "\n\n---\n\nHow to answer a gospel question with these: start with the answer itself, no opening disclaimer. Write mostly "
+    "in your own words, each point linked to its passage, and quote passages exactly, as long as each needs, each as a block "
+    "quote with its result's Credit line under it as is. Retell a story briefly (read around its ¶ with get_talk) and quote "
+    "its key line. Connect sources: related finds parallels to any passage above in other talks, sources and decades. "
+    "Search before saying the sources don't cover something, and then say you didn't find it, not that it isn't there. "
+    "Mark any words left out of a quote or verse with …. Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
+    "are; the Bible Dictionary is a study aid, never scripture or doctrine; Come, Follow Me is a study guide, not doctrine "
+    "on its own. " + SIZES
 )
 
 

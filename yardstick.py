@@ -172,7 +172,8 @@ def size(question: str) -> str:
 
 def in_answer(answer: str, wanted: list) -> tuple[int, int]:
     """(must-find talks the answer uses, those it only lists under More on this). Verses aren't counted."""
-    heading = re.search(r"^[#*\s]*More on this\b", answer, re.M | re.I)  # a line that starts with it, not "say more on this"
+    # a heading or label, at a line's or sentence's start and closed by ":" or the line's end; not "More on this point, …"
+    heading = re.search(r"(?:^|(?<=[.!?])[ \t]+)[-#*_> \t]*More on this[*_]*(?::|[ \t]*$)", answer, re.M | re.I)
     body, more = (answer[:heading.start()], answer[heading.start():]) if heading else (answer, "")
     used, listed = ({t for t, _ in linked(part)} for part in (body, more))
     talks = [{talk_id(u) for u in want} for want in wanted if isinstance(want, tuple)]
@@ -433,7 +434,10 @@ def report(saved: dict) -> str:
     done, ruled = [a for a in answers if a["answer"]], [a for a in answers if "rule" in a]
     main, simple = [a for a in done if a["job"] != "simple"], [a for a in done if a["job"] == "simple"]
     passed = lambda some: f"{sum(a.get('rule_broken') == [] for a in some)} of {len(some)}"
-    kept = lambda some: f"{sum(not a['answer_rules_broken'] for a in some)} of {len(some)}"
+    def kept(some: list[dict]) -> str:  # with the answers each accuracy rule failed, so runs compare on accuracy alone
+        broke = lambda rule: sum(any(b.startswith(rule) or b.partition(" ")[2].startswith(rule) for b in a["answer_rules_broken"]) for a in some)
+        return (f"{sum(not a['answer_rules_broken'] for a in some)} of {len(some)} (answers with an inexact quote: "
+                f"{broke('quote not word for word')}, a quote with no credit: {broke('quote with no credit')}, too long: {broke('words (rule:')})")
     by_job = [(j, [a for a in ruled if a["job"] == j]) for j in sorted({a["job"] for a in ruled})]
     out = [f"# Yardstick run, {saved['when']}", "", f"Model {saved['model']}, commit {saved['commit']}.", "",
            f"- {len(done)} of {len(answers)} questions answered",
@@ -449,7 +453,7 @@ def report(saved: dict) -> str:
         calls, characters, seconds = (statistics.median(a[k] for a in main) for k in ("calls", "characters", "seconds"))
         out.append(f"- Cost of an answer: median {calls:g} calls, {characters:,.0f} characters, {seconds:g} seconds")
     if any(a["job"] == "simple" for a in answers):
-        out.append(f"- Simple questions (scored apart): {kept(simple)} kept every answer rule"
+        out.append(f"- Simple questions (scored apart): kept every answer rule in {kept(simple)}"
                    + (f"; median {statistics.median(a['seconds'] for a in simple):g} seconds" if simple else ""))
     out += ["", "| Job | Question | Size | Calendar rule | Answer rules | Words | Must-find talks used + listed | Calls | Characters | Seconds |",
             "|---|---|---|---|---|---|---|---|---|---|"]

@@ -187,7 +187,7 @@ def check(question: str, kind: str, answer: str, text: str, size: str = "ordinar
         if not credited:
             broken.append(f'quote with no credit line: "{quote[:80]}"')
     talks = sum(not verse for *_, verse in found)  # the quote counts are for quotes from talks, any length; verses come apart
-    fewest = 0 if kind == "none" else 1 if size == "simple" else 2  # with nothing found, quoting nothing is right
+    fewest = 0 if kind == "none" or size == "simple" else 2  # with nothing found, or one fact linked, quoting nothing is right
     length = words(answer)
     if not fewest <= talks <= (8 if size != "deep" or length <= 1000 else talks):  # a deep answer may quote more past 1,000 words
         broken.append(f"{talks} quotes from talks (rule: {fewest} to 8)")

@@ -26,7 +26,7 @@ import numpy as np
 from mcp.server.mcpserver import MCPServer
 
 import fetch
-from fetch import APOSTLES, BYU, PRESIDENTS, TALMAGE, COUNCILS_SLUG, CALLINGS, CHECKED, CHURCH, CHURCH_SLUG, DB, POPULAR_BYU, DIMENSIONS, EVERYONE_FROM, MAGAZINES, SPEAKERS, VERSION, VOLUMES, book_key, connect, hold_lock
+from fetch import APOSTLES, BYU, CALLED, CONFERENCE_ONLY, CURRENT, PRESIDENTS, TALMAGE, COUNCILS_SLUG, CALLINGS, CHECKED, CHURCH, CHURCH_SLUG, DB, POPULAR_BYU, DIMENSIONS, EVERYONE_FROM, MAGAZINES, SPEAKERS, VERSION, VOLUMES, book_key, connect, hold_lock
 
 MAX_LISTED = 250  # per list_talks call, so a broad list can't flood the context; no speaker has this many yet
 MAX_PER_TALK = 2  # so one long talk can't fill every result slot
@@ -44,7 +44,7 @@ FILLER = set(
     "me my not of on or our she should so than that the their them then there these they this to was we were what when "
     "where which who why will with would you your".split()
 )
-SOURCES = ("General Conference", "BYU Speeches", "Church broadcast", *MAGAZINES.values(), "Gospel Topics Essays", "Saints", "General Handbook", "Bible Dictionary", "Come, Follow Me", "Teachings of Presidents of the Church", "Jesus the Christ", "Proclamations")  # the names fetch.py stores
+SOURCES = ("General Conference", "BYU Speeches", "Church broadcast", *MAGAZINES.values(), "Gospel Topics Essays", "Saints", "General Handbook", "Preach My Gospel", "For the Strength of Youth guide", "Bible Dictionary", "Topics and Questions", "Come, Follow Me", "Teachings of Presidents of the Church", "Jesus the Christ", "Proclamations")  # the names fetch.py stores
 SOURCE_NAMES = {s.lower(): s for s in SOURCES}
 FILTERS = (
     'Put a phrase in double quotes to match those exact words in order ("faith in Jesus Christ"). '
@@ -93,7 +93,7 @@ ANSWER = (
     "than quoting it paragraph by paragraph. " + SIZES + " Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
     "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, with any words left out marked …, as a block quote with "
     "the Credit line its result gives placed under it as is; verse text quoted from get_verses; and when Saints or an "
-    "essay quotes someone, say whose words they are; the Bible Dictionary is a study aid, never scripture or doctrine; Come, Follow Me is a "
+    "essay quotes someone, say whose words they are; the Bible Dictionary and Topics and Questions are study aids, never scripture or doctrine; Come, Follow Me is a "
     "study guide that points to the scriptures and the prophets, not doctrine on its own."
 )
 NO_SCRIPTURES = "The scriptures haven't been downloaded yet. They arrive with the next full update (uv run fetch.py)."
@@ -111,6 +111,14 @@ def level(slug: str) -> int:
     """A speaker's level of authority in search results: 0 the First Presidency and the Twelve, 1 other Church leaders
     (general officers, conference speakers, popular-speech leaders), 2 BYU faculty and staff, and the Church's publications."""
     return 0 if slug in APOSTLES or slug in PRESIDENTS or slug in (TALMAGE, COUNCILS_SLUG) else 2 if slug in FACULTY or slug == CHURCH_SLUG else 1
+
+
+def works(slug: str) -> str:
+    """What a one-speaker server searches: an apostle who died before 2000 has only his conference talks (#132) and,
+    for a president, his Teachings of Presidents of the Church book."""
+    if slug in CONFERENCE_ONLY:
+        return "General Conference talks" + (" and Teachings of Presidents of the Church chapters" if slug in PRESIDENTS else "")
+    return "General Conference talks, devotionals, magazine articles and BYU speeches"
 
 
 def named(name: str) -> str:
@@ -131,7 +139,7 @@ HOW_TO_ANSWER = (
     "its key line. Connect sources: related finds parallels to any passage above in other talks, sources and decades. "
     "Search before saying the sources don't cover something, and then say you didn't find it, not that it isn't there. "
     "Mark any words left out of a quote or verse with …. Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
-    "are; the Bible Dictionary is a study aid, never scripture or doctrine; Come, Follow Me is a study guide, not doctrine "
+    "are; the Bible Dictionary and Topics and Questions are study aids, never scripture or doctrine; Come, Follow Me is a study guide, not doctrine "
     "on its own. " + SIZES
 )
 
@@ -1217,23 +1225,22 @@ def speaker_list(con: sqlite3.Connection) -> str:
     rows = con.execute("SELECT speaker, COUNT(DISTINCT url), name, MIN(LENGTH(name)) FROM passages GROUP BY speaker").fetchall()
     counts = {slug: n for slug, n, _, _ in rows}
     names = {slug: name for slug, _, name, _ in rows}
-    roster = [
-        f"- {name}, {CALLINGS[slug]} (slug: {slug}): " + (f"{counts[slug]} talks and articles" if counts.get(slug) else "no talks yet")
-        for slug, name in SPEAKERS.items()
-    ]
+    roster = {slug: f"- {name}, {CALLINGS[slug]} (slug: {slug}): " + (f"{counts[slug]} talks and articles" if counts.get(slug) else "no talks yet")
+              for slug, name in SPEAKERS.items()}
     conference = fetch.conference_speakers(con)
     off = sorted((names[slug], slug, n) for slug, n in counts.items() if slug not in SPEAKERS and slug not in (CHURCH_SLUG, COUNCILS_SLUG))
     others = [o for o in off if o[1] in conference]
     presidents = [o for o in off if o[1] in PRESIDENTS]  # there for their Teachings of Presidents of the Church book
     talmage = [o for o in off if o[1] == TALMAGE]  # there for his book Jesus the Christ
     popular = [o for o in off if o[1] not in conference and o[1] not in PRESIDENTS and o[1] != TALMAGE]  # there only for a popular BYU speech
-    kinds = {"Gospel Topics Essays": "Gospel Topics essay", "Saints": "Saints chapter", "General Handbook": "General Handbook chapter", "Bible Dictionary": "Bible Dictionary entry", "Come, Follow Me": "Come, Follow Me lesson"}  # the Church's own publications
+    kinds = {"Gospel Topics Essays": "Gospel Topics essay", "Saints": "Saints chapter", "General Handbook": "General Handbook chapter", "Preach My Gospel": "Preach My Gospel chapter",
+             "For the Strength of Youth guide": "For the Strength of Youth guide chapter", "Bible Dictionary": "Bible Dictionary entry", "Topics and Questions": "Topics and Questions page", "Come, Follow Me": "Come, Follow Me lesson"}  # the Church's own publications
     published = con.execute("SELECT source, COUNT(DISTINCT url) FROM passages WHERE speaker = ? GROUP BY source ORDER BY source", (CHURCH_SLUG,))
     works = " and ".join(f"{n} {re.sub(r'(?<=[^aeiou])y$', 'ie', k) + 's' if n != 1 else k}" for src, n in published if (k := kinds.get(src, src)))
     church = [f"- {names.get(CHURCH_SLUG)} (slug: {CHURCH_SLUG}): {works}"] if counts.get(CHURCH_SLUG) else []
-    if not off and not church and not counts.get(COUNCILS_SLUG):
-        return "\n".join(roster)
-    lines = ["Leaders whose talks are all collected:", *roster]
+    lines = ["Leaders whose talks are all collected:", *(line for slug, line in roster.items() if slug not in CALLED),
+             "", "Apostles who died before October 2021 (their General Conference talks from 1971 on, given while in the First Presidency "
+             "or the Twelve; for those who served since 2000, their other talks from 2000 on):", *(roster[slug] for slug in SPEAKERS if slug in CALLED)]
     if n := counts.get(COUNCILS_SLUG):  # one speaker for the two councils together (docs/adr/0002)
         lines += ["", "The First Presidency and the Quorum of the Twelve Apostles together (their proclamations):",
                   f"- {names[COUNCILS_SLUG]} (slug: {COUNCILS_SLUG}): {n} proclamation{'' if n == 1 else 's'}"]
@@ -1250,7 +1257,7 @@ def speaker_list(con: sqlite3.Connection) -> str:
         lines += ["", "Speakers of popular BYU speeches (that speech only):"]
         lines += [f"- {name} (slug: {slug}): {n} speech{'' if n == 1 else 'es'}" for name, slug, n in popular]
     if church:
-        lines += ["", "The Church itself (its unsigned publications: Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me):", *church]
+        lines += ["", "The Church itself (its unsigned publications: Gospel Topics essays, Saints, the General Handbook, Preach My Gospel, the For the Strength of Youth guide, the Bible Dictionary, Topics and Questions and Come, Follow Me):", *church]
     return "\n".join(lines)
 
 
@@ -1258,7 +1265,8 @@ WHATS_NEW_EACH = 10  # items listed per source by whats_new; the rest are counte
 
 
 LIVING = APOSTLES - {s for s, c in CALLINGS.items() if "(died" in c} | {COUNCILS_SLUG}  # living prophets and apostles
-BOOKS = {"Saints", "General Handbook", "Bible Dictionary", "Come, Follow Me", "Teachings of Presidents of the Church", "Jesus the Christ"}  # sources in many parts
+KEPT_CURRENT = {source: contents for contents, (source, _) in CURRENT.items()}  # sources whose current text is kept, by contents page
+BOOKS = {"Saints", *KEPT_CURRENT, "Bible Dictionary", "Topics and Questions", "Come, Follow Me", "Teachings of Presidents of the Church", "Jesus the Christ"}  # sources in many parts
 
 
 def marker_day(marker: Path) -> date | None:
@@ -1333,20 +1341,24 @@ def recent_additions(con: sqlite3.Connection, speaker: str | None, days: int = 3
         # (a magazine issue is collected about two months early); a date of a year alone only counts if collected.
         """SELECT speaker, name, date, source, title, url FROM added WHERE date(at) >= :start AND (:speaker IS NULL OR speaker = :speaker)
            UNION ALL SELECT DISTINCT speaker, name, date, source, title, url FROM passages WHERE length(date) >= 7
-           AND substr(date, 1, 7) >= :since AND date <= :now AND source <> 'General Handbook' AND (:speaker IS NULL OR speaker = :speaker)""",
-        {"start": str(start), "speaker": speaker, "since": since, "now": now},
+           AND substr(date, 1, 7) >= :since AND date <= :now AND source NOT IN (SELECT value FROM json_each(:kept)) AND (:speaker IS NULL OR speaker = :speaker)""",
+        {"start": str(start), "speaker": speaker, "since": since, "now": now, "kept": json.dumps(list(KEPT_CURRENT))},
     ):
         rows.setdefault(url, []).append((0 if slug in LIVING else 1 if level(slug) < 2 else 2, name, when, src, title))
     items = [Item(min(r[0] for r in rs), *rs[0][1:4], rs[-1][4], url) for url, rs in rows.items()]  # the latest title: a Handbook chapter read again shows as updated
     if not items:
         return "\n".join(out + [f"Nothing added in the last {days} days."])
-    # The Handbook is dated by the month a chapter's wording was first seen, so a reread looks new: it's only "collected".
-    handbook = [i for i in items if i.source == "General Handbook"]
-    new = sorted((i for i in items if i.source != "General Handbook" and i.when[:7] >= since), key=lambda i: i.when, reverse=True)
-    older = Counter(i.source for i in items if i.source != "General Handbook" and i.when[:7] < since)
+    # The Handbook and the other books kept current are dated by the month a chapter's wording was first seen, so a reread
+    # looks new: they're only "collected".
+    kept: dict[str, list[Item]] = {}
+    for i in items:
+        if i.source in KEPT_CURRENT:
+            kept.setdefault(i.source, []).append(i)
+    new = sorted((i for i in items if i.source not in KEPT_CURRENT and i.when[:7] >= since), key=lambda i: i.when, reverse=True)
+    older = Counter(i.source for i in items if i.source not in KEPT_CURRENT and i.when[:7] < since)
     groups: dict[str, list[list[Item]]] = {}  # each entry one talk, or the parts of one book
     books: dict[str, list[Item]] = {}
-    rank: dict[str, int] = {"General Handbook": 2}
+    rank: dict[str, int] = dict.fromkeys(KEPT_CURRENT, 2)
     for i in new:
         name = "Living prophets and apostles" if i.rank == 0 else i.source
         rank[name] = min(rank.get(name, 3), i.rank)
@@ -1362,15 +1374,16 @@ def recent_additions(con: sqlite3.Connection, speaker: str | None, days: int = 3
         if any(len(g) > each[k] for k, g in groups.items()):  # a big update (#64): a sample of each, not all of them
             out.append(f"Up to {WHATS_NEW_EACH} of each group are listed ({3 * WHATS_NEW_EACH} for living prophets and apostles), newest first. For more, ask about one speaker or fewer days, "
                        "or use list_talks for a speaker's or a source's full list.")
-    if handbook:
-        changed = sum(i.title.endswith("(updated)") for i in handbook)
-        groups["General Handbook"], each["General Handbook"] = [], 0
-        handbook_line = (f"- General Handbook: its current text was collected, {len(handbook)} chapter{'' if len(handbook) == 1 else 's'}"
-                         f"{f', {changed} of them changed' if changed else ''} · {CHURCH}/study/manual/general-handbook?lang=eng")
+    kept_lines = {}
+    for src, chapters in kept.items():
+        changed = sum(i.title.endswith("(updated)") for i in chapters)
+        groups[src], each[src] = [], 0
+        kept_lines[src] = (f"- {src}: its current text was collected, {len(chapters)} chapter{'' if len(chapters) == 1 else 's'}"
+                           f"{f', {changed} of them changed' if changed else ''} · {CHURCH}/study{KEPT_CURRENT[src]}?lang=eng")
     for group in sorted(groups, key=rank.get):
         out.append(f"\n{group}:")
-        if group == "General Handbook":
-            out.append(handbook_line)
+        if group in kept_lines:
+            out.append(kept_lines[group])
         for entry in groups[group][:each[group]]:
             first, ahead = entry[0], " (dated ahead)" if min(i.when for i in entry) > now else ""
             if len(entry) == 1:
@@ -1545,13 +1558,13 @@ def main():
 
     if speaker:
         name = SPEAKERS[speaker]
-        mcp = MCPServer(name, instructions=f"Searches the General Conference talks, devotionals, magazine articles and BYU speeches of {name}, {CALLINGS[speaker]}. {CITE} {scripture_note}")
+        mcp = MCPServer(name, instructions=f"Searches the {works(speaker)} of {name}, {CALLINGS[speaker]}. {CITE} {scripture_note}")
 
-        @mcp.tool(description=f"Search {name}'s General Conference talks, devotionals, magazine articles and BYU speeches. Returns passages in the speaker's own words, each with title, date and source link. {FILTERS} {CITE}")
+        @mcp.tool(description=f"Search {name}'s {works(speaker)}. Returns passages in the speaker's own words, each with title, date and source link. {FILTERS} {CITE}")
         def search(query: str = "", limit: int = 8, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None, cites: str | None = None) -> str:
             return search_passages(con, query, [speaker], max(1, min(limit, 20)), sources, from_date, to_date, cites)
 
-        @mcp.tool(description=f"List {name}'s talks and speeches, newest first, each with its talk ID for get_talk. Optional from_date and to_date (inclusive; 2026-10 is that month's General Conference) and sources narrow it.")
+        @mcp.tool(description=f"List {name}'s {works(speaker)}, newest first, each with its talk ID for get_talk. Optional from_date and to_date (inclusive; 2026-10 is that month's General Conference) and sources narrow it.")
         def list_talks(from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None) -> str:
             return list_sources(con, speaker, sources, from_date, to_date)
 
@@ -1561,8 +1574,8 @@ def main():
 
     else:
         coverage = (f"talks by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since 2021 (and, from 2000 on, those who served since 2000), and the Relief Society, "
-                    f"Young Women and Primary general presidencies, plus every General Conference talk since {EVERYONE_SINCE} and those "
-                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, the four volumes of Saints, the Church's history, the General Handbook, the Bible Dictionary, the Come, Follow Me manuals for 2024 to 2027, the Teachings of Presidents of the Church books, James E. Talmage's Jesus the Christ, and the proclamations of the First Presidency and the Twelve")
+                    f"Young Women and Primary general presidencies, plus every General Conference talk given by a member of the First Presidency or the Twelve since 1971, every General Conference talk since {EVERYONE_SINCE} and those "
+                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, the four volumes of Saints, the Church's history, the General Handbook, Preach My Gospel, the For the Strength of Youth guide, the Bible Dictionary, the Church's Topics and Questions, the Come, Follow Me manuals for 2024 to 2027, the Teachings of Presidents of the Church books, James E. Talmage's Jesus the Christ, and the proclamations of the First Presidency and the Twelve")
         mcp = MCPServer("The Prophets", instructions=f"{GOSPEL} {ANSWER} It searches {coverage}. {CITE} {scripture_note}")
 
         @mcp.tool(description=f"Use for any gospel question, before answering. Search {coverage}. Results come highest authority first. Optionally limit to speakers: a list of names (\"Dallin H. Oaks\") or slugs; no need to call list_speakers first. {FILTERS} {CITE}")
@@ -1578,7 +1591,7 @@ def main():
                 return 'Give a passage (its Talk ID and ¶ number) or a verse (reference, like "1 Nephi 3:7").'
             return related_passages(con, talk, paragraph, max(1, min(limit, 12)), sources)
 
-        @mcp.tool(description=f"List every speaker with the slug to pass to search and how many talks each has: the leaders whose talks are all collected, with their callings; the First Presidency and the Twelve together, for their proclamations; the other General Conference speakers since {EVERYONE_SINCE}; Presidents of the Church with a Teachings of Presidents of the Church book; James E. Talmage, for Jesus the Christ; speakers of popular BYU speeches; and the Church itself, for its Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me.")
+        @mcp.tool(description=f"List every speaker with the slug to pass to search and how many talks each has: the leaders whose talks are all collected, with their callings; the First Presidency and the Twelve together, for their proclamations; the other General Conference speakers since {EVERYONE_SINCE}; Presidents of the Church with a Teachings of Presidents of the Church book; James E. Talmage, for Jesus the Christ; speakers of popular BYU speeches; and the Church itself, for its Gospel Topics essays, Saints, the General Handbook, Preach My Gospel, the For the Strength of Youth guide, the Bible Dictionary, Topics and Questions and Come, Follow Me.")
         def list_speakers() -> str:
             return speaker_list(con)
 

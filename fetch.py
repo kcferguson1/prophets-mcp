@@ -101,6 +101,21 @@ SPEAKERS = {
     "joseph-b-wirthlin": "Joseph B. Wirthlin",
     "neal-a-maxwell": "Neal A. Maxwell",
     "david-b-haight": "David B. Haight",
+    # Died before 2000: their General Conference talks only, while in the First Presidency or the Twelve (#132).
+    "joseph-fielding-smith": "Joseph Fielding Smith",
+    "harold-b-lee": "Harold B. Lee",
+    "spencer-w-kimball": "Spencer W. Kimball",
+    "ezra-taft-benson": "Ezra Taft Benson",
+    "howard-w-hunter": "Howard W. Hunter",
+    "n-eldon-tanner": "N. Eldon Tanner",
+    "marion-g-romney": "Marion G. Romney",
+    "hugh-b-brown": "Hugh B. Brown",
+    "mark-e-petersen": "Mark E. Petersen",
+    "delbert-l-stapley": "Delbert L. Stapley",
+    "legrand-richards": "LeGrand Richards",
+    "richard-l-evans": "Richard L. Evans",
+    "marvin-j-ashton": "Marvin J. Ashton",
+    "bruce-r-mcconkie": "Bruce R. McConkie",
     # General officers: the Relief Society, Young Women and Primary general presidencies (Church pages, Oct 2026).
     "camille-n-johnson": "Camille N. Johnson",
     "j-anette-dennis": "J. Anette Dennis",
@@ -144,6 +159,20 @@ CALLINGS = {
     "joseph-b-wirthlin": "Quorum of the Twelve Apostles (died 2008)",
     "neal-a-maxwell": "Quorum of the Twelve Apostles (died 2004)",
     "david-b-haight": "Quorum of the Twelve Apostles (died 2004)",
+    "joseph-fielding-smith": "10th President of the Church (died 1972)",
+    "harold-b-lee": "11th President of the Church (died 1973)",
+    "spencer-w-kimball": "12th President of the Church (died 1985)",
+    "ezra-taft-benson": "13th President of the Church (died 1994)",
+    "howard-w-hunter": "14th President of the Church (died 1995)",
+    "n-eldon-tanner": "First Counselor in the First Presidency (died 1982)",
+    "marion-g-romney": "President of the Quorum of the Twelve Apostles (died 1988)",
+    "hugh-b-brown": "Quorum of the Twelve Apostles (died 1975)",
+    "mark-e-petersen": "Quorum of the Twelve Apostles (died 1984)",
+    "delbert-l-stapley": "Quorum of the Twelve Apostles (died 1978)",
+    "legrand-richards": "Quorum of the Twelve Apostles (died 1983)",
+    "richard-l-evans": "Quorum of the Twelve Apostles (died 1971)",
+    "marvin-j-ashton": "Quorum of the Twelve Apostles (died 1994)",
+    "bruce-r-mcconkie": "Quorum of the Twelve Apostles (died 1985)",
     "camille-n-johnson": "Relief Society General President",
     "j-anette-dennis": "First Counselor in the Relief Society General Presidency",
     "kristin-m-yee": "Second Counselor in the Relief Society General Presidency",
@@ -158,11 +187,26 @@ CALLINGS = {
 # Roster speakers collected only from a date on (#55); everyone else on the roster, every talk. Callings and death years
 # from the Church Newsroom (Dec 2026).
 SPEAKERS_FROM = {slug: "2000-01" for slug in ("gordon-b-hinckley", "thomas-s-monson", "james-e-faust", "boyd-k-packer", "l-tom-perry", "richard-g-scott", "robert-d-hales", "joseph-b-wirthlin", "neal-a-maxwell", "david-b-haight")}
+# Apostles who died before October 2021, with the month each joined the Twelve or the First Presidency: their General
+# Conference talks from then on (the Church's archive starts in 1971), checked against the calling on each talk's page (#132).
+CALLED = {
+    "joseph-fielding-smith": "1910-04", "harold-b-lee": "1941-04", "spencer-w-kimball": "1943-10", "ezra-taft-benson": "1943-10",
+    "mark-e-petersen": "1944-04", "delbert-l-stapley": "1950-10", "marion-g-romney": "1951-10", "legrand-richards": "1952-04",
+    "richard-l-evans": "1953-10", "hugh-b-brown": "1958-04", "howard-w-hunter": "1959-10", "gordon-b-hinckley": "1961-10",
+    "n-eldon-tanner": "1962-10", "thomas-s-monson": "1963-10", "boyd-k-packer": "1970-04", "marvin-j-ashton": "1971-12",
+    "bruce-r-mcconkie": "1972-10", "l-tom-perry": "1974-04", "david-b-haight": "1976-01", "james-e-faust": "1978-10",
+    "neal-a-maxwell": "1981-07", "joseph-b-wirthlin": "1986-10", "richard-g-scott": "1988-10", "robert-d-hales": "1994-04",
+}
+CONFERENCE_ONLY = frozenset(CALLED) - set(SPEAKERS_FROM)  # died before 2000: no magazine article, broadcast or BYU speech
 
 
-def in_range(slug: str, date: str) -> bool:
-    """Whether a talk on this date is one we collect for this speaker."""
-    return date >= SPEAKERS_FROM.get(slug, "")
+def in_range(slug: str, date: str, source: str) -> bool:
+    """Whether a talk from this source on this date is one we collect for this speaker."""
+    if source == "General Conference":
+        return date >= CALLED.get(slug, "")
+    if source == "Teachings of Presidents of the Church":
+        return True  # credited to its president for that book alone, whatever else of his is collected
+    return slug not in CONFERENCE_ONLY and date >= SPEAKERS_FROM.get(slug, "")
 
 
 # The First Presidency and the Quorum of the Twelve, living or died since 2021: the first level of authority in search results.
@@ -650,7 +694,7 @@ def conference(slug: str, done: set[str]):
     # Links end in ?lang=eng since the Dec 2026 redesign; the old pattern, wanting a quote there, found nothing (#55).
     for path in sorted(set(re.findall(r'href="/study/general-conference/(\d{4}/\d{2}/[^"?]+)[?"]', listing))):
         url = f"{CHURCH}/study/general-conference/{path}?lang=eng"
-        if url in done or not in_range(slug, path[:7].replace("/", "-")):
+        if url in done or not in_range(slug, path[:7].replace("/", "-"), "General Conference"):
             continue
         data = page(f"/general-conference/{path}")
         title = (data or {}).get("meta", {}).get("title", "")
@@ -758,9 +802,24 @@ def recent(uri: str) -> bool:
     return bool(when) and f"{when[1]}/{when[2]}" >= time.strftime("%Y/%m", time.localtime(time.time() - 62 * 86400))
 
 
+class Strikes:
+    """Failed pages in a row: one is logged and left for the next update while the rest go on; five in a row mean the
+    site is down, and stop the source for the next update to resume."""
+    def __init__(self):
+        self.row = 0
+
+    def failed(self, uri: str, error: Exception) -> None:
+        print(f"  ! couldn't read {uri} ({error}); the next update tries it again", file=sys.stderr)
+        self.row += 1
+        if self.row == 5:
+            raise RuntimeError("stopped after 5 failed pages in a row; the next update goes on from here") from error
+
+
 def conference_tocs(seen: set[str]):
     """Every General Conference table of contents, the official list of who spoke; catches talks a speaker page misses.
-    From EVERYONE_FROM on, every speaker's talk is saved. Yields (uri to mark seen, record or None)."""
+    From EVERYONE_FROM on, every speaker's talk is saved. A table with a talk that failed is read again next update.
+    Yields (uri to mark seen, record or None)."""
+    strikes = Strikes()
     for year in range(1971, int(time.strftime("%Y")) + 1):
         for month in ("04", "10"):
             toc = f"/general-conference/{year}/{month}"
@@ -768,14 +827,27 @@ def conference_tocs(seen: set[str]):
             key = f"{toc}?everyone" if everyone else toc  # its own key, so tables read for the roster alone get read again
             if key in seen:
                 continue
-            data = page(toc, listing=True)
+            try:
+                data = page(toc, listing=True)
+            except OSError as e:
+                strikes.failed(toc, e)
+                continue
             if not data:
                 continue  # a conference not held yet
+            complete = True
             for uri, inner in re.findall(r'<a href="/study(/general-conference/\d{4}/\d{2}/[^"?#]+)[^>]*>(.*?)</a>', data["content"]["body"], re.S):
                 byline = text_of(" ".join(BYLINE.findall(inner)))
                 if uri not in seen and (everyone or any(name in byline for name in SPEAKERS.values())):
-                    yield uri, record(uri, "General Conference", everyone=everyone)
-            yield key, None
+                    try:
+                        hit = record(uri, "General Conference", everyone=everyone)
+                    except OSError as e:
+                        strikes.failed(uri, e)
+                        complete = False
+                        continue
+                    strikes.row = 0
+                    yield uri, hit
+            if complete:
+                yield key, None
 
 
 def broadcasts(seen: set[str]):
@@ -1057,7 +1129,51 @@ def bible_dictionary(seen: set[str]):
                     BIBLE_DICTIONARY_DATE, f"{CHURCH}/study{uri}?lang=eng", talk)
 
 
+TOPICS = "/manual/gospel-topics"  # Topics and Questions (#132)
+TOPICS_YEAR = re.compile(r"<cite>Topics and Questions</cite>\s*\((\d{4})\)")  # its citation line: "“Zion,” Topics and Questions (2023)"
+
+
+def topics(seen: set[str]):
+    """Topics and Questions: its topic pages and its pages on seeking answers and helping others with their questions,
+    credited to the Church, a study aid like the Bible Dictionary, dated by the year its citation line gives; read once.
+    Not its study guides, nor a page that only points elsewhere, as to a Gospel Topics essay already held.
+    Yields (uri to mark seen, record or None)."""
+    listing = get(f"{CHURCH}/study{TOPICS}?lang=eng")
+    main = re.search(r"<main\b.*</main>", listing, re.S)
+    pages = [u for u in dict.fromkeys(re.findall(rf'href="/study({re.escape(TOPICS)}/[^"?#]+)', main[0] if main else ""))
+             if not u.endswith("-study-guide")]
+    if not pages:  # the layout changed: stop loudly rather than find nothing
+        raise ValueError(f"no pages on {TOPICS}")
+    strikes = Strikes()
+    for uri in pages:
+        if uri in seen:
+            continue
+        try:
+            data = page(uri)
+        except OSError as e:
+            strikes.failed(uri, e)
+            continue
+        strikes.row = 0
+        year = data and TOPICS_YEAR.search(data["content"]["body"])
+        if not year:  # gone, or no year to date it by: never guessed, so tried again next update
+            continue
+        talk = read_talk(citation_lines(data["content"]["body"])[0])
+        if all(t.startswith("See ") for _, t in talk.paras):
+            yield uri, None
+            continue
+        yield uri, ([CHURCH_SLUG], CHURCH_NAME, "Topics and Questions", f"Topics and Questions, {data['meta']['title']}", year[1],
+                    f"{CHURCH}/study{uri}?lang=eng", talk)
+
+
 HANDBOOK = "/manual/general-handbook"
+PREACH_MY_GOSPEL = "/manual/preach-my-gospel-2023"
+STRENGTH_OF_YOUTH = "/manual/for-the-strength-of-youth"
+# Books that change, so their current text is kept chapter by chapter (#55, #132): contents page -> (source, a page left out).
+CURRENT = {
+    HANDBOOK: ("General Handbook", "summary-of-recent-updates"),  # a list of changes, not the handbook
+    PREACH_MY_GOSPEL: ("Preach My Gospel", None),
+    STRENGTH_OF_YOUTH: ("For the Strength of Youth guide", "14-index"),  # a list of topic words, not the guide
+}
 RESCAN = "rescan:apostles-2000"  # a marker in seen: the listings below have been read again for the apostles back to 2000
 LISTING = re.compile(r"/(general-conference|ensign|new-era|liahona|ftsoy|broadcasts/[^/]+)/(\d{4})(?:[/?]|$)")
 
@@ -1075,6 +1191,23 @@ def rescan_listings(con) -> None:
     print(f"  reading {len(old):,} listings again for the apostles back to 2000 (once)")
 
 
+RESCAN_1971 = "rescan:apostles-1971"  # a marker in seen: the conference tables before EVERYONE_FROM were forgotten for #132
+
+
+def rescan_conferences(con) -> None:
+    """Once: forget the conference tables and talks before EVERYONE_FROM, read before every apostle's conference talks
+    from 1971 on were collected (#132), so the next run reads them for those names. Saved talks are skipped as done;
+    a run cut short leaves the rest unread, so the next one reads them."""
+    if con.execute("SELECT 1 FROM seen WHERE uri = ?", (RESCAN_1971,)).fetchone():
+        return
+    old = [(u,) for (u,) in con.execute("SELECT uri FROM seen")
+           if (m := re.fullmatch(r"/general-conference/(\d{4})/(\d{2})(?:/[^?]+)?", u)) and f"{m[1]}-{m[2]}" < EVERYONE_FROM]
+    with con:
+        con.executemany("DELETE FROM seen WHERE uri = ?", old)
+        con.execute("INSERT INTO seen VALUES (?)", (RESCAN_1971,))
+    print(f"  reading {len(old):,} conference tables and talks again for the apostles back to 1971 (once)")
+
+
 RECOPYRIGHT = "reread:copyright-lines"  # a marker in seen: talks saved with copyright lines were marked for re-reading
 
 
@@ -1090,14 +1223,14 @@ def reread_copyright_lines(con) -> None:
     print(f"  reading {len(urls):,} talks again without their copyright lines (once)")
 
 
-def handbook_chapters() -> list[str]:
-    """The General Handbook's chapter uris, from its contents page, read on every full run because it changes (#55)."""
-    index = get(f"{CHURCH}/study{HANDBOOK}?lang=eng")
+def handbook_chapters(contents: str = HANDBOOK) -> list[str]:
+    """A CURRENT book's chapter uris, from its contents page, read on every full run because it changes (#55)."""
+    index = get(f"{CHURCH}/study{contents}?lang=eng")
     main = re.search(r"<main\b.*</main>", index, re.S)
-    links = dict.fromkeys(re.findall(rf'href="/study({re.escape(HANDBOOK)}/[^"?#]+)', main[0] if main else ""))
-    chapters = [u for u in links if not u.endswith("/summary-of-recent-updates")]  # a list of changes, not the handbook
+    links = dict.fromkeys(re.findall(rf'href="/study({re.escape(contents)}/[^"?#]+)', main[0] if main else ""))
+    chapters = [u for u in links if u.rsplit("/", 1)[1] != CURRENT[contents][1]]
     if not chapters:  # the layout changed: stop loudly, keeping the saved chapters
-        raise ValueError(f"no chapters on {HANDBOOK}")
+        raise ValueError(f"no chapters on {contents}")
     return chapters
 
 
@@ -1109,35 +1242,36 @@ def drop_talk(con, url: str) -> None:
         con.execute(f"DELETE FROM {table} WHERE url = ?", (url,))
 
 
-def update_handbook(con) -> int:
-    """Save new chapters and replace any whose wording changed, dated by the month this version was first seen; an
+def update_handbook(con, contents: str = HANDBOOK) -> int:
+    """For the General Handbook or another CURRENT book: save new chapters and replace any whose wording changed, dated by the month this version was first seen; an
     empty reading (a layout change) never replaces a saved chapter. A saved chapter no longer on the contents page
     (dropped, or moved to a new address) is removed, so retired policy isn't searched as current (#70). Returns how
     many were new or changed."""
-    chapters = handbook_chapters()
+    source = CURRENT[contents][0]
+    chapters = handbook_chapters(contents)
     changed = 0
     for uri in chapters:
         data = page(uri)
         if not data:
             continue
         body, _ = citation_lines(data["content"]["body"])
-        title, talk = f"General Handbook, {data['meta']['title']}", read_talk(body)
+        title, talk = f"{source}, {data['meta']['title']}", read_talk(body)
         url = f"{CHURCH}/study{uri}?lang=eng"
         old = [t for (t,) in con.execute("SELECT text FROM passages WHERE url = ? ORDER BY rowid", (url,))]
         if not talk.paras or old == [t for _, t in talk.paras]:
             continue
         with con:  # old wording out and new in together, so search sees one or the other
             drop_talk(con, url)
-            save(con, CHURCH_SLUG, "General Handbook", title, time.strftime("%Y-%m"), url, talk, CHURCH_NAME)
+            save(con, CHURCH_SLUG, source, title, time.strftime("%Y-%m"), url, talk, CHURCH_NAME)
             if old:  # whats_new shows it as an update, not a new chapter
                 con.execute("UPDATE added SET title = title || ' (updated)' WHERE rowid = last_insert_rowid()")
         changed += 1
     listed = {f"{CHURCH}/study{uri}?lang=eng" for uri in chapters}
-    gone = con.execute("SELECT DISTINCT url, title FROM passages WHERE source = 'General Handbook'").fetchall()
+    gone = con.execute("SELECT DISTINCT url, title FROM passages WHERE source = ?", (source,)).fetchall()
     for url, title in [(u, t) for u, t in gone if u not in listed]:
         with con:
             drop_talk(con, url)
-        print(f"  removed {title}: no longer in the handbook")
+        print(f"  removed {title}: no longer in {source}")
     return changed
 
 
@@ -1353,7 +1487,7 @@ def save_record(con, hit):
     """Save a record() result under each of our speakers on it, skipping magazine reprints of their conference talks."""
     slugs, shown, src, title, date, url, talk = hit
     for slug in slugs:
-        if in_range(slug, date) and not reprint(con, slug, src, title, date):  # in_range: a roster start date (#55)
+        if in_range(slug, date, src) and not reprint(con, slug, src, title, date):  # in_range: a roster start date (#55)
             save(con, slug, src, title, date, url, talk, shown)
 
 
@@ -1529,10 +1663,10 @@ def main():
         print(f"  {chapters} new chapters")
     for slug in slugs:
         print(SPEAKERS[slug])
-        for source in (conference, byu):
+        for source in (conference,) if slug in CONFERENCE_ONLY else (conference, byu):
             try:
                 for hit in source(slug, done):
-                    if in_range(slug, hit[2]):
+                    if in_range(slug, hit[2], hit[0]):
                         save(con, slug, *hit)
                     else:  # a speech before this speaker's start: remembered, so it isn't fetched every week
                         con.execute("INSERT OR IGNORE INTO seen VALUES (?)", (hit[3],))
@@ -1547,13 +1681,15 @@ def main():
     if full:
         rescan_listings(con)
         reread_copyright_lines(con)  # the re-read itself runs near the end of this run
-        failed |= listed(con, (conference_tocs, broadcasts, magazines, essays, saints, bible_dictionary, come_follow_me, teachings, jesus_the_christ, proclamations))
-        print("General Handbook")
-        try:
-            print(f"  {update_handbook(con)} chapters new or changed")
-        except Exception as e:  # network or page-layout error; the saved chapters stay as they are
-            print(f"  ! General Handbook stopped: {e}", file=sys.stderr)
-            failed = True
+        rescan_conferences(con)
+        failed |= listed(con, (conference_tocs, broadcasts, magazines, essays, topics, saints, bible_dictionary, come_follow_me, teachings, jesus_the_christ, proclamations))
+        for contents, (source, _) in CURRENT.items():
+            print(source)
+            try:
+                print(f"  {update_handbook(con, contents)} chapters new or changed")
+            except Exception as e:  # network or page-layout error; the saved chapters stay as they are
+                print(f"  ! {source} stopped: {e}", file=sys.stderr)
+                failed = True
         # After the conference tables, so a speaker first heard at this conference gets their BYU speeches this run.
         print("BYU Speeches by conference speakers")
         done = {url for (url,) in con.execute("SELECT DISTINCT url FROM passages")}

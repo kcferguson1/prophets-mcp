@@ -817,6 +817,9 @@ STUDY_MAX = 5  # verses one study result covers (#116); more get a count per ver
 STUDY_PASSAGES = 4  # passages in full (#108: three or four)
 COUNTS_FROM = 5  # citing talks before counts by decade and most-quoted phrases appear (#116)
 QUOTED_RUN = 4  # words in a row taken from a verse that count as quoting it; fewer are often chance ("the Lord hath")
+ECHO_WORDS = 3  # distinctive words of a verse a passage must share to quote it; fewer ("the beginning and the end") echo a phrase
+REPRINT_YEARS = 3  # a talk printed again (a BYU speech in the Ensign, a conference talk in the New Era) comes out within this
+ARCHAIC = {"ye", "thee", "thou", "thy", "thine", "unto", "hath", "doth", "yea"}  # scripture's filler words, beside FILLER
 OWN_WORDS = 25  # words besides the verse's that make a passage the speaker's own teaching, not the verse quoted back (#108)
 
 
@@ -847,6 +850,12 @@ def clauses(text: str) -> list[tuple[int, int, str]]:
     return [(a, b, p.strip(" ,;:.?!¶")) for a, b, p in cut]  # ¶: the Bible's paragraph mark, not a word
 
 
+def verse_phrase(text: str, at: range) -> str:
+    """A verse's own words at plain-word positions, as the verse writes them."""
+    tokens = [(i, tok) for i, tok in enumerate(text.split()) for _ in plain_words(tok).split()]  # one per plain word
+    return " ".join(dict(tokens[at.start:at.stop]).values()).strip(" ,;:.?!¶")  # a token split in two ("well-being") once
+
+
 QUOTATION = re.compile(r'[“"][^“”"]*[”"]')
 
 
@@ -854,16 +863,16 @@ def quoted(verses: list[list[str]], words: list[str]) -> list[tuple[int, range, 
     """Each run of at least QUOTED_RUN words a paragraph takes from a verse: (which verse, its word positions, the paragraph's)."""
     runs = []
     for i, verse in enumerate(verses):
-        blocks = [b for b in difflib.SequenceMatcher(None, verse, words, autojunk=False).get_matching_blocks() if b.size]
-        kept = [b.size >= QUOTED_RUN for b in blocks]
-        # A shorter match a word or two from a kept one is the same quote with an edit: "his image in [our] countenances"
-        for order in (range(1, len(blocks)), range(len(blocks) - 2, -1, -1)):
-            for j in order:
-                k = j - 1 if order.step == 1 else j + 1
-                a, b = sorted((blocks[j], blocks[k]))
-                if kept[k] and not kept[j] and b.a - a.a - a.size <= 2 and b.b - a.b - a.size <= 2:
-                    kept[j] = True
-        runs += [(i, range(b.a, b.a + b.size), range(b.b, b.b + b.size)) for b, keep in zip(blocks, kept) if keep]
+        spans: list[list] = []  # [verse start, end, paragraph start, end, has a run of QUOTED_RUN]
+        for b in difflib.SequenceMatcher(None, verse, words, autojunk=False).get_matching_blocks():
+            # Matches a word or two apart in both is one quote with swapped words: "his image in [our] countenances"; an
+            # added word ("in the name of [Jesus] Christ") ends it, being other words than this verse's
+            if spans and b.a - spans[-1][1] == b.b - spans[-1][3] <= 2:
+                spans[-1][1:4:2] = b.a + b.size, b.b + b.size
+                spans[-1][4] |= b.size >= QUOTED_RUN
+            elif b.size:
+                spans.append([b.a, b.a + b.size, b.b, b.b + b.size, b.size >= QUOTED_RUN])
+        runs += [(i, range(a, e), range(pa, pe)) for a, e, pa, pe, long in spans if long]
     # Words two verses of a range share ("by the power of the Holy Ghost") belong to the verse quoted at more length
     return [r for r in runs if not any(s[0] != r[0] and r[2][0] >= s[2][0] and r[2][-1] <= s[2][-1] and (len(s[2]), -s[0]) > (len(r[2]), -r[0])
                                        for s in runs)]
@@ -880,16 +889,48 @@ def closeness(con: sqlite3.Connection, passages: list[int], verses: list[int]) -
     return {int(pids[i]): float(s) for i, s in zip(p, scores)}
 
 
+def first_printings(con: sqlite3.Connection, urls: set[str]) -> dict[str, str]:
+    """Each talk link mapped to its first printing's: one speaker's talk under the same title within REPRINT_YEARS years
+    is the same talk printed again. Search drops a repeated paragraph by its text, but reprints are lightly edited, so
+    few of their paragraphs match word for word."""
+    rows = con.execute(f"SELECT DISTINCT url, speaker, title, date FROM passages WHERE url IN ({','.join('?' * len(urls))})", list(urls)).fetchall()
+    out: dict[str, str] = {}
+    first: dict[tuple[str, str], tuple[str, str]] = {}
+    for url, speaker, title, date in sorted(rows, key=lambda r: (r[3], r[0])):
+        if url in out:
+            continue  # a joint talk's other speaker
+        was = first.get((speaker, plain_words(title)))
+        if was and was[1][:4].isdigit() and date[:4].isdigit() and int(date[:4]) - int(was[1][:4]) <= REPRINT_YEARS:
+            out[url] = was[0]
+        else:
+            first[speaker, plain_words(title)] = (url, date)
+            out[url] = url
+    return out | {u: u for u in urls if u not in out}  # a link with no stored talk counts as itself
+
+
+def citing_talks(con: sqlite3.Connection, url: str, first: int | None, last: int | None, speaker: str | None) -> dict[int | None, set[str]]:
+    """The talks citing each verse of a chapter (None: the whole chapter), verses first to last or all of them, a talk
+    printed twice once; a one-speaker server's own talks only."""
+    mine, extra = (" AND url IN (SELECT url FROM passages WHERE speaker = ?)", [speaker]) if speaker else ("", [])
+    span, params = (" AND verse BETWEEN ? AND ?", [first, last]) if first is not None else ("", [])
+    rows = con.execute(f"SELECT DISTINCT verse, url FROM citations WHERE chapter = ?{span}{mine}", [url, *params, *extra]).fetchall()
+    printing = first_printings(con, {u for _, u in rows}) if rows else {}
+    found: dict[int | None, set[str]] = {}
+    for verse, u in rows:
+        found.setdefault(verse, set()).add(printing[u])
+    return found
+
+
 def chosen_passages(taught: list[dict], thin: bool) -> list[dict]:
     """Up to STUDY_PASSAGES citing passages: those with the speaker's own words first, one per speaker and decade, then
-    one per speaker, and only then one that just quotes the verse or cites it in a footnote; a thinly cited verse may
-    repeat a speaker. One per talk always."""
+    one per speaker, and only then one that just quotes the verse, echoes a phrase of it or cites it in a footnote; a
+    thinly cited verse may repeat a speaker. One per talk always, a reprint being the same talk."""
     picked: list[dict] = []
-    for worst, new_decade, new_speaker in ((1, True, True), (1, False, True), (3, False, True), (3, False, not thin)):
+    for worst, new_decade, new_speaker in ((1, True, True), (1, False, True), (4, False, True), (4, False, not thin)):
         for t in taught:
             if len(picked) == STUDY_PASSAGES:
                 return picked
-            if (t["kind"] > worst or any(p["row"][6] == t["row"][6] for p in picked)
+            if (t["kind"] > worst or any(p["talk"] == t["talk"] for p in picked)
                     or (new_speaker and any(p["row"][1] == t["row"][1] for p in picked))
                     or (new_decade and any(p["decade"] == t["decade"] for p in picked))):
                 continue
@@ -901,6 +942,7 @@ USES = (
     "quotes {what}, with the speaker's own words around it.",
     "names {what} in its text without quoting {it}.",
     "only quotes {what}, with few words of its own; any comment would follow in ¶{next} (get_talk).",
+    "echoes a phrase of {it} (“{phrase}”) without quoting {it} at length.",
     "cites {what} only in a footnote, without quoting {it}.",
 )
 
@@ -923,11 +965,9 @@ def taught_from(con: sqlite3.Connection, book: str, chapter: int, asked: list, s
         + (" AND speaker = ?" if speaker else "") + " ORDER BY rowid", [*ids, *([speaker] if speaker else [])]).fetchall() if ids else []
     rows = list({(r[6], numbers[r[0]]): r for r in reversed(rows) if (r[6], numbers[r[0]]) in found}.values())[::-1]  # a joint talk once
     if not rows:
-        mine, extra = (" AND url IN (SELECT url FROM passages WHERE speaker = ?)", [speaker]) if speaker else ("", [])
-        counts = con.execute(f"SELECT verse, COUNT(DISTINCT url) FROM citations WHERE chapter = ?{mine} GROUP BY verse ORDER BY 2 DESC, 1",
-                             [asked[0][2], *extra]).fetchall()
-        total = con.execute(f"SELECT COUNT(DISTINCT url) FROM citations WHERE chapter = ?{mine}", [asked[0][2], *extra]).fetchone()[0]
-        top = next(((v, n) for v, n in counts if v is not None), None)
+        cited = citing_talks(con, asked[0][2], None, None, speaker)
+        total = len(set().union(*cited.values()))
+        top = max(((v, len(t)) for v, t in cited.items() if v is not None), key=lambda c: (c[1], -c[0]), default=None)
         line = f"No talk{by} in the collection cites {this}"
         if not total:
             out.append(f"{line}, and none cites {book} {chapter}.")
@@ -939,6 +979,7 @@ def taught_from(con: sqlite3.Connection, book: str, chapter: int, asked: list, s
     texts = [plain_words(t).split() for _, t, _, _ in asked]
     near = closeness(con, [r[0] for r in rows], [r for (r,) in con.execute(
         f"SELECT rowid FROM verses WHERE url = ? AND CAST(verse AS INTEGER) BETWEEN ? AND ?", (asked[0][2], asked[0][0], asked[-1][0]))])
+    printing = first_printings(con, {r[6] for r in rows})
     taught = []
     for row in rows:
         n = numbers[row[0]]
@@ -947,27 +988,45 @@ def taught_from(con: sqlite3.Connection, book: str, chapter: int, asked: list, s
         # The speaker's own words: neither this verse nor anything else in quotation marks (other verses, other speakers)
         own = min(len(words) - len({i for *_, b in runs for i in b}), len(plain_words(QUOTATION.sub(" ", row[8])).split()))
         in_text = any(note is None for _, note in found[row[6], n])
-        kind = (0 if own >= OWN_WORDS else 2) if runs else 1 if in_text and own >= OWN_WORDS else 3
-        taught.append({"row": row, "n": n, "runs": runs, "kind": kind, "decade": row[5][:3], "level": level(row[1]), "near": near.get(row[0], 0), "own": own})
-    talk_list = {t["row"][6]: t for t in sorted(taught, key=lambda t: t["row"][5])}  # each talk once, by its date
-    out.append(f"{len(taught)} passage{'' if len(taught) == 1 else 's'} in {talks(len(talk_list))}{by} cite{'s' if len(talk_list) == 1 and len(taught) == 1 else ''} {shown}.")
+        shared = len({(k, j) for k, va, _ in runs for j in va if texts[k][j] not in FILLER | ARCHAIC})
+        kind = (0 if own >= OWN_WORDS else 2) if shared >= ECHO_WORDS else 1 if in_text and own >= OWN_WORDS else 3 if runs else 4
+        taught.append({"row": row, "n": n, "runs": runs, "kind": kind, "label": 1 if kind == 4 and in_text else kind, "talk": printing[row[6]],
+                       "level": level(row[1]), "near": near.get(row[0], 0), "own": own})
+    talk_list: dict[str, dict] = {}
+    for t in sorted(taught, key=lambda t: t["row"][5]):
+        talk_list.setdefault(t["talk"], t)  # each talk once, at its first printing's date
+    per_printing: dict[str, int] = {}
+    for t in taught:
+        per_printing[t["row"][6]] = per_printing.get(t["row"][6], 0) + 1
+    passages = sum(max(n for u, n in per_printing.items() if printing[u] == talk) for talk in talk_list)  # a reprint's passages once
+    for t in taught:
+        t["decade"] = talk_list[t["talk"]]["row"][5][:3]
+    out.append(f"{passages} passage{'' if passages == 1 else 's'} in {talks(len(talk_list))}{by} cite{'s' if len(talk_list) == 1 and passages == 1 else ''} {shown}.")
+    if not one:  # a range's count per verse (#126 review), each talk once
+        each = {v: len({t["talk"] for t in taught if any(c == v for c, _ in found[t["row"][6], t["n"]])}) for v, *_ in asked}
+        out.append(f"Talks{by} citing each verse: " + " · ".join(f"{v} — {n}" for v, n in each.items() if n))
     if len(talk_list) >= COUNTS_FROM:
         decades: dict[str, int] = {}
         who: dict[str, int] = {}
         for t in talk_list.values():
             if t["decade"]:
                 decades[t["decade"] + "0s"] = decades.get(t["decade"] + "0s", 0) + 1
-            who[named(t["row"][2])] = who.get(named(t["row"][2]), 0) + 1
+            if t["row"][1] != CHURCH_SLUG:  # the Church's lessons and essays count in the totals, but it isn't a speaker
+                who[named(t["row"][2])] = who.get(named(t["row"][2]), 0) + 1
         out.append("Talks by decade: " + " · ".join(f"{d} — {decades[d]}" for d in sorted(decades)))
-        if not speaker:
+        if who and not speaker:
             out.append("Cite it most (talks): " + " · ".join(f"{s} — {n}" for s, n in sorted(who.items(), key=lambda kv: -kv[1])[:5]))
         covered: dict[str, set[tuple[int, int]]] = {}  # talk -> (verse, word) it quotes in any citing paragraph
         for t in taught:
-            covered.setdefault(t["row"][6], set()).update((k, j) for k, va, _ in t["runs"] for j in va)
+            covered.setdefault(t["talk"], set()).update((k, j) for k, va, _ in t["runs"] for j in va)
         phrases = []
         for i, (v, text, _, _) in enumerate(asked):
-            for a, b, phrase in clauses(text):  # a talk counts for a phrase when it quotes 60% of its words: talks often quote part of one
-                n = sum(len(got & {(i, j) for j in range(a, b)}) >= 0.6 * (b - a) for got in covered.values())
+            for a, b, phrase in clauses(text):
+                # A talk counts when it quotes every distinctive word of the phrase and 60% of all its words: "the natural man
+                # is an enemy to God" is "For the natural man…", but "in the name of" alone isn't "in the name of Christ"
+                key = {(i, j) for j in range(a, b) if texts[i][j] in FILLER | ARCHAIC}
+                n = sum(len(got & {(i, j) for j in range(a, b)}) >= 0.6 * (b - a) and {(i, j) for j in range(a, b)} - key <= got
+                        for got in covered.values())
                 if n >= 2:
                     phrases.append((n, phrase, v))
         phrases.sort(key=lambda p: -p[0])
@@ -983,12 +1042,16 @@ def taught_from(con: sqlite3.Connection, book: str, chapter: int, asked: list, s
     for i, t in enumerate(picked, 1):
         verses = sorted({asked[k][0] for k, *_ in t["runs"]} or {v for v, _ in found[t["row"][6], t["n"]] if v is not None})
         what = "the verse" if one else f"v. {verse_runs(verses)}" if verses else "these verses"
-        use = "How it uses " + ("the verse: " if one else "them: ") + USES[t["kind"]].format(what=what, it="it" if one else "them", next=t["n"] + 1)
+        echo = max(t["runs"], key=lambda r: len(r[1]), default=None)
+        while echo and len(echo[1]) > 1 and texts[echo[0]][echo[1][-1]] in FILLER | ARCHAIC:  # "the beginning and the end, the": a chance "the"
+            echo = (echo[0], echo[1][:-1])
+        use = "How it uses " + ("the verse: " if one else "them: ") + USES[t["label"]].format(
+            what=what, it="it" if one else "them", next=t["n"] + 1, phrase=echo and verse_phrase(asked[echo[0]][1], echo[1]))
         entries.append(passage_entry(i, t["row"], t["n"], notes, cites_line(book, chapter, found[t["row"][6], t["n"]]) + "\n" + use))
     spread = "" if speaker else ", one per speaker" + (" and decade where the talks allow" if len(talk_list) >= COUNTS_FROM else "")
     out.append(f"\n### {len(picked)} of the passages in full\nChosen for the speaker's own words about {this}{spread}; oldest first.\n\n" + "\n\n---\n\n".join(entries))
     if len(taught) > len(picked):
-        out.append(f'\nFor all {len(taught)} citing passages, call search with cites="{shown}" (query can be empty; add words to narrow).')
+        out.append(f'\nFor every citing passage, call search with cites="{shown}" (query can be empty; add words to narrow).')
     return "\n".join(out) + "\n\nQuote passages exactly, as long as each needs, each with its Credit line under it as is."
 
 
@@ -1033,9 +1096,8 @@ def light_study(con: sqlite3.Connection, book: str, chapter: int, asked: list, n
     if progress := citation_progress(con):
         out.append(progress + ".")
     else:
-        mine, extra = (" AND url IN (SELECT url FROM passages WHERE speaker = ?)", [speaker]) if speaker else ("", [])
-        where, params = ("chapter = ? AND verse BETWEEN ? AND ?", [asked[0][2], asked[0][0], asked[-1][0]]) if named else ("chapter = ?", [asked[0][2]])
-        n = con.execute(f"SELECT COUNT(DISTINCT url) FROM citations WHERE {where}{mine}", [*params, *extra]).fetchone()[0]
+        cited = citing_talks(con, asked[0][2], *((asked[0][0], asked[-1][0]) if named else (None, None)), speaker)
+        n = len(set().union(*cited.values()))
         out.append(f"Cited by {talks(n)}{by}." if n else f"No talk{by} cites it.")
     out[-1] += f" Ask for {shown} alone for its " + ("full study: who taught from it, with passages." if named and len(asked) <= STUDY_MAX else "citation count per verse.")
     return "\n".join(out)
@@ -1082,18 +1144,14 @@ def citation_counts(con: sqlite3.Connection, book: str, chapter: int, asked: lis
     cite it as a chapter; a one-speaker server counts only that speaker's talks."""
     if progress := citation_progress(con):
         return progress + "."
-    mine, extra = (" AND url IN (SELECT url FROM passages WHERE speaker = ?)", [speaker]) if speaker else ("", [])
-    url = asked[0][2]
-    counts = dict(con.execute(
-        f"SELECT verse, COUNT(DISTINCT url) FROM citations WHERE chapter = ? AND verse BETWEEN ? AND ?{mine} GROUP BY verse",
-        [url, asked[0][0], asked[-1][0], *extra],
-    ))
+    cited = citing_talks(con, asked[0][2], None, None, speaker)
+    counts = {v: len(t) for v, t in cited.items() if v is not None and asked[0][0] <= v <= asked[-1][0]}
     by = f" by {SPEAKERS[speaker]}" if speaker else ""
     lines = [f"Talks{by} citing each verse: " + " · ".join(f"{v} — {counts[v]}" for v, *_ in asked if v in counts)] if counts else []
     if len(counts) > 3:
         lines.append("Most taught: " + " · ".join(f"{book} {chapter}:{v} ({talks(n)})" for v, n in sorted(counts.items(), key=lambda kv: -kv[1])[:3]))
     if reference is None:
-        whole = con.execute(f"SELECT COUNT(DISTINCT url) FROM citations WHERE chapter = ? AND verse IS NULL{mine}", [url, *extra]).fetchone()[0]
+        whole = len(cited.get(None, ()))
         if whole:
             lines.append(f"{book} {chapter} is {'also ' if counts else ''}cited as a whole chapter by {talks(whole)}{by}.")
     if not lines:

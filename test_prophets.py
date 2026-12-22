@@ -812,41 +812,49 @@ st.execute("INSERT INTO verse_links VALUES (?, 14, 'a', 'cross-ref', ?, 25, 1)",
 own = " Every one of us must answer this question for ourselves, honestly and often, as we kneel in prayer and look at the way we treat the people closest to us each day."
 for slug, name, date, text, note in [
     ("david-a-bednar", "David A. Bednar", "1985-04", "Alma asked the members of the church in Zarahemla a searching question in Alma 5:14." + own, None),
-    ("dallin-h-oaks", "Dallin H. Oaks", "1995-04", "Alma asked, “Have ye spiritually been born of God?”" + own, None),
+    ("dallin-h-oaks", "Dallin H. Oaks", "1998-04", "Alma asked, “Have ye spiritually been born of God?”" + own, None),
+    ("dallin-h-oaks", "Dallin H. Oaks", "2000-01", "Alma asked, “Have ye spiritually been born of God?”" + own, None),  # the same talk in the Ensign
+    # Shares only five words: an echo, below every passage that quotes or teaches it, though its decade is new
+    ("gordon-b-hinckley", "Gordon B. Hinckley", "1975-04", "My brethren of the church, have we" + own[:-1] + "?", 1),  # 6 words, 2 distinctive
+    ("church", "The Church of Jesus Christ of Latter-day Saints", "2024-02", "Alma speaks to “my brethren of the church.”", 1),
+    ("church", "The Church of Jesus Christ of Latter-day Saints", "2024-03", "Alma speaks to “my brethren of the whole church.”", 1),  # an added word
     ("henry-b-eyring", "Henry B. Eyring", "2005-04", "“" + born + "”", 1),
     ("dallin-h-oaks", "Dallin H. Oaks", "2010-04", "Alma's words ring out: “have ye spiritually been born of God?”" + own, 2),
     ("jeffrey-r-holland", "Jeffrey R. Holland", "2015-04", "Can we say we have “received his image in [our] countenances”?" + own, 3),
     ("church", "The Church of Jesus Christ of Latter-day Saints", "2024-01", "Ponder the questions Alma asks the people. How would you answer them?", 1),
 ]:
-    link = f"https://x/{slug}/{date}"
-    st.executemany("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", [(f"Talk {date}", text, slug, name, "General Conference", date, link, "p1"),
-                                                                     (f"Talk {date}", "The next paragraph, where the speaker goes on.", slug, name, "General Conference", date, link, "p2")])
+    link, title = f"https://x/{slug}/{date}", "Talk 1998-04" if date == "2000-01" else f"Talk {date}"
+    st.executemany("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", [(title, text, slug, name, "General Conference", date, link, "p1"),
+                                                                     (title, "The next paragraph, where the speaker goes on.", slug, name, "General Conference", date, link, "p2")])
     st.execute("INSERT INTO citations VALUES (?, 1, ?, 14, ?)", (link, alma5, note))
 studied = lookup_verses(st, "Alma 5:14")
 assert f"### Church-made links (the verse's footnotes)\n- 14a “born”: [Mosiah 27:25]({mosiah27}&id=p25#p25); TG Born of God.\n" in studied, studied
-assert "\n6 passages in 6 talks cite Alma 5:14.\nTalks by decade: 1980s — 1 · 1990s — 1 · 2000s — 1 · 2010s — 2 · 2020s — 1\n" in studied, studied
-assert "Cite it most (talks): Dallin H. Oaks — 2 · " in studied, studied
-assert ("Phrases of the verse quoted most (talks quoting each, counted from their text): “have ye spiritually been born of God” — 3 · "
-        "“Have ye received his image in your countenances” — 2\n") in studied, studied  # the verse's own words; one-talk phrases left out
+# A talk printed twice (same speaker and title within a few years) is one talk, of its first printing's decade (#126 review)
+assert "\n9 passages in 9 talks cite Alma 5:14.\nTalks by decade: 1970s — 1 · 1980s — 1 · 1990s — 1 · 2000s — 1 · 2010s — 2 · 2020s — 3\n" in studied, studied
+assert "Cite it most (talks): Dallin H. Oaks — 2 · " in studied and "Latter-day Saints —" not in studied, studied  # the Church's lessons aren't a speaker
+# A short phrase needs all its distinctive words, and an added word ("whole") breaks a quote, where a swapped one ("[our]") doesn't
+assert ("Phrases of the verse quoted most (talks quoting each, counted from their text): “my brethren of the church” — 3 · "
+        "“have ye spiritually been born of God” — 3 · “Have ye received his image in your countenances” — 2\n") in studied, studied
 # Own words first, one per speaker and decade (Oaks once); then the verse quoted back, marked; the footnote-only lesson not at all
 assert re.findall(r"^## \d\. (.+?), ", studied, re.M) == ["David A. Bednar", "Dallin H. Oaks", "Henry B. Eyring", "Jeffrey R. Holland (died 2025)"], studied
-assert "Talk 1995-04" in studied and "Talk 2010-04" not in studied
+assert studied.count("Talk 1998-04") == 2 and "2000-01" not in studied and "Talk 2010-04" not in studied, studied  # 2: heading, credit
 assert "How it uses the verse: names the verse in its text without quoting it." in studied
 assert "How it uses the verse: quotes the verse, with the speaker's own words around it." in studied
 assert "How it uses the verse: only quotes the verse, with few words of its own; any comment would follow in ¶2 (get_talk)." in studied
-assert 'For all 6 citing passages, call search with cites="Alma 5:14"' in studied and "Credit: — **Henry B. Eyring**, *Talk 2005-04*" in studied
+assert 'For every citing passage, call search with cites="Alma 5:14"' in studied and "Credit: — **Henry B. Eyring**, *Talk 2005-04*" in studied
 assert "Mostly" not in studied and "Meanings aren't ready yet" in studied  # no meanings: related verses say so, the rest still shows
 assert "Dallin H. Oaks — 2" not in lookup_verses(st, "Alma 5:14", speaker="dallin-h-oaks")  # one speaker's server: their talks only
 oaks_only = lookup_verses(st, "Alma 5:14", speaker="dallin-h-oaks")
+assert "How it uses the verse: echoes a phrase of it (“my brethren of the church”) without quoting it at length." in lookup_verses(st, "Alma 5:14", speaker="gordon-b-hinckley")
 assert "2 passages in 2 talks by Dallin H. Oaks cite Alma 5:14." in oaks_only and "### 2 of the passages in full\nChosen for the speaker's own words about this verse; oldest first." in oaks_only, oaks_only
 light = server.lookup_references(st, "Alma 5:14; Mosiah 27:25")  # light: links by name only, one count line, nothing else
 assert light.split("\n\n---\n\n")[0].endswith(f"\n\n14 {born}\n\nChurch-made links:\n- 14a “born”: Mosiah 27:25; TG Born of God.\n"
-                                                "Cited by 6 talks. Ask for Alma 5:14 alone for its full study: who taught from it, with passages."), light
+                                                "Cited by 9 talks. Ask for Alma 5:14 alone for its full study: who taught from it, with passages."), light
 
 # A whole chapter: a count per verse, as before, and its most-taught verses (#116)
 st.executemany("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", [(f"Alma 5:{v}", "x", "Book of Mormon", "Alma", 5, v, alma5, f"p{v}") for v in (1, 2, 3)])
 st.executemany("INSERT INTO citations VALUES (?, 1, ?, ?, NULL)", [(f"https://x/c{v}{n}", alma5, v) for v in (1, 2, 3) for n in range(v)])
-assert "\nTalks citing each verse: 1 — 1 · 2 — 2 · 3 — 3 · 14 — 6\nMost taught: Alma 5:14 (6 talks) · Alma 5:3 (3 talks) · Alma 5:2 (2 talks)\n" in lookup_verses(st, "Alma 5")
+assert "\nTalks citing each verse: 1 — 1 · 2 — 2 · 3 — 3 · 14 — 9\nMost taught: Alma 5:14 (9 talks) · Alma 5:3 (3 talks) · Alma 5:2 (2 talks)\n" in lookup_verses(st, "Alma 5")
 
 con.execute(f"PRAGMA user_version = {fetch.VERSION}")  # citations built (none cite these verses)
 assert "haven't been downloaded" in lookup_verses(con, "Moroni 10:4") and "haven't been downloaded" in search_verses(con, "faith", None)
@@ -1182,7 +1190,7 @@ up.execute("INSERT INTO reread VALUES (?)", (intent,))
 pointer = 'To read the citing passages, call search with cites="Moroni 10:4-5" (query can be empty).'
 # A thinly cited range (#116): no counts by decade or phrases under 5 talks; each passage says how it cites, by verse.
 thin = lookup_verses(up, "Moroni 10:4-5")
-assert "\n### Who taught from it\n2 passages in 2 talks cite Moroni 10:4-5.\n\n### 2 of the passages in full\n" in thin and "by decade" not in thin, thin
+assert "\n### Who taught from it\n2 passages in 2 talks cite Moroni 10:4-5.\nTalks citing each verse: 4 — 2 · 5 — 1\n\n### 2 of the passages in full\n" in thin and "by decade" not in thin, thin
 assert "How it uses them: cites v. 4 only in a footnote, without quoting them.\n\nAsk God with real intent" in thin, thin
 assert "How it uses them: cites v. 4–5 only in a footnote" in thin and "For all" not in thin, thin  # nothing more to point to
 assert "1 passage in 1 talk by Henry B. Eyring cites Moroni 10:4-5." in lookup_verses(up, "Moroni 10:4-5", speaker="henry-b-eyring")

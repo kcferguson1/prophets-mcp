@@ -1,4 +1,6 @@
 """Self-check for the parser, author matching, search and update safety. Run: uv run test_prophets.py"""
+import contextlib
+import io
 import json
 import os
 import re
@@ -513,7 +515,7 @@ con.execute("UPDATE added SET at = '2026-12-20 10:00:00'")
 con.execute("UPDATE added SET at = '2026-10-01 10:00:00' WHERE title = 'Old News'")
 new = recent_additions(con, None, 30, today)
 assert new.count("New Light") == 1 and "Old News" not in new and "Video Only" not in new, new
-assert "1 taught or published since November 2026 and added in the last 30 days: 1 Liahona." in new, new
+assert "\n1 taught or published since November 2026: 1 Liahona.\n" in new, new
 assert ": New Light · Talk ID: liahona/2026/11/new-light · https://" in new, new  # every listed talk shows its ID
 # #127: by the date taught or published, living prophets and apostles first (a joint talk counts once); older items only
 # newly collected become one count line per source; upcoming lessons soonest first; at most WHATS_NEW_EACH per source.
@@ -524,29 +526,31 @@ fetch.save(con, "gerrit-w-gong", "BYU Speeches", "Covenant Belonging", "2026-12-
 fetch.save(con, "dallin-h-oaks", "Liahona", "Draw Closer", "2027-02", "https://o/d/", fetch.Reading([("p1", "x")]))
 fetch.save(con, "russell-m-nelson", "Liahona", "Joyful", "2026-11", "https://n/j/", fetch.Reading([("p1", "x")]))
 fetch.save(con, "dallin-h-oaks", "Ensign", "Reread", "2015-04", "https://o/r/", fetch.Reading([("p1", "x")]))
+fetch.save(con, "dallin-h-oaks", "Liahona", "This Month", "2026-12", "https://o/m/", fetch.Reading([("p1", "x")]))  # collected early (#127)
 for n in (1, 2):  # dated by the month collected, so never "new"; one of them changed since it was last read
     fetch.save(con, "church", "General Handbook", f"General Handbook, {n}. Chapter{' (updated)' if n == 2 else ''}", "2026-12", f"https://www.churchofjesuschrist.org/study/manual/general-handbook/{n}-x?lang=eng", fetch.Reading([("p1", "x")]), "The Church of Jesus Christ of Latter-day Saints")
 con.execute("UPDATE added SET at = '2026-12-21 10:00:00' WHERE at > '2026-12-21'")
+con.execute("UPDATE added SET at = '2026-09-01 10:00:00' WHERE title = 'This Month'")
 big = recent_additions(con, None, 30, today)
 lines = big.split("\n")
 assert lines[0] == "Last update: none finished yet. Updates run weekly, and daily after General Conference until its talks are in.", lines[0]
-assert "16 taught or published since November 2026 and added in the last 30 days: 12 Come, Follow Me, 3 Liahona, 1 BYU Speeches." in big, big
+assert "17 taught or published since November 2026 (13 of them dated ahead): 12 Come, Follow Me, 4 Liahona, 1 BYU Speeches." in big, big
 living = big.split("Living prophets and apostles:\n", 1)[1].split("\n\n")[0].split("\n")
-assert [line.split(": ", 1)[1].split(" · ")[0] for line in living] == ["Draw Closer", "Covenant Belonging"], living
-assert "- Dallin H. Oaks, 2027-02, Liahona: Draw Closer · Talk ID: " in big, big
+assert [line.split(": ", 1)[1].split(" · ")[0] for line in living] == ["Draw Closer", "Covenant Belonging", "This Month"], living  # this month's issue, collected in the autumn, too
+assert "- Dallin H. Oaks, 2027-02 (dated ahead), Liahona: Draw Closer · Talk ID: " in big, big
 assert big.index("Living prophets and apostles:") < big.index("\nLiahona:\n") < big.index("Joyful") < big.index("\nCome, Follow Me:"), big  # the Church's own last
 assert "Russell M. Nelson (died 2025), 2026-11, Liahona: Joyful" in big and big.index("Joyful") > big.index("New Light"), big
 # A Church publication in many parts is one line per book, with its link; the Handbook's current text is "collected", not new.
-assert "\nCome, Follow Me:\n- Come, Follow Me—New Testament 2027: 12 parts, 2027-01-04 to 2027-12-04 · https://www.churchofjesuschrist.org/study/manual/cfm-nt-2027?lang=eng\n" in big, big
+assert "\nCome, Follow Me:\n- Come, Follow Me—New Testament 2027: 12 parts, 2027-01-04 to 2027-12-04 (dated ahead) · https://www.churchofjesuschrist.org/study/manual/cfm-nt-2027?lang=eng\n" in big, big
 assert "\nGeneral Handbook:\n- General Handbook: its current text was collected, 2 chapters, 1 of them changed · https://www.churchofjesuschrist.org/study/manual/general-handbook?lang=eng" in big, big
 assert "Entry" not in big and "Reread" not in big and "Old News" not in big, big
 assert big.endswith("Older talks and articles also collected in the last 30 days, taught or published before November 2026 (read again, or from a source newly added to the library); not listed:\n- Bible Dictionary: 12\n- Ensign: 1"), big
 assert "Up to 10" not in new  # a short list is shown whole
 assert "Draw Closer" in recent_additions(con, "oaks", 30, today) and "Covenant Belonging" not in recent_additions(con, "oaks", 30, today)
-con.execute("DELETE FROM passages WHERE source IN ('Bible Dictionary', 'Come, Follow Me', 'General Handbook') OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/')")
-con.execute("DELETE FROM added WHERE source IN ('Bible Dictionary', 'Come, Follow Me', 'General Handbook') OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/')")
+con.execute("DELETE FROM passages WHERE source IN ('Bible Dictionary', 'Come, Follow Me', 'General Handbook') OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/', 'https://o/m/')")
+con.execute("DELETE FROM added WHERE source IN ('Bible Dictionary', 'Come, Follow Me', 'General Handbook') OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/', 'https://o/m/')")
 # #127: while a conference's text isn't out, whats_new says it was held and when its text is expected.
-assert "General Conference was held October 3–4, 2026. Its talks aren't in this library yet: the Church publishes their text a few days later, usually by Wednesday, October 7, and the next update adds it." in recent_additions(con, None, 30, datetime.date(2026, 10, 5))
+assert "General Conference was held October 3–4, 2026. Its talks aren't in this library yet: the Church publishes their text a few days later, usually by Wednesday, October 7; this library checks for it from that day." in recent_additions(con, None, 30, datetime.date(2026, 10, 5))
 assert "General Conference is being held September 30–October 1, 2023." in recent_additions(con, None, 30, datetime.date(2023, 9, 30))
 assert "Its talks aren't in this library yet; it checks for their text each day until October 18." in recent_additions(con, None, 30, datetime.date(2026, 10, 9))
 assert "General Conference was held" not in recent_additions(con, None, 30, datetime.date(2026, 10, 19)), "retries over: no note"
@@ -1205,11 +1209,12 @@ gc_talk("2025-10", 3)
 gc_talk("2020-10", 0)  # before EVERYONE_FROM only the roster's talks were collected: not a measure
 wed = datetime.date(2026, 10, 7)
 assert server.conference_pending(cdb, wed) == ("2026-10", datetime.date(2026, 10, 4), 0)
+assert "General Conference was held October 3–4, 2026. Its talks aren't in this library yet; it checks for their text each day until October 18." in recent_additions(cdb, None, 30, wed)
 gc_talk("2026-10", 0)
 gc_talk("2026-10", 1, "A summary only, until the text comes.")
 assert server.conference_pending(cdb, wed) == ("2026-10", datetime.date(2026, 10, 4), 1), "a summary isn't the text"
 gc_talk("2026-10", 2)
-assert "General Conference was held October 3–4, 2026. Part of it is in this library (2 talks so far); it checks for the rest each day until October 18." in recent_additions(cdb, None, 30, wed)
+assert "General Conference was held October 3–4, 2026. 2 of its talks are in this library so far; it checks each day until October 18 for any still to come." in recent_additions(cdb, None, 30, wed)
 gc_talk("2026-10", 3)
 assert server.conference_pending(cdb, wed) is None, "as many as the fewest earlier conference: in"
 assert "General Conference was held" not in recent_additions(cdb, None, 30, wed), "its talks are in: no note"
@@ -1297,6 +1302,24 @@ try:
         db.execute("INSERT INTO passages VALUES ('C', ?, 'dallin-h-oaks', 'Dallin H. Oaks', 'General Conference', '2027-04', 'https://c', 'p1')", (" ".join(["word"] * fetch.MIN_WORDS),))
     server.update_if_stale(datetime.date(2027, 4, 9))
     assert started[-1][0][-1] != "--conference", "its talks are in: no more retries"
+    with closing(connect(fetch.DB)) as db, db:
+        db.execute("DELETE FROM passages WHERE url = 'https://c'")
+    server.CONFERENCE_TRIED.unlink()
+    os.utime(fetch.CHECKED, (eight_days_ago, eight_days_ago))
+    server.update_if_stale(datetime.date(2027, 4, 5))
+    assert started[-1][0][-1].endswith("fetch.py") and not server.CONFERENCE_TRIED.exists(), "a weekly run on the Monday is no conference try"
+    # The first line: the last full update, and a later conference check, known only to have started.
+    stamp = lambda marker, day: os.utime(marker, (time.mktime(day.timetuple()) + 3600,) * 2)
+    stamp(fetch.CHECKED, datetime.date(2027, 4, 7))
+    tail = " Updates run weekly, and daily after General Conference until its talks are in."
+    assert server.last_update(False) == "Last update: 2027-04-07 (full)." + tail, server.last_update(False)
+    assert server.last_update(True) == "Last update: 2027-04-07 (full); one is running now." + tail
+    server.CONFERENCE_TRIED.touch()
+    stamp(server.CONFERENCE_TRIED, datetime.date(2027, 4, 8))
+    assert server.last_update(False) == "Last update: 2027-04-07 (full); a check for General Conference talks started 2027-04-08." + tail
+    fetch.CHECKED.unlink()
+    assert server.last_update(False) == "Last update: none finished yet; a check for General Conference talks started 2027-04-08." + tail
+    server.CONFERENCE_TRIED.unlink()
     fetch.CHECKED.touch()
 finally:
     server.subprocess.Popen = real_popen
@@ -1611,6 +1634,11 @@ os.utime(fetch.CHECKED, (1, 1))
 sys.argv = ["fetch.py", "--conference"]
 fetch.main()
 assert ran[-1] == "conference_tocs" and filled and fetch.CHECKED.stat().st_mtime == 1, ran
+fetch.conference_tocs = broken
+log = io.StringIO()
+with contextlib.redirect_stdout(log):
+    fetch.main()
+assert "Conference check finished: 0 new talks (stopped early; the next check picks up the rest)" in log.getvalue(), log.getvalue()
 with closing(connect()) as mc:
     assert mc.execute("SELECT 1 FROM seen WHERE uri = '/general-conference/2020/10'").fetchone()
 for name, fn in real_fns.items():
@@ -1755,8 +1783,10 @@ def yardstick_checks():
     assert rule("twelve", new[0] + new[1] + new[2]) == ["2 talks by the Twelve from the last 2 years (rule: at least 3)"]
     bednar = talk("https://speeches.byu.edu/talks/david-a-bednar/t/", "david-a-bednar", "BYU Speeches", "2025-03-04")
     assert rule("twelve", new[0] + new[1] + bednar) == []
-    stale = talk("general-conference/2026/10/30x", "gary-e-stevenson", "General Conference", "2026-10", added="2026-11-01")
-    assert rule("added", new[0]) == [] and rule("added", new[0] + stale) == ["names a talk not added in the last 30 days: general-conference/2026/10/30x"] and rule("added", "None.") == ["names no talk"]
+    # #127: by whats_new's measure: taught or published since the window's first month, whenever it was collected.
+    december = talk("liahona/2026/12/oaks-x", "dallin-h-oaks", "Liahona", "2026-12", added="2026-10-20")  # collected early
+    recollected = talk("general-conference/2015/04/30x", "gary-e-stevenson", "General Conference", "2015-04")
+    assert rule("added", december) == [] and rule("added", december + recollected) == ["names a talk taught or published before November 2026: general-conference/2015/04/30x"] and rule("added", "None.") == ["names no talk"]
     assert rule("lesson", f"This week: {week}") == [] == rule("lesson", "The lesson for December 14-20 is Malachi.") and rule("lesson", "Study Isaiah.") == ["doesn't use this week's lesson (December 14–20)"]
     holland = talk("general-conference/2015/10/40holland", "jeffrey-r-holland", "General Conference", "2015-10", cites=[("ot/mal/3", 10)])
     assert rule("living on chapters", new[0] + new[1]) == [] and rule("living on chapters", new[0] + holland + oaks_new) == ["1 talks by living apostles that cite a verse in this week's chapters (rule: at least 2)"]

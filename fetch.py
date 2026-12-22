@@ -1492,10 +1492,10 @@ def main():
         con = connect()
         started = con.execute("SELECT datetime('now')").fetchone()[0]
         print(f"Conference check started {started} UTC", flush=True)
-        listed(con, (conference_tocs,))  # the new conference's table, and its talks once their text is out
+        failed = listed(con, (conference_tocs,))  # the new conference's table, and its talks once their text is out
         meanings_step(con)
         new = con.execute("SELECT COUNT(DISTINCT url) FROM added WHERE at >= ?", (started,)).fetchone()[0]
-        print(f"Conference check finished: {new} new talks")
+        print(f"Conference check finished: {new} new talks" + (" (stopped early; the next check picks up the rest)" if failed else ""))
         return
     slugs = sys.argv[1:] or list(SPEAKERS)
     if unknown := [s for s in slugs if s not in SPEAKERS]:

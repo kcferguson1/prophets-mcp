@@ -16,9 +16,11 @@ import sys
 import threading
 import time
 import unicodedata
+from collections import Counter
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 from mcp.server.mcpserver import MCPServer
@@ -940,6 +942,17 @@ LIVING = APOSTLES - {s for s, c in CALLINGS.items() if "(died" in c} | {COUNCILS
 BOOKS = {"Saints", "General Handbook", "Bible Dictionary", "Come, Follow Me", "Teachings of Presidents of the Church", "Jesus the Christ"}  # sources in many parts
 
 
+def marker_day(marker: Path) -> date | None:
+    """The day a marker file was last touched, or None if there's none."""
+    return date.fromtimestamp(marker.stat().st_mtime) if marker.exists() else None
+
+
+def taught_since(today: date, days: int) -> str:
+    """The first month whose talks count as new in the last `days` days (#105): by the date taught or published, by
+    month, since many talks and issues carry no day. whats_new and the yardstick's "added" rule both use it."""
+    return (today - timedelta(days=days)).strftime("%Y-%m")
+
+
 def conference_note(con: sqlite3.Connection, today: date) -> str | None:
     """While the latest General Conference isn't all in the library: that it was held, and when its text is expected."""
     if not (pending := conference_pending(con, today)):
@@ -949,29 +962,37 @@ def conference_note(con: sqlite3.Connection, today: date) -> str | None:
     held = f"{saturday:%B} {saturday.day}–{'' if saturday.month == sunday.month else f'{sunday:%B} '}{sunday.day}, {sunday.year}"
     note = f"General Conference {'is being' if today <= sunday else 'was'} held {held}."
     end = sunday + timedelta(days=CONFERENCE_RETRY_DAYS)
-    if have:
-        return f"{note} Part of it is in this library ({have} talk{'' if have == 1 else 's'} so far); it checks for the rest each day until {end:%B} {end.day}."
+    if have:  # maybe all of a short conference: say only what is known
+        return f"{note} {have} of its talks {'is' if have == 1 else 'are'} in this library so far; it checks each day until {end:%B} {end.day} for any still to come."
     if today < wednesday:
         return (f"{note} Its talks aren't in this library yet: the Church publishes their text a few days later, usually by "
-                f"Wednesday, {wednesday:%B} {wednesday.day}, and the next update adds it.")
+                f"Wednesday, {wednesday:%B} {wednesday.day}; this library checks for it from that day.")
     return f"{note} Its talks aren't in this library yet; it checks for their text each day until {end:%B} {end.day}."
 
 
 def last_update(running: bool) -> str:
-    """When the last update ran: the last full one, or a later check for a conference's talks."""
-    full, tried = (date.fromtimestamp(m.stat().st_mtime) if m.exists() else None for m in (CHECKED, CONFERENCE_TRIED))
+    """When the last full update finished, and a later check for a conference's talks, which is known only to have started."""
+    full, tried = marker_day(CHECKED), marker_day(CONFERENCE_TRIED)
+    last = f"{full} (full)" if full else "none finished yet"
     if tried and (not full or tried > full):
-        last = f"{tried} (a check for General Conference talks{f'; last full update {full}' if full else ''})"
-    else:
-        last = f"{full} (full)" if full else "none finished yet"
+        last += f"; a check for General Conference talks started {tried}"
     return (f"Last update: {last}{'; one is running now' if running else ''}. "
             "Updates run weekly, and daily after General Conference until its talks are in.")
 
 
+class Item(NamedTuple):
+    rank: int  # 0 living prophets and apostles, 1 other Church leaders, 2 BYU faculty and the Church's publications
+    name: str
+    when: str
+    source: str
+    title: str
+    url: str
+
+
 def recent_additions(con: sqlite3.Connection, speaker: str | None, days: int = 30, today: date | None = None) -> str:
-    """What updates added in the last `days` days (#105): what was taught or published in that time, by that date, living
-    prophets and apostles first and the Church's own publications last, a book in many parts as one line; older talks
-    only now collected, a count per source."""
+    """What's new (#105, #127): everything taught or published since the window's first month, whenever it was collected,
+    and what updates collected in the window dated ahead; newest first, living prophets and apostles first and the
+    Church's own publications last, a book in many parts as one line. Older talks only now collected: a count per source."""
     if speaker:
         slugs = speaker_slugs(con, [speaker])
         if isinstance(slugs, str):
@@ -981,84 +1002,69 @@ def recent_additions(con: sqlite3.Connection, speaker: str | None, days: int = 3
     lock = hold_lock()
     if lock:
         lock.close()
-    status = last_update(lock is None)
+    out = [last_update(lock is None)]
     if note := conference_note(con, today):
-        status += f"\n{note}"
+        out.append(note)
     if progress := citation_progress(con):
-        status += f"\n{progress}."
-    start = today - timedelta(days=days)
-    since = start.strftime("%Y-%m")  # month precision: many talks and issues are dated by month alone
-    items: dict[str, list] = {}  # by link, so a joint talk shows once, ranked by its highest speaker
+        out.append(f"{progress}.")
+    start, since, now = today - timedelta(days=days), taught_since(today, days), str(today)
+    rows: dict[str, list] = {}  # by link, so a joint talk shows once, ranked by its highest speaker
     for slug, name, when, src, title, url in con.execute(
-        "SELECT speaker, name, date, source, title, url FROM added WHERE date(at) >= ? AND (? IS NULL OR speaker = ?) ORDER BY at",
-        (str(start), speaker, speaker),
+        # What updates collected in the window, then what the library holds dated since its first month up to today
+        # (a magazine issue is collected about two months early); a date of a year alone only counts if collected.
+        """SELECT speaker, name, date, source, title, url FROM added WHERE date(at) >= :start AND (:speaker IS NULL OR speaker = :speaker)
+           UNION ALL SELECT DISTINCT speaker, name, date, source, title, url FROM passages WHERE length(date) >= 7
+           AND substr(date, 1, 7) >= :since AND date <= :now AND source <> 'General Handbook' AND (:speaker IS NULL OR speaker = :speaker)""",
+        {"start": str(start), "speaker": speaker, "since": since, "now": now},
     ):
-        item = items.setdefault(url, [3, name, when, src, title, url])
-        item[0] = min(item[0], 0 if slug in LIVING else 1 if level(slug) < 2 else 2)  # 2: BYU faculty and the Church's publications
-        item[4] = title  # the latest: a Handbook chapter read again shows as updated
+        rows.setdefault(url, []).append((0 if slug in LIVING else 1 if level(slug) < 2 else 2, name, when, src, title))
+    items = [Item(min(r[0] for r in rs), *rs[0][1:4], rs[-1][4], url) for url, rs in rows.items()]  # the latest title: a Handbook chapter read again shows as updated
     if not items:
-        return f"{status}\nNothing added in the last {days} days."
+        return "\n".join(out + [f"Nothing added in the last {days} days."])
     # The Handbook is dated by the month a chapter's wording was first seen, so a reread looks new: it's only "collected".
-    handbook = [i for i in items.values() if i[3] == "General Handbook"]
-    rest = [i for i in items.values() if i[3] != "General Handbook"]
-    new = [i for i in rest if i[2][:7] >= since]
-    older: dict[str, int] = {}
-    for i in rest:
-        if i[2][:7] < since:
-            older[i[3]] = older.get(i[3], 0) + 1
-    # Newest first by the date taught or published; upcoming lessons and issues soonest first, after today's.
-    new.sort(key=lambda i: i[2])
-    new.sort(key=lambda i: min(i[2], str(today)), reverse=True)
-    groups: dict[str, list] = {}
-    books: dict[str, list] = {}
+    handbook = [i for i in items if i.source == "General Handbook"]
+    new = sorted((i for i in items if i.source != "General Handbook" and i.when[:7] >= since), key=lambda i: i.when, reverse=True)
+    older = Counter(i.source for i in items if i.source != "General Handbook" and i.when[:7] < since)
+    groups: dict[str, list[list[Item]]] = {}  # each entry one talk, or the parts of one book
+    books: dict[str, list[Item]] = {}
     rank: dict[str, int] = {"General Handbook": 2}
     for i in new:
-        name = "Living prophets and apostles" if i[0] == 0 else i[3]
-        group, rank[name] = groups.setdefault(name, []), min(rank.get(name, 3), i[0])
-        if i[3] in BOOKS:  # one entry per book, by its link: manual/come-follow-me-…-2027
-            book = "/".join(talk_id(i[5]).split("/")[:2])
-            if book not in books:
-                group.append(books.setdefault(book, []))
-            books[book].append(i)
-        else:
-            group.append(i)
+        name = "Living prophets and apostles" if i.rank == 0 else i.source
+        rank[name] = min(rank.get(name, 3), i.rank)
+        book = "/".join(talk_id(i.url).split("/")[:2]) if i.source in BOOKS else i.url  # manual/come-follow-me-…-2027
+        if book not in books:
+            groups.setdefault(name, []).append(books.setdefault(book, []))
+        books[book].append(i)
     each = {g: 3 * WHATS_NEW_EACH if g == "Living prophets and apostles" else WHATS_NEW_EACH for g in groups}  # a conference's apostles together
-    out = [status]
     if new:
-        counts: dict[str, int] = {}
-        for i in new:
-            counts[i[3]] = counts.get(i[3], 0) + 1
-        counts_line = ", ".join(f"{n:,} {src}" for src, n in sorted(counts.items(), key=lambda kv: -kv[1]))
-        out.append(f"{len(new):,} taught or published since {start:%B %Y} and added in the last {days} days: {counts_line}.")
+        ahead = sum(i.when > now for i in new)
+        counts = ", ".join(f"{n:,} {src}" for src, n in Counter(i.source for i in new).most_common())
+        out.append(f"{len(new):,} taught or published since {start:%B %Y}{f' ({ahead:,} of them dated ahead)' if ahead else ''}: {counts}.")
         if any(len(g) > each[k] for k, g in groups.items()):  # a big update (#64): a sample of each, not all of them
-            out.append(f"Up to {WHATS_NEW_EACH} of each group are listed ({3 * WHATS_NEW_EACH} for living prophets and apostles), nearest today first. For more, ask about one speaker or fewer days, "
+            out.append(f"Up to {WHATS_NEW_EACH} of each group are listed ({3 * WHATS_NEW_EACH} for living prophets and apostles), newest first. For more, ask about one speaker or fewer days, "
                        "or use list_talks for a speaker's or a source's full list.")
     if handbook:
-        groups["General Handbook"], each["General Handbook"] = [handbook], 1
+        changed = sum(i.title.endswith("(updated)") for i in handbook)
+        groups["General Handbook"], each["General Handbook"] = [], 0
+        handbook_line = (f"- General Handbook: its current text was collected, {len(handbook)} chapter{'' if len(handbook) == 1 else 's'}"
+                         f"{f', {changed} of them changed' if changed else ''} · {CHURCH}/study/manual/general-handbook?lang=eng")
     for group in sorted(groups, key=rank.get):
         out.append(f"\n{group}:")
+        if group == "General Handbook":
+            out.append(handbook_line)
         for entry in groups[group][:each[group]]:
-            if isinstance(entry[0], int):  # one talk
-                _, name, when, src, title, url = entry
-                out.append(f"- {named(name)}, {when}, {src}: {title} · Talk ID: {talk_id(url)} · {url}")
-            elif group == "General Handbook":
-                changed = sum(i[4].endswith("(updated)") for i in entry)
-                out.append(f"- General Handbook: its current text was collected, {len(entry)} chapter{'' if len(entry) == 1 else 's'}"
-                           f"{f', {changed} of them changed' if changed else ''} · {CHURCH}/study/manual/general-handbook?lang=eng")
-            elif len(entry) == 1:
-                _, name, when, src, title, url = entry[0]
-                out.append(f"- {named(name)}, {when}, {src}: {title} · Talk ID: {talk_id(url)} · {url}")
+            first, ahead = entry[0], " (dated ahead)" if min(i.when for i in entry) > now else ""
+            if len(entry) == 1:
+                out.append(f"- {named(first.name)}, {first.when}{ahead}, {first.source}: {first.title} · Talk ID: {talk_id(first.url)} · {first.url}")
             else:
-                titles = [i[4] for i in entry]
-                common = os.path.commonprefix(titles)
-                label = common[:common.rfind(", ")] if ", " in common else f"{entry[0][3]} ({named(entry[0][1])})"
-                dates = sorted(i[2] for i in entry)
-                book = "/".join(talk_id(entry[0][5]).split("/")[:2])
-                out.append(f"- {label}: {len(entry)} parts, {dates[0]} to {dates[-1]} · {CHURCH}/study/{book}?lang=eng")
+                common = os.path.commonprefix([i.title for i in entry])
+                label = common[:common.rfind(", ")] if ", " in common else f"{first.source} ({named(first.name)})"
+                book = "/".join(talk_id(first.url).split("/")[:2])
+                out.append(f"- {label}: {len(entry)} parts, {entry[-1].when} to {first.when}{ahead} · {CHURCH}/study/{book}?lang=eng")
     if older:
         out.append(f"\nOlder talks and articles also collected in the last {days} days, taught or published before {start:%B %Y} "
                    "(read again, or from a source newly added to the library); not listed:")
-        out += [f"- {src}: {n:,}" for src, n in sorted(older.items(), key=lambda kv: -kv[1])]
+        out += [f"- {src}: {n:,}" for src, n in older.most_common()]
     return "\n".join(out)
 
 
@@ -1185,8 +1191,7 @@ def update_if_stale(today: date | None = None):
         except sqlite3.OperationalError:  # no such table: a new install, or an index from before meanings or their record
             unfilled = True
     stale = not (upgraded and CHECKED.exists() and time.time() - CHECKED.stat().st_mtime < UPDATE_EVERY)
-    checked, tried = (date.fromtimestamp(m.stat().st_mtime) if m.exists() else None for m in (CHECKED, CONFERENCE_TRIED))
-    after = pending and not stale and conference_update(today, pending[1], checked, tried)
+    after = pending and not stale and conference_update(today, pending[1], marker_day(CHECKED), marker_day(CONFERENCE_TRIED))
     stale = stale or after == "full"
     if not stale and not after and not unfilled:
         return
@@ -1195,8 +1200,8 @@ def update_if_stale(today: date | None = None):
         return  # an update is already running
     # fetch.py takes the lock for itself; if several starting servers each launch one, all but one exit at once.
     lock.close()
-    if pending and (after or stale):
-        CONFERENCE_TRIED.touch()  # tried today, full or light, found or not: a restarted server waits for tomorrow
+    if after or (pending and stale and today >= pending[1] + timedelta(days=3)):
+        CONFERENCE_TRIED.touch()  # a conference try started today, full or light: a restarted server waits for tomorrow
     # Own session and log file: stdin/stdout belong to the MCP client, and the update should outlive this server.
     # Appended, so a later server can't wipe the log of the update that's running.
     log = open(DB.with_name("prophets-update.log"), "a")
@@ -1231,7 +1236,7 @@ def main():
         def list_talks(from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None) -> str:
             return list_sources(con, speaker, sources, from_date, to_date)
 
-        @mcp.tool(description=f"Show {name}'s talks and articles taught or published lately that updates added in the last `days` days, and when the last update ran; older ones only now collected are counted.")
+        @mcp.tool(description=f"Show {name}'s talks and articles taught or published in the last `days` days, whenever collected, and newly collected ones dated ahead, and when the last update ran; older ones only now collected are counted.")
         def whats_new(days: int = 30) -> str:
             return recent_additions(con, speaker, max(1, min(days, 365)))
 
@@ -1263,7 +1268,7 @@ def main():
         def list_talks(speaker: str | None = None, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None) -> str:
             return list_sources(con, speaker, sources, from_date, to_date)
 
-        @mcp.tool(description="Use for what's new from Church leaders. Show the talks and articles taught or published lately that updates added in the last `days` days, living prophets and apostles first, and when the last update ran; older ones only now collected are counted. After General Conference, it says when its talks are expected. Optionally limit to one speaker, by name or slug.")
+        @mcp.tool(description="Use for what's new from Church leaders. Show the talks and articles taught or published in the last `days` days, whenever collected, and newly collected ones dated ahead (next month's magazine), living prophets and apostles first, and when the last update ran; older ones only now collected are counted. After General Conference, it says when its talks are expected. Optionally limit to one speaker, by name or slug.")
         def whats_new(days: int = 30, speaker: str | None = None) -> str:
             return recent_additions(con, speaker, max(1, min(days, 365)))
 

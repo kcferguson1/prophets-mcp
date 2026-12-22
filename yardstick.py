@@ -1,13 +1,17 @@
-"""The yardstick (#121): 25 study questions, five for each study job, that every improvement is judged by, before and after.
+"""The yardstick (#121): 25 study questions, five for each study job, that every improvement is judged by, before and after,
+and three simple questions scored apart (#139).
 
 uv run yardstick.py                      where search puts each approved must-find (#111); no Claude call, about 10 seconds
-uv run yardstick.py --ask [job ...]      asks Claude the questions (all 25, or those jobs' five each), grades the calendar
+uv run yardstick.py --ask [job ...]      asks Claude the questions (all 25 and the 3 simple ones, or only the jobs named:
+                                         1 to 5 for their five each, "simple" for the simple three), grades the calendar
                                          rules, records what each answer cost; saves yardstick-runs/<time>.json and .md
+uv run yardstick.py --rescore RUN.json   grades a saved run again by today's checks, no Claude call; saves RUN-rescored.json and .md
 uv run yardstick.py --compare OLD NEW [job ...]   two saved runs' answers side by side, unlabelled; records your choices
 
 How the must-finds are asked never changes, or scores stop comparing: each question's own words go to search (talks) and
-search_scriptures (verses); a verse-study question also goes to search with cites. "Top 10" means a 10-result call
-returns it, "top 50" only a 50-result call.
+search_scriptures (verses); a verse-study question also goes to search with cites, and to related with that reference
+(#125; one verse only, so only 1 Nephi 3:7's question gets parallels; its cross-references are one call at any depth).
+"Top 10" means a 10-result call returns it, "top 50" only a 50-result call.
 shortcut: the question's words are the only query, where Claude would rephrase and search several times, so this is a
 floor for an answer's must-finds; upgrade by looking for them in the tool text each saved run keeps."""
 
@@ -27,7 +31,9 @@ from datetime import date, timedelta
 
 import evals
 from fetch import CALLINGS, DB, book_key
-from server import search_passages, search_verses, talk_id, talk_link
+from server import cross_referenced, related_verses, search_passages, search_verses, talk_id, talk_link, verse_parallels
+
+GUARD_EVERY = 200  # the guard asks about every 200th verse with cross-references: 94 verses, a few seconds
 
 RUNS = os.path.join(evals.HERE, "yardstick-runs")
 
@@ -76,11 +82,13 @@ QUESTIONS = [
         ('https://www.churchofjesuschrist.org/study/general-conference/2020/10/57holland?lang=eng',),
         ('https://www.churchofjesuschrist.org/study/manual/come-follow-me-for-home-and-church-book-of-mormon-2024/30?lang=eng',),
     ]),
+    # The verses footnote 7c (on "prepare") links: the Church's own cross-references for the verse's teaching (#124).
     (2, 'What other scriptures teach the same thing as 1 Nephi 3:7?', '1 Nephi 3:7', [
+        'Doctrine and Covenants 5:34',
         '1 Nephi 17:3',
-        '1 Nephi 4:6',
+        '1 Nephi 17:50',
         'Philippians 4:13',
-        'Luke 1:37',
+        'Genesis 18:14',
     ]),
     (2, 'How have prophets applied D&C 121:7-8 to personal trials?', 'D&C 121:7-8', [
         ('https://www.churchofjesuschrist.org/study/ensign/2009/09/lessons-from-liberty-jail?lang=eng', 'https://speeches.byu.edu/talks/jeffrey-r-holland/lessons-liberty-jail/'),
@@ -143,17 +151,83 @@ RULES = [
     (5, "Outline a lesson on ministering from the most recent conference.", "newest only", ""),
 ]
 
+# Each question's size (#139): these cover a lot of ground and get a deep answer's length; the rest of the 25 are ordinary
+DEEP = {
+    "What have Church leaders taught about the Sabbath day over the decades?",
+    "Why did the Church practice plural marriage, and why did it end?",
+    "Help me study Alma 32. Who has taught from it, and how?",
+    "What does Isaiah 53 teach about the Savior, and who has taught from it?",
+    "What were the main themes of the most recent general conference?",
+    "Help me prepare this week's Come, Follow Me lesson.",
+    "Help me prepare a 10-minute sacrament meeting talk on repentance.",
+    "Trace how prophets have taught about gathering Israel from 1971 to now.",
+    "Outline a lesson on ministering from the most recent conference.",
+}
+# Asked and scored apart from the 25, so the 25's scores still compare with runs from before #139
+SIMPLE = [
+    "What does D&C 121:7 say?",
+    "Who gave the talk 'Come Home' in the April 2026 general conference?",
+    "How does the Bible Dictionary define repentance?",
+]
+
+
+def size(question: str) -> str:
+    return "simple" if question in SIMPLE else "deep" if question in DEEP else "ordinary"
+
+
+def in_answer(answer: str, wanted: list) -> tuple[int, int]:
+    """(must-find talks the answer uses, those it only lists under More on this). Verses aren't counted."""
+    # a heading or label, at a line's or sentence's start and closed by ":" or the line's end; not "More on this point, …"
+    heading = re.search(r"(?:^|(?<=[.!?])[ \t]+)[-#*_> \t]*More on this[*_]*(?::|[ \t]*$)", answer, re.M | re.I)
+    body, more = (answer[:heading.start()], answer[heading.start():]) if heading else (answer, "")
+    used, listed = ({t for t, _ in linked(part)} for part in (body, more))
+    talks = [{talk_id(u) for u in want} for want in wanted if isinstance(want, tuple)]
+    return sum(bool(t & used) for t in talks), sum(bool(t & listed) and not t & used for t in talks)
+
 
 def is_verse(ref: str, want: str) -> bool:
     return ref == want or (":" not in want and ref.startswith(want + ":"))
 
 
-def searched(con: sqlite3.Connection, question: str, cites: str | None, depth: int) -> tuple[set[str], set[str], list[str]]:
-    """Talk IDs from search, talk IDs from search with cites, and verse references from search_scriptures."""
+def searched(con: sqlite3.Connection, question: str, cites: str | None, depth: int) -> tuple[set[str], set[str], list[str], list[str], list[str]]:
+    """Talk IDs from search, talk IDs from search with cites, verse references from search_scriptures, and from related
+    with the cites reference its cross-references and its related verses."""
     ids = lambda text: set(re.findall(r"^Talk ID: (.+)$", text, re.M))
     plain = ids(search_passages(con, question, None, depth))
     cited = ids(search_passages(con, question, None, depth, cites=cites)) if cites else set()
-    return plain, cited, re.findall(r"^## (.+)$", search_verses(con, question, None, depth), re.M)
+    return plain, cited, re.findall(r"^## (.+)$", search_verses(con, question, None, depth), re.M), *parallels(verse_parallels(con, cites) if cites else "")
+
+
+def parallels(text: str) -> tuple[list[str], list[str]]:
+    """related's answer for a verse as (each verse its cross-references link, its related verses); "1 Kings 17:13 (11–13)"
+    is three verses, "1 Nephi 17:3, 50" two, and a whole chapter stays "Alma 32"."""
+    links, _, close = text.partition("## Related verses")
+    verses = []
+    for ref in re.findall(r"\[([^\]]+)\]\(", links):
+        chapter, _, nums = ref.partition(":")
+        nums = nums.split("(")[-1].rstrip(")")  # "15 (11–15)": the range in brackets is every verse to read
+        spans = [[int(n) for n in run.split("–")] for run in nums.split(", ")] if nums else []
+        verses += [f"{chapter}:{v}" for span in spans for v in range(span[0], span[-1] + 1)] or [ref]
+    return verses, re.findall(r"^### \[(.+?)\]", close, re.M)
+
+
+def guard(con: sqlite3.Connection, every: int = GUARD_EVERY) -> str:
+    """The related-verse guard (#125): how often a verse's related verses, before its cross-references are filtered out,
+    include one of them. "Must not get worse", never a target."""
+    # Recorded 2026-12-22 with the 0.70 bar: 21 of 94 verses (22%). Later changes compare with this.
+    asked, hit = 0, 0
+    for url, verse in con.execute("SELECT DISTINCT url, verse FROM verse_links WHERE kind = 'cross-ref' ORDER BY url, verse").fetchall()[::every]:
+        found = related_verses(con, url, verse)
+        if found is None:
+            continue
+        linked_to = cross_referenced(con, url, verse)
+        asked += 1
+        hit += any((link.split("&id=")[0], int(link.split("#p")[1])) in linked_to or (link.split("&id=")[0], None) in linked_to
+                   for _, _, link, _ in found)
+    if not asked:
+        return "Related-verse guard: no verse has both cross-references and meanings yet."
+    return (f"Related-verse guard (must not get worse): {hit} of {asked} verses with cross-references ({hit / asked:.0%}) have one among "
+            f"their related verses before those are filtered out.")
 
 
 def linked(text: str) -> list[tuple[str, str]]:
@@ -314,7 +388,8 @@ def must_finds(con: sqlite3.Connection) -> str:
                 if isinstance(want, tuple):
                     mine = {talk_id(u) for u in want}
                     return " and ".join(name for name, hit in (("search", got[0]), ("cites", got[1])) if mine & hit)
-                return "search_scriptures" if any(is_verse(ref, want) for ref in got[2]) else ""
+                return " and ".join(name for name, refs in (("search_scriptures", got[2]), ("related cross-reference", got[3]), ("related verse", got[4]))
+                                    if any(is_verse(ref, want) for ref in refs))
             place = "top 10" if how(near) else "top 50" if how(far) else "nowhere"
             counts[place] += 1
             via = how(near) or how(far)
@@ -332,24 +407,32 @@ def must_finds(con: sqlite3.Connection) -> str:
 
 
 def mark(answers: list[dict], con: sqlite3.Connection, text: str, today: date) -> None:
-    """Grades each answer by its calendar rule, if it has one, and by the answer rules."""
+    """Grades each answer by its calendar rule, if it has one, and by the answer rules for its size, and counts the
+    must-find talks it uses and only lists."""
     rules = {question: (rule, read) for _, question, rule, read in RULES}
+    wanted = {question: [w for w in want if isinstance(w, tuple)] for _, question, _, want in QUESTIONS}
     for a in answers:
         rule, read = rules.get(a["question"], ("", ""))
         if rule:
             a.update(rule=rule, read=read)
+        a["size"] = size(a["question"])
+        if talks := wanted.get(a["question"]):  # an unanswered question still counts in the "of"
+            a["must_finds_used"], a["must_finds_listed"] = in_answer(a["answer"], talks)
+            a["must_finds_of"] = len(talks)
         if a["answer"]:
             if rule:
                 a["rule_broken"] = grade(con, rule, a["answer"], a["returned"], today)
-            a["answer_rules_broken"] = evals.check(a["question"], "none" if rule == "nothing" else "yardstick", a["answer"], text)
+            a["answer_rules_broken"] = evals.check(a["question"], "none" if rule == "nothing" else "yardstick", a["answer"], text, a["size"])
+            a["words"] = evals.words(a["answer"])
 
 
-def run(jobs: list[int], con: sqlite3.Connection, text: str, ask, folder, today: date, scores: str) -> str:
-    """Asks these jobs' questions, grades and saves them, and gives the saved run's path. `text` is evals.library();
-    `scores`, must_finds()."""
+def run(jobs: list, con: sqlite3.Connection, text: str, ask, folder, today: date, scores: str) -> str:
+    """Asks these jobs' questions (and the simple ones if "simple" is in jobs), grades and saves them, and gives the saved
+    run's path. `text` is evals.library(); `scores`, must_finds()."""
     todo = sorted(((job, question) for job, question, *_ in QUESTIONS + RULES if job in jobs), key=lambda q: q[0])
+    todo += [("simple", question) for question in SIMPLE if "simple" in jobs]
 
-    def one(item: tuple[int, str]) -> dict:
+    def one(item: tuple) -> dict:
         job, question = item
         try:
             got = ask(question)
@@ -364,7 +447,19 @@ def run(jobs: list[int], con: sqlite3.Connection, text: str, ask, folder, today:
     commit = subprocess.run(["git", "describe", "--always", "--dirty"], cwd=evals.HERE, capture_output=True, text=True).stdout.strip()
     saved = {"when": time.strftime("%Y-%m-%d %H:%M"), "day": str(today), "model": evals.MODEL, "commit": commit, "must_finds": scores, "answers": answers}
     os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, f"{time.strftime('%Y-%m-%d-%H%M%S')}-jobs-{''.join(map(str, jobs))}.json")
+    return save(saved, os.path.join(folder, f"{time.strftime('%Y-%m-%d-%H%M%S')}-jobs-{''.join(map(str, jobs))}.json"))
+
+
+def rescore(path: str, con: sqlite3.Connection, text: str) -> str:
+    """A saved run graded again by today's checks, with no Claude call, saved beside it as <name>-rescored.json and .md,
+    so two runs compare on the same rules. Its calendar rules use the day it was asked."""
+    with open(path, encoding="utf-8") as f:
+        saved = json.load(f)
+    mark(saved["answers"], con, text, date.fromisoformat(saved["day"]))
+    return save(saved, path[:-5] + "-rescored.json")
+
+
+def save(saved: dict, path: str) -> str:
     with open(path, "w", encoding="utf-8") as f:
         json.dump(saved, f, ensure_ascii=False, indent=1)
     with open(path[:-5] + ".md", "w", encoding="utf-8") as f:
@@ -373,25 +468,42 @@ def run(jobs: list[int], con: sqlite3.Connection, text: str, ask, folder, today:
 
 
 def report(saved: dict) -> str:
-    """A saved run in words: totals, a line for each question, then the answers."""
+    """A saved run in words: totals, a line for each question, then the answers. The simple questions are totalled apart."""
     answers = saved["answers"]
     done, ruled = [a for a in answers if a["answer"]], [a for a in answers if "rule" in a]
+    main, simple = [a for a in done if a["job"] != "simple"], [a for a in done if a["job"] == "simple"]
     passed = lambda some: f"{sum(a.get('rule_broken') == [] for a in some)} of {len(some)}"
+    def kept(some: list[dict]) -> str:  # with the answers each accuracy rule failed, so runs compare on accuracy alone
+        broke = lambda rule: sum(any(b.startswith(rule) or b.partition(" ")[2].startswith(rule) for b in a["answer_rules_broken"]) for a in some)
+        return (f"{sum(not a['answer_rules_broken'] for a in some)} of {len(some)} (answers with an inexact quote: "
+                f"{broke('quote not word for word')}, a quote with no credit: {broke('quote with no credit')}, too long: {broke('words (rule:')})")
     by_job = [(j, [a for a in ruled if a["job"] == j]) for j in sorted({a["job"] for a in ruled})]
     out = [f"# Yardstick run, {saved['when']}", "", f"Model {saved['model']}, commit {saved['commit']}.", "",
            f"- {len(done)} of {len(answers)} questions answered",
            f"- Calendar rules passed: {passed(ruled)}" + (f" ({'; '.join(f'job {j}: {passed(of)}' for j, of in by_job)})" if ruled else ""),
-           f"- Kept every answer rule (exact quotes, credits, length): {sum(not a['answer_rules_broken'] for a in done)} of {len(done)}"]
+           f"- Kept every answer rule (exact quotes, credits, length and quotes for its size): {kept(main)}"]
+    lengths = [(s, [a["words"] for a in done if a["size"] == s]) for s in ("simple", "ordinary", "deep")]
     if done:
-        calls, characters, seconds = (statistics.median(a[k] for a in done) for k in ("calls", "characters", "seconds"))
+        out.append("- Length (median words): " + ", ".join(f"{s} {statistics.median(w):g}" for s, w in lengths if w))
+    if found := [a for a in answers if "must_finds_of" in a]:
+        out.append(f"- Must-find talks in the answers: {sum(a['must_finds_used'] for a in found)} used, "
+                   f"{sum(a['must_finds_listed'] for a in found)} only listed under More on this, of {sum(a['must_finds_of'] for a in found)}")
+    if main:
+        calls, characters, seconds = (statistics.median(a[k] for a in main) for k in ("calls", "characters", "seconds"))
         out.append(f"- Cost of an answer: median {calls:g} calls, {characters:,.0f} characters, {seconds:g} seconds")
-    out += ["", "| Job | Question | Calendar rule | Answer rules | Calls | Characters | Seconds |", "|---|---|---|---|---|---|---|"]
+    if any(a["job"] == "simple" for a in answers):
+        out.append(f"- Simple questions (scored apart): kept every answer rule in {kept(simple)}"
+                   + (f"; median {statistics.median(a['seconds'] for a in simple):g} seconds" if simple else ""))
+    out += ["", "| Job | Question | Size | Calendar rule | Answer rules | Words | Must-find talks used + listed | Calls | Characters | Seconds |",
+            "|---|---|---|---|---|---|---|---|---|---|"]
     for a in answers:
         verdict = "" if "rule" not in a else "no answer" if not a["answer"] else "; ".join(a["rule_broken"]) or "passed"
         if a.get("read"):
             verdict += f" (read it: {a['read']})"
-        out.append(f"| {a['job']} | {a['question']} | {verdict} | " + (
-            f"{'; '.join(a['answer_rules_broken']).replace('|', '/') or 'kept'} | {a['calls']} | {a['characters']:,} | {a['seconds']} |" if a["answer"] else f"failed: {a['failed'].replace('|', '/')} | | | |"))
+        found = f"{a['must_finds_used']} + {a['must_finds_listed']} of {a['must_finds_of']}" if "must_finds_of" in a else ""
+        out.append(f"| {a['job']} | {a['question']} | {a['size']} | {verdict} | " + (
+            f"{'; '.join(a['answer_rules_broken']).replace('|', '/') or 'kept'} | {a['words']} | {found} | {a['calls']} | {a['characters']:,} | {a['seconds']} |"
+            if a["answer"] else f"failed: {a['failed'].replace('|', '/')} | | {found} | | | |"))
     out += ["", "## Must-finds", "", saved["must_finds"]]
     for a in answers:
         out += ["", "<details><summary>" + a["question"] + "</summary>", "", a["answer"], "", "</details>"]
@@ -437,9 +549,12 @@ def main():
     args = sys.argv[1:]
     mode = args.pop(0) if args else ""
     pair = [args.pop(0) for _ in range(2)] if mode == "--compare" and len(args) >= 2 else []
-    if mode not in ("", "--ask", "--compare") or (mode == "--compare" and not pair) or any(a not in "12345" or len(a) != 1 for a in args):
-        sys.exit("Usage: uv run yardstick.py [--ask [job 1-5 ...] | --compare OLD.json NEW.json [job 1-5 ...]]")
-    jobs = sorted({int(a) for a in args})
+    saved = args.pop(0) if mode == "--rescore" and args else ""
+    if (mode not in ("", "--ask", "--compare", "--rescore") or (mode == "--compare" and not pair) or (mode == "--rescore" and (not saved or args))
+            or any(a not in ("1", "2", "3", "4", "5", "simple") for a in args)):
+        sys.exit("Usage: uv run yardstick.py [--ask [job ...] | --rescore RUN.json | --compare OLD.json NEW.json [job ...]]\n"
+                 "A job is 1 to 5, or simple for the three simple questions; --ask with none asks all 28.")
+    jobs = sorted({int(a) for a in args if a != "simple"}) + ["simple"] * ("simple" in args)
     if mode == "--compare":
         path = compare(*pair, jobs, typed_choice, open_page, lambda: random.random() < 0.5, RUNS)
         with open(path, encoding="utf-8") as f:
@@ -449,13 +564,14 @@ def main():
     if not DB.exists():
         sys.exit(f"No database at {DB}: run uv run fetch.py (or --restore) first.")
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
-    if mode == "--ask":
-        path = run(jobs or [1, 2, 3, 4, 5], con, evals.library(str(DB)), evals.ask, RUNS, date.today(), must_finds(con))
+    if mode in ("--ask", "--rescore"):
+        path = (rescore(saved, con, evals.library(str(DB))) if saved else
+                run(jobs or [1, 2, 3, 4, 5, "simple"], con, evals.library(str(DB)), evals.ask, RUNS, date.today(), must_finds(con) + "\n\n" + guard(con)))
         with open(path[:-5] + ".md", encoding="utf-8") as f:
             print(f.read().split("\n<details>")[0])
         print(f"Saved: {path}")
         return
-    print(must_finds(con))
+    print(must_finds(con) + "\n\n" + guard(con))
 
 
 if __name__ == "__main__":

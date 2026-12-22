@@ -96,6 +96,18 @@ _Avoid_: Embedding model, encoder
 A question about the teachings, scriptures, history, leaders or practices of The Church of Jesus Christ of Latter-day Saints. It is answered only from the collection's talks and the standard works, drawing on several kinds of source where they speak to it; every claim is cited, whether quoted or put in the answer's own words, and nothing comes from outside the collection. When the collection holds nothing on it, the answer says so. Questions about other faiths are not gospel questions here.
 _Avoid_: Religious question (wider than the collection can answer), gospel topic (a Gospel Topics page)
 
+**Accurate answer**:
+An answer that is right and complete: every quote is exact, every claim is true to the source it links, and it draws on the best talks and verses the collection holds on the question. Being right is required of every answer; being complete is a matter of degree.
+_Avoid_: Good answer, quality, correct (when completeness is meant too)
+
+**Answer size**:
+How long an answer to a gospel question should be, set by the question: simple (one fact, verse or quote), ordinary (most questions) or deep (a lot of ground, or depth asked for).
+_Avoid_: Length limit, tier
+
+**More on this**:
+The short list that ends a simple or ordinary answer: the best talks and verses found but not used, each linked with why it is worth reading.
+_Avoid_: Further reading, see also
+
 **Yardstick**:
 The fixed set of study questions, five for each study job, that every improvement is judged by, before and after.
 _Avoid_: Benchmark, test suite, evals
@@ -145,6 +157,10 @@ _Avoid_: Popularity, frequency, hits
 **Chapter citation**:
 A citation of a whole chapter with no verses named, such as John 1. It does not count as citing any single verse.
 _Avoid_: Citation (when meaning a whole chapter)
+
+**Verse footnote**:
+A lettered note the Church attaches to a word of a verse by a marker, such as 1 Nephi 3:7c on "prepare". One note can hold several kinds: cross-references (`cross-ref`), Topical Guide topics (`tg`), Hebrew and Greek notes (`trn`), alternate wordings (`or`), explanations (`ie`), Joseph Smith Translation notes (`jst`), and now and then Bible Dictionary (`bd`) or Triple Combination index (`triple-index`) entries.
+_Avoid_: Footnote alone (a talk's note), study note
 
 **Cross-reference**:
 A link the Church made from one verse to another in a scripture footnote; a Church-made gospel parallel.

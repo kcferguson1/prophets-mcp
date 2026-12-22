@@ -912,6 +912,32 @@ try:
     assert "Hope" not in search_passages(mc, "sorrow", None) and "Mourn" in search_passages(mc, "sorrow", None)  # keywords alone
     mc.execute("INSERT INTO passages VALUES ('New', 'A new talk.', 'dallin-h-oaks', 'Dallin H. Oaks', 'Liahona', '2026-01', 'https://m/9', 'p1')")
     fetch.meanings_step(mc)  # a failed fill is reported, not raised, so the rest of the update still counts
+    # #128: meanings record their model. Another model's are never compared with this one's (a same-size model would
+    # mix silently, a bigger one crash): word search alone until the next update remakes every one.
+    fetch.embed = fake_embed
+    fetch.fill_meanings(mc)
+    assert "Hope" in search_passages(mc, "sorrow", None)  # loaded into the server's cache
+    real_model, fetch.MEANING_MODEL = fetch.MEANING_MODEL, "other/model, 768 numbers"
+    assert "Hope" not in search_passages(mc, "sorrow", None) and "Mourn" in search_passages(mc, "sorrow", None)  # not from the cache
+    assert search_verses(mc, "sorrow", None).startswith("No verse matched")
+    assert "Meanings aren't ready" in server.related_passages(rel, "t/A", 1)  # nor related
+    def stops(texts, query=False):
+        raise OSError("stopped mid-rebuild")
+    fetch.embed = stops
+    fetch.meanings_step(mc)  # the rebuild starts by dropping every old meaning, then stops
+    assert mc.execute("SELECT COUNT(*) FROM meanings").fetchone()[0] == 0 and "Hope" not in search_passages(mc, "sorrow", None)
+    fetch.embed = fake_embed
+    embedded.clear()
+    fetch.fill_meanings(mc)  # resumed by the next update: every paragraph and verse, under the new model
+    assert mc.execute("SELECT COUNT(*) FROM meanings").fetchone()[0] == 6 and "Hope" in search_passages(mc, "sorrow", None)
+    fetch.MEANING_MODEL = real_model
+    assert "Hope" not in search_passages(mc, "sorrow", None)  # an older server, or a copy restored from another model's
+    # A database from before the record has only today's model's meanings: kept, used and recorded, not remade.
+    mc.execute("DELETE FROM meaning_model")
+    assert "Hope" in search_passages(mc, "sorrow", None)
+    embedded.clear()
+    fetch.fill_meanings(mc)
+    assert embedded == [] and mc.execute("SELECT name FROM meaning_model").fetchall() == [(fetch.MEANING_MODEL,)]
 finally:
     fetch.embed = real_embed
 
@@ -1056,6 +1082,20 @@ try:
         db.execute("INSERT INTO passages VALUES ('T', 'Text.', 'dallin-h-oaks', 'Dallin H. Oaks', 'Liahona', '2026-01', 'https://t', 'p1')")
     server.update_if_stale()
     assert len(started) == 4 and started[3][0][-1] == "--meanings", "checked, but meanings missing: fill them in alone"
+    with closing(connect(fetch.DB)) as db:
+        real_embed, fetch.embed = fetch.embed, fake_embed
+        try:
+            fetch.fill_meanings(db)
+        finally:
+            fetch.embed = real_embed
+    server.update_if_stale()
+    assert len(started) == 4, "meanings filled by this model: nothing to do"
+    real_model, fetch.MEANING_MODEL = fetch.MEANING_MODEL, "other/model, 768 numbers"
+    try:
+        server.update_if_stale()
+        assert len(started) == 5 and started[4][0][-1] == "--meanings", "meanings from another model: remake them"
+    finally:
+        fetch.MEANING_MODEL = real_model
 finally:
     server.subprocess.Popen = real_popen
 

@@ -117,7 +117,7 @@ def quotes(answer: str) -> list[tuple[str, bool, bool]]:
 
 # A credit that is only a scripture reference ("— 2 Nephi 2:11", "— Joseph Smith—History 1:17"): how a verse's credit
 # reads once a plain-text copy has dropped its link.
-REFERENCE = re.compile(r"^—\s*(\d )?[A-Z][A-Za-z&.— ]*? \d+:\d+([–-]\d+)?$")
+REFERENCE = re.compile(r"^—\s*(\d )?[A-Z][A-Za-z&.— ]*? \d+:\d+([–-]\d+)?(?: · Source)?$")
 
 
 # A verse's reference on a line of its own above its quote, set in bold, italics or a heading, linked or not:

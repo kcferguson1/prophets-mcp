@@ -61,7 +61,10 @@ CITE = (
     "Footnotes under a paragraph give its sources: when one shows the paragraph quotes someone else, say whose words they are."
 )
 FOOTNOTE_WORDS = 60  # per footnote in search results; get_talk shows them whole
-QUOTE_VERSES = "Quote verses exactly as returned and cite each with its reference and Source link."
+QUOTE_VERSES = (
+    "Quote verses exactly as returned, without their verse numbers, each quote with its Credit line under it, the reference "
+    "there changed to just the verses you quote."
+)
 # Issue #32: Claude picks tools from these words, so they say when to use the server, not only what it holds.
 GOSPEL = (
     "Use these tools for every gospel question: anything about the teachings, scriptures, history, leaders or practices of "
@@ -88,7 +91,9 @@ ANSWER = (
     "have used it. Draw on several kinds of source where they speak to it: scripture, the First Presidency and the Quorum "
     "of the Twelve, other Church leaders, Saints, Gospel Topics essays and BYU speeches. Make connections with related "
     "(parallels to a passage in other talks, sources and decades), cites (talks resting on the same verse) and the sources "
-    "filter. Write mostly in your own words, each point linked to the passages it rests on, quoting each passage exactly and "
+    "filter. Connect verses the same way: cross-references are the Church's own links, so use them first; related verses are "
+    "found by machine, so use only one that teaches the same truth and never call it the Church's link. Write mostly in your "
+    "own words, each point linked to the passages it rests on, quoting each passage exactly and "
     "as long as it needs to be. Retell a story in three to five sentences (read around it with get_talk) and quote its key line rather "
     "than quoting it paragraph by paragraph. " + SIZES + " Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
     "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, with any words left out marked …, as a block quote with "
@@ -692,6 +697,11 @@ def anchored(url: str, anchor: str | None) -> str:
     return f"{url}&id={anchor}#{anchor}" if anchor else url
 
 
+def verse_credit(ref: str, url: str, anchor: str | None) -> str:
+    """The line to put under a quoted verse, shaped like a talk's credit (#133)."""
+    return f"Credit: — **{re.sub(r'(?<=\d)-(?=\d)', '–', ref)}** · [Source]({anchored(url, anchor)})"
+
+
 def verse_runs(verses: list[int]) -> str:
     """Verse numbers as the Church writes them: [3, 50] is "3, 50", [11, 12, 13] is "11–13"."""
     runs: list[list[int]] = []
@@ -783,7 +793,7 @@ def verse_parallels(con: sqlite3.Connection, reference: str) -> str:
         "SELECT url, anchor FROM verses WHERE book = ? AND CAST(chapter AS INTEGER) = ? AND CAST(verse AS INTEGER) = ?", (book, chapter, first)
     ).fetchone()
     notes = cross_references(con, url, first)
-    out = [f"# Gospel parallels to {book} {chapter}:{first}\nSource: {anchored(url, anchor)}",
+    out = [f"# Gospel parallels to {book} {chapter}:{first}\n{verse_credit(f'{book} {chapter}:{first}', url, anchor)}",
            "## Cross-references (the Church's, from this verse's footnotes)"]
     if notes is None:
         out[-1] += ("\nThis library doesn't have the scripture footnotes yet: they arrive with the next weekly update. "
@@ -821,7 +831,7 @@ def search_verses(con: sqlite3.Connection, query: str, volume: str | None, limit
         (match, *params, limit * POOL),
     ).fetchall()
     rows = blend(con, "verses", "ref, text, url, anchor", keyword, closest(con, "verses", query, where, params, limit * POOL))[:limit]
-    out = [f"## {ref}\nSource: {anchored(url, anchor)}\n\n{text}" for _, ref, text, url, anchor in rows]
+    out = [f"## {ref}\n{verse_credit(ref, url, anchor)}\n\n{text}" for _, ref, text, url, anchor in rows]
     return "\n\n---\n\n".join(out) or f'No verse matched "{echoed(query)}". Try other words.'
 
 
@@ -1162,7 +1172,7 @@ def lookup_verses(con: sqlite3.Connection, reference: str, context: int = 0, spe
         more = study(con, book, chapter, asked, speaker)
     else:
         more = citation_counts(con, book, chapter, asked, f"{book} {chapter}:{span}" if named else None, speaker)
-    return f"## {book} {chapter}:{span}{note}\nSource: {anchored(asked[0][2], asked[0][3])}\n\n{lines}\n\n{more}"
+    return f"## {book} {chapter}:{span}{note}\n{verse_credit(f'{book} {chapter}:{span}', *asked[0][2:])}\n\n{lines}\n\n{more}"
 
 
 def lookup_references(con: sqlite3.Connection, references: str, context: int = 0, speaker: str | None = None) -> str:
@@ -1577,7 +1587,7 @@ def main():
     else:
         coverage = (f"talks by the First Presidency, the Quorum of the Twelve Apostles, apostles who died since 2021 (and, from 2000 on, those who served since 2000), and the Relief Society, "
                     f"Young Women and Primary general presidencies, plus every General Conference talk given by a member of the First Presidency or the Twelve since 1971, every General Conference talk since {EVERYONE_SINCE} and those "
-                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, the four volumes of Saints, the Church's history, the General Handbook, Preach My Gospel, the For the Strength of Youth guide, the Bible Dictionary, the Church's Topics and Questions, the Come, Follow Me manuals for 2024 to 2027, the Teachings of Presidents of the Church books, James E. Talmage's Jesus the Christ, and the proclamations of the First Presidency and the Twelve")
+                    f"speakers' BYU speeches, some of BYU's most-viewed speeches by other Church leaders and BYU faculty, the Church's Gospel Topics essays, the four volumes of Saints, the Church's history, the General Handbook, Preach My Gospel, the For the Strength of Youth guide, the Bible Dictionary, the Church's Topics and Questions, the Come, Follow Me manuals for 2024 to 2027, the Teachings of Presidents of the Church books, James E. Talmage's Jesus the Christ, the proclamations of the First Presidency and the Twelve, and those leaders' articles in the Church's magazines and talks in its broadcasts")
         mcp = MCPServer("The Prophets", instructions=f"{GOSPEL} {ANSWER} It searches {coverage}. {CITE} {scripture_note}")
 
         @mcp.tool(description=f"Use for any gospel question, before answering. Search {coverage}. Results come highest authority first. Optionally limit to speakers: a list of names (\"Dallin H. Oaks\") or slugs; no need to call list_speakers first. {FILTERS} {CITE}")
@@ -1614,7 +1624,7 @@ def main():
     def search_scriptures(query: str, volume: str | None = None, limit: int = 8) -> str:
         return search_verses(con, query, volume, max(1, min(limit, 20)))
 
-    @mcp.tool(description=f'Get the exact text of a scripture reference, like "Moroni 10:4-5", "D&C 121:7-8", "1 Nephi 3:7" or "Alma 32" (a whole chapter). To study a verse, ask for it alone (or up to 5 verses in a row): you get the links in its verse footnotes, related verses, who taught from it with counts and its most-quoted phrases, and up to 4 citing passages in full. To fetch wording, get every reference you need in one call, separated by semicolons: "Moroni 10:4-5; D&C 121:7-8; Alma 32:21"; each then gets its text, the links in its verse footnotes and a citation count only. 6 or more verses, or a whole chapter, get the text and how many talks cite each verse. Optional context (0-10) adds that many verses before and after, within the chapter, as text only; the asked-for verse numbers are then bold, only to tell them apart, so leave the bold out of quotes, and cite a context verse by its own number in the same chapter. Citations come from scripture links and references in talks and their footnotes; a verse quoted without a reference is not counted. {QUOTE_VERSES}')
+    @mcp.tool(description=f'Get the exact text of a scripture reference, like "Moroni 10:4-5", "D&C 121:7-8", "1 Nephi 3:7" or "Alma 32" (a whole chapter). To study a verse, ask for it alone (or up to 5 verses in a row): you get its cross-references and other verse footnotes, related verses, who taught from it with counts and its most-quoted phrases, and up to 4 citing passages in full. To fetch wording, get every reference you need in one call, separated by semicolons: "Moroni 10:4-5; D&C 121:7-8; Alma 32:21"; each then gets its text, the links in its verse footnotes and a citation count only. 6 or more verses, or a whole chapter, get the text and how many talks cite each verse. Optional context (0-10) adds that many verses before and after, within the chapter, as text only; the asked-for verse numbers are then bold, only to tell them apart, so leave the bold out of quotes, and cite a context verse by its own number in the same chapter. Citations come from scripture links and references in talks and their footnotes; a verse quoted without a reference is not counted. {QUOTE_VERSES}')
     def get_verses(reference: str, context: int = 0) -> str:
         return lookup_references(con, reference, max(0, min(context, 10)), speaker)
 

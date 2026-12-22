@@ -346,7 +346,10 @@ def grade(con: sqlite3.Connection, rule: str, answer: str, returned: str, today:
         case "added":
             first = taught_since(today, 30)  # whats_new's own measure of new (#127): taught or published, not collected
             month = month_year(first)
-            return [f"names a talk taught or published before {month}: {t}" for t in talks if about(con, t)[2][:7] < first] if talks else ["names no talk"]
+            def newest(t: str) -> str:  # whats_new links a book in parts as a whole: as new as its newest part
+                link = talk_link(t)
+                return con.execute("SELECT MAX(date) FROM passages WHERE url = ? OR url LIKE ?", (link, link.split("?")[0] + "/%")).fetchone()[0] or ""
+            return [f"names a talk taught or published before {month}: {t}" for t in talks if newest(t)[:7] < first] if talks else ["names no talk"]
         case "lesson":
             url, title = lesson(con, today) or ("", "")
             if not (m := re.search(r"([A-Z][a-z]+) (\d+)–(?:[A-Z][a-z]+ )?(\d+)", title)):

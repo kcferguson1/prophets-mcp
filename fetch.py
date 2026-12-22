@@ -565,8 +565,8 @@ _model = None
 
 
 def embed(texts: list[str], query: bool = False) -> np.ndarray:
-    """Each text's meaning as a unit-length row of DIMENSIONS numbers. A query gets the model's search instruction
-    added, and loads the model only from disk, so a search never waits on a download."""
+    """Each text's meaning as a unit-length row of DIMENSIONS numbers. A query loads the model only from disk, so a
+    search never waits on a download, and goes without the model's search instruction, which lost must-finds (#122)."""
     global _model
     if _model is None:
         from fastembed import TextEmbedding  # here, not at the top: loading it takes a second the server shouldn't spend at startup

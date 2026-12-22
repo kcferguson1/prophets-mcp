@@ -92,6 +92,18 @@ _Avoid_: Semantic search, vector search, AI search
 A question about the teachings, scriptures, history, leaders or practices of The Church of Jesus Christ of Latter-day Saints. It is answered only from the collection's talks and the standard works, drawing on several kinds of source where they speak to it; every claim is cited, whether quoted or put in the answer's own words, and nothing comes from outside the collection. When the collection holds nothing on it, the answer says so. Questions about other faiths are not gospel questions here.
 _Avoid_: Religious question (wider than the collection can answer), gospel topic (a Gospel Topics page)
 
+**Yardstick**:
+The fixed set of study questions, five for each study job, that every improvement is judged by, before and after.
+_Avoid_: Benchmark, test suite, evals
+
+**Must-find**:
+A passage or verse that a good search has to surface for a yardstick question, chosen by the user.
+_Avoid_: Expected result, gold answer, ground truth
+
+**Current teaching**:
+A talk by a living member of the First Presidency or the Quorum of the Twelve Apostles, given in the last five years. Both parts are needed: a living apostle's talk from decades ago is not current teaching, and neither is a recent talk by any other speaker. A talk stops being current teaching when it passes five years old or its speaker dies.
+_Avoid_: Recent talk, latest teaching, living prophets' talks (each names only one of the two parts)
+
 **Story**:
 An account of real people and events told in a talk or a chapter of Saints, often across several paragraphs; retold briefly in an answer, with its key line quoted.
 _Avoid_: Anecdote, example, illustration
@@ -99,6 +111,10 @@ _Avoid_: Anecdote, example, illustration
 **Related passage**:
 A passage from a different talk that says much the same thing in other words, found by what it means rather than the words it shares; the way to draw parallels across speakers, sources and decades.
 _Avoid_: Similar passage, match, duplicate
+
+**Gospel parallel**:
+A link between two things in the collection that teach the same truth: passage to passage, verse to passage, verse to verse, or one teaching traced across speakers and decades. A related passage is one kind.
+_Avoid_: Connection, similarity, link (a Source link is a web address)
 
 ### Scriptures
 
@@ -125,3 +141,11 @@ _Avoid_: Popularity, frequency, hits
 **Chapter citation**:
 A citation of a whole chapter with no verses named, such as John 1. It does not count as citing any single verse.
 _Avoid_: Citation (when meaning a whole chapter)
+
+**Cross-reference**:
+A link the Church made from one verse to another in a scripture footnote; a Church-made gospel parallel.
+_Avoid_: Citation (a talk pointing at a verse), footnote (the note that holds it)
+
+**Related verse**:
+A verse that says much the same thing as another verse in other words, found by what it means; a machine-found gospel parallel, never one the Church made.
+_Avoid_: Cross-reference, similar verse, match

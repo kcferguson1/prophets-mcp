@@ -94,10 +94,11 @@ A cross-encoder reads the query and a passage together and outputs one relevance
 | ms-marco-MiniLM-L-6-v2 | Apache-2.0 | 0.160 | 0.250 | 0.65 s | 0.29 s |
 | **jina-reranker-v1-turbo-en** | Apache-2.0 | **0.194** | **0.280** | 0.74 s | 0.33 s |
 | bge-reranker-base | MIT | 0.154 | 0.268 | 3.2 s | 1.6 s |
-| bge-reranker-v2-m3 (int8) | Apache-2.0 | no result | no result | – | – |
+| bge-reranker-v2-m3 (int8) | Apache-2.0 | not measured: too slow on this machine | – | – | – |
 
 - The larger `bge-reranker-base` was five times slower than the two small re-rankers and scored no better.
-- The `bge-reranker-v2-m3` run left no result file. The laptop slept during it, so whether it failed or was only cut off is unknown.
+- **`bge-reranker-v2-m3` was too slow to measure.** It used about 172 minutes of CPU time (10,318 s user, at about 450% CPU, 6.8 GB peak) without finishing the 400 queries, and was stopped. That is itself the finding: it is not practical on a laptop CPU. Its 12.3-hour wall time crossed hours of laptop sleep and means nothing.
+- **Timings and sleep:** speeds here are the script's own per-call medians, not wall time. The `bge-reranker-base` run was kept awake with `caffeinate`, and the power log shows no sleep during it.
 - Every tool answers in under 0.3 seconds today, so a small re-ranker would about double a search's tool time. Tool time is about 3% of an answer, so the cost is small if the gain is real.
 
 - The Sentence Transformers card for `ms-marco-MiniLM-L6-v2` gives 1,800 docs/s, measured on a V100 GPU; the pilot got about 175 pairs/s on the M5's CPU for short queries.
@@ -186,6 +187,6 @@ uv run python bench.py rerank Xenova/ms-marco-MiniLM-L-6-v2   # each re-ranker
 - The column mapping of the EmbeddingGemma paper's Table 7 (headers were garbled in the HTML; retrieval 55.7, bge-base 54.8, mxbai 55.4 are read from value order).
 - bge-reranker-v2-m3's published BEIR gains (shown only as images on its card), and its pilot score (it did not finish).
 - Speeds and memory on the Mac mini; CoreML acceleration.
-- Whether a re-ranker still helps on top of EmbeddingGemma or granite, and why the bge-reranker-v2-m3 run left no result.
+- Whether a re-ranker still helps on top of EmbeddingGemma or granite.
 - Whether the gains hold for short questions and for passage-to-passage parallels (no answer key yet).
 - Whether a smaller EmbeddingGemma ONNX build (q8/q4 weights from `onnx-community`) loads through `fastembed`'s `add_custom_model`; `fastembed` uses the float32 `onnx/model.onnx`.

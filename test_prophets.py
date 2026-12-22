@@ -519,35 +519,37 @@ assert ": New Light · Talk ID: liahona/2026/11/new-light · https://" in new, n
 # newly collected become one count line per source; upcoming lessons soonest first; at most WHATS_NEW_EACH per source.
 for n in range(12):
     fetch.save(con, "church", "Bible Dictionary", f"Bible Dictionary, Entry {n:02}", "2025", f"https://b/d/{n}", fetch.Reading([("p1", "x")]), "The Church of Jesus Christ of Latter-day Saints")
-    fetch.save(con, "church", "Come, Follow Me", f"Lesson {n:02}", f"2027-{n + 1:02}-04", f"https://c/f/{n}", fetch.Reading([("p1", "x")]), "The Church of Jesus Christ of Latter-day Saints")
+    fetch.save(con, "church", "Come, Follow Me", f"Come, Follow Me—New Testament 2027, Lesson {n:02}", f"2027-{n + 1:02}-04", f"https://www.churchofjesuschrist.org/study/manual/cfm-nt-2027/{n}?lang=eng", fetch.Reading([("p1", "x")]), "The Church of Jesus Christ of Latter-day Saints")
 fetch.save(con, "gerrit-w-gong", "BYU Speeches", "Covenant Belonging", "2026-12-08", "https://g/b/", fetch.Reading([("p1", "x")]))
 fetch.save(con, "dallin-h-oaks", "Liahona", "Draw Closer", "2027-02", "https://o/d/", fetch.Reading([("p1", "x")]))
 fetch.save(con, "russell-m-nelson", "Liahona", "Joyful", "2026-11", "https://n/j/", fetch.Reading([("p1", "x")]))
 fetch.save(con, "dallin-h-oaks", "Ensign", "Reread", "2015-04", "https://o/r/", fetch.Reading([("p1", "x")]))
+for n in (1, 2):  # dated by the month collected, so never "new"; one of them changed since it was last read
+    fetch.save(con, "church", "General Handbook", f"General Handbook, {n}. Chapter{' (updated)' if n == 2 else ''}", "2026-12", f"https://www.churchofjesuschrist.org/study/manual/general-handbook/{n}-x?lang=eng", fetch.Reading([("p1", "x")]), "The Church of Jesus Christ of Latter-day Saints")
 con.execute("UPDATE added SET at = '2026-12-21 10:00:00' WHERE at > '2026-12-21'")
 big = recent_additions(con, None, 30, today)
 lines = big.split("\n")
-assert lines[0] == "No full update has finished yet; updates run weekly, and daily from the Wednesday after General Conference until its talks are in.", lines[0]
+assert lines[0] == "Last update: none finished yet. Updates run weekly, and daily after General Conference until its talks are in.", lines[0]
 assert "16 taught or published since November 2026 and added in the last 30 days: 12 Come, Follow Me, 3 Liahona, 1 BYU Speeches." in big, big
 living = big.split("Living prophets and apostles:\n", 1)[1].split("\n\n")[0].split("\n")
 assert [line.split(": ", 1)[1].split(" · ")[0] for line in living] == ["Draw Closer", "Covenant Belonging"], living
 assert "- Dallin H. Oaks, 2027-02, Liahona: Draw Closer · Talk ID: " in big, big
 assert big.index("Living prophets and apostles:") < big.index("\nLiahona:\n") < big.index("Joyful") < big.index("\nCome, Follow Me:"), big  # the Church's own last
 assert "Russell M. Nelson (died 2025), 2026-11, Liahona: Joyful" in big and big.index("Joyful") > big.index("New Light"), big
-lessons = [line.split(": ", 1)[1].split(" · ")[0] for line in big.split("\nCome, Follow Me:\n", 1)[1].split("\n\n")[0].split("\n")]
-assert lessons == [f"Lesson {n:02}" for n in range(10)], lessons
+# A Church publication in many parts is one line per book, with its link; the Handbook's current text is "collected", not new.
+assert "\nCome, Follow Me:\n- Come, Follow Me—New Testament 2027: 12 parts, 2027-01-04 to 2027-12-04 · https://www.churchofjesuschrist.org/study/manual/cfm-nt-2027?lang=eng\n" in big, big
+assert "\nGeneral Handbook:\n- General Handbook: its current text was collected, 2 chapters, 1 of them changed · https://www.churchofjesuschrist.org/study/manual/general-handbook?lang=eng" in big, big
 assert "Entry" not in big and "Reread" not in big and "Old News" not in big, big
 assert big.endswith("Older talks and articles also collected in the last 30 days, taught or published before November 2026 (read again, or from a source newly added to the library); not listed:\n- Bible Dictionary: 12\n- Ensign: 1"), big
-assert "Up to 10" not in new and "Up to 10 of each group" in big  # a short list is shown whole
+assert "Up to 10" not in new  # a short list is shown whole
 assert "Draw Closer" in recent_additions(con, "oaks", 30, today) and "Covenant Belonging" not in recent_additions(con, "oaks", 30, today)
-con.execute("DELETE FROM passages WHERE source IN ('Bible Dictionary', 'Come, Follow Me') OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/')")
-con.execute("DELETE FROM added WHERE source IN ('Bible Dictionary', 'Come, Follow Me') OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/')")
+con.execute("DELETE FROM passages WHERE source IN ('Bible Dictionary', 'Come, Follow Me', 'General Handbook') OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/')")
+con.execute("DELETE FROM added WHERE source IN ('Bible Dictionary', 'Come, Follow Me', 'General Handbook') OR url IN ('https://g/b/', 'https://o/d/', 'https://n/j/', 'https://o/r/')")
 # #127: while a conference's text isn't out, whats_new says it was held and when its text is expected.
 assert "General Conference was held October 3–4, 2026. Its talks aren't in this library yet: the Church publishes their text a few days later, usually by Wednesday, October 7, and the next update adds it." in recent_additions(con, None, 30, datetime.date(2026, 10, 5))
 assert "General Conference is being held September 30–October 1, 2023." in recent_additions(con, None, 30, datetime.date(2023, 9, 30))
 assert "Its talks aren't in this library yet; it checks for their text each day until October 18." in recent_additions(con, None, 30, datetime.date(2026, 10, 9))
 assert "General Conference was held" not in recent_additions(con, None, 30, datetime.date(2026, 10, 19)), "retries over: no note"
-assert "General Conference was held" not in recent_additions(con, None, 30, datetime.date(2026, 4, 8)), "its talks are in: no note"
 assert "- Clark G. Gilbert, 2026-04, General Conference: Come Home · Talk ID: general-conference/2026/04/15gilbert · https://" in list_sources(con, "clark-g-gilbert")
 # list_talks across speakers: a conference by date and source, in the order its talks were given (their link numbers).
 conf = "https://www.churchofjesuschrist.org/study/general-conference/2026/10/"
@@ -708,7 +710,7 @@ assert "- Russell M. Nelson (died 2025) and Wendy W. Nelson, 2024-10" in list_so
 assert "(died" not in list_sources(con, "henry-b-eyring")
 assert "- BYU Speeches: 1" in recent_additions(con, "dallin-h-oaks", 90, today)  # Old News: an older addition, counted
 assert "Nothing added" in recent_additions(con, "henry-b-eyring", 30, today)
-assert new.startswith("No full update has finished yet;")  # the test index has never finished a full run
+assert new.startswith("Last update: none finished yet.")  # the test index has never finished a full run
 
 # Scriptures: verses only (no chapter heading or "The End"), numbers from the id, titles with non-breaking spaces cleaned.
 chapter = {"meta": {"title": "1\xa0Nephi 3"}, "content": {"body":
@@ -1191,6 +1193,28 @@ assert server.conference_weekend(datetime.date(2026, 10, 2)) == ("2026-04", date
 assert server.conference_weekend(datetime.date(2023, 9, 30)) == ("2023-10", datetime.date(2023, 10, 1)), "Saturday the 30th: October's"
 assert server.conference_weekend(datetime.date(2029, 3, 31)) == ("2029-04", datetime.date(2029, 4, 1)), "Saturday the 31st: April's"
 assert server.conference_weekend(datetime.date(2027, 1, 15)) == ("2026-10", datetime.date(2026, 10, 4))
+# Is a conference in? Its talks with their text (MIN_WORDS words: a summary page doesn't count), as many as the fewest of
+# the earlier conferences since everyone's talks were collected.
+cdb = connect(os.path.join(tempfile.mkdtemp(), "c.db"))
+def gc_talk(month, n, text=" ".join(["word"] * fetch.MIN_WORDS)):
+    cdb.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", ("T", text, "x", "X", "General Conference", month, f"https://gc/{month}/{n}", "p1"))
+for n in range(3):
+    gc_talk("2025-04", n)
+    gc_talk("2025-10", n)
+gc_talk("2025-10", 3)
+gc_talk("2020-10", 0)  # before EVERYONE_FROM only the roster's talks were collected: not a measure
+wed = datetime.date(2026, 10, 7)
+assert server.conference_pending(cdb, wed) == ("2026-10", datetime.date(2026, 10, 4), 0)
+gc_talk("2026-10", 0)
+gc_talk("2026-10", 1, "A summary only, until the text comes.")
+assert server.conference_pending(cdb, wed) == ("2026-10", datetime.date(2026, 10, 4), 1), "a summary isn't the text"
+gc_talk("2026-10", 2)
+assert "General Conference was held October 3–4, 2026. Part of it is in this library (2 talks so far); it checks for the rest each day until October 18." in recent_additions(cdb, None, 30, wed)
+gc_talk("2026-10", 3)
+assert server.conference_pending(cdb, wed) is None, "as many as the fewest earlier conference: in"
+assert "General Conference was held" not in recent_additions(cdb, None, 30, wed), "its talks are in: no note"
+assert server.conference_pending(cdb, datetime.date(2026, 10, 19)) is None
+cdb.close()
 # The update choice: weekly as before; from the Wednesday after a conference whose text isn't in, one full update if the
 # last finished before that Wednesday, then one light conference-only retry a day, until its talks are in or 14 days pass.
 due = server.conference_update
@@ -1201,6 +1225,8 @@ assert due(datetime.date(2026, 10, 7), sun, None, None) == "full", "a new instal
 assert due(datetime.date(2026, 10, 7), sun, datetime.date(2026, 10, 7), None) == "conference", "updated today without the text: light retry"
 assert due(datetime.date(2026, 10, 8), sun, datetime.date(2026, 10, 7), datetime.date(2026, 10, 7)) == "conference", "Thursday: try again"
 assert due(datetime.date(2026, 10, 8), sun, datetime.date(2026, 10, 7), datetime.date(2026, 10, 8)) is None, "once a day"
+assert due(datetime.date(2026, 10, 7), sun, datetime.date(2026, 10, 1), datetime.date(2026, 10, 7)) is None, "the Wednesday full update was today's try"
+assert due(datetime.date(2026, 10, 8), sun, datetime.date(2026, 10, 1), datetime.date(2026, 10, 7)) == "conference", "that full update failed: retry lightly, not in full"
 assert due(datetime.date(2026, 10, 18), sun, datetime.date(2026, 10, 7), datetime.date(2026, 10, 17)) == "conference", "day 14: last try"
 assert due(datetime.date(2026, 10, 19), sun, datetime.date(2026, 10, 7), datetime.date(2026, 10, 18)) is None, "never in: retries end, weekly goes on"
 assert due(datetime.date(2026, 11, 20), sun, datetime.date(2026, 9, 1), None) is None, "asleep for weeks: past the window, the weekly rule"
@@ -1259,15 +1285,16 @@ try:
     assert len(started) == 6 and started[5][0][-1].endswith("fetch.py"), "last full update before the Wednesday: full"
     at = time.mktime(wednesday.timetuple()) + 3600
     os.utime(fetch.CHECKED, (at, at))
-    server.update_if_stale(wednesday)
-    assert len(started) == 7 and started[6][0][-1] == "--conference" and server.CONFERENCE_TRIED.exists(), "then the light retry"
+    assert server.CONFERENCE_TRIED.exists(), "the full update counts as the day's try"
     os.utime(server.CONFERENCE_TRIED, (at, at))
     server.update_if_stale(wednesday)
-    assert len(started) == 7, "once a day: a restarted server doesn't retry again"
+    assert len(started) == 6, "once a day: a restarted server doesn't retry again"
     server.update_if_stale(datetime.date(2027, 4, 8))
-    assert len(started) == 8 and started[7][0][-1] == "--conference", "the next day: again"
+    assert len(started) == 7 and started[6][0][-1] == "--conference", "the next day: the light retry"
+    server.update_if_stale(datetime.date(2027, 4, 9))
+    assert len(started) == 8 and started[7][0][-1] == "--conference", "and again"
     with closing(connect(fetch.DB)) as db, db:
-        db.execute("INSERT INTO passages VALUES ('C', 'Text.', 'dallin-h-oaks', 'Dallin H. Oaks', 'General Conference', '2027-04', 'https://c', 'p1')")
+        db.execute("INSERT INTO passages VALUES ('C', ?, 'dallin-h-oaks', 'Dallin H. Oaks', 'General Conference', '2027-04', 'https://c', 'p1')", (" ".join(["word"] * fetch.MIN_WORDS),))
     server.update_if_stale(datetime.date(2027, 4, 9))
     assert started[-1][0][-1] != "--conference", "its talks are in: no more retries"
     fetch.CHECKED.touch()

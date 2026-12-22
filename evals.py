@@ -144,6 +144,32 @@ def fragments(quote: str) -> list[str]:
     return [p for p in parts if len(p.split()) >= 4]
 
 
+TRIM_PAST = 200  # words; a longer paragraph may be trimmed to full sentences (server.WHOLE)
+
+
+def cut_short(quote: str, text: str) -> bool:
+    """Whether a talk's quote is only a piece of its paragraph: under three quarters of it (a lead-in like "President
+    Smith said:" may go), or, from a paragraph over TRIM_PAST words, cut inside a sentence. Another talk may quote the
+    same words, so one paragraph it fits is enough. `text` is library()'s: one paragraph a line."""
+    parts = fragments(quote)
+    if not parts:
+        return False
+    at = text.find(parts[0])
+    while at >= 0:
+        start, end = text.rfind("\n", 0, at) + 1, text.find("\n", at)
+        paragraph = text[start:end if end >= 0 else len(text)]
+        if all(p in paragraph for p in parts):
+            if len(paragraph.split()) <= TRIM_PAST:
+                fits = len(quote.split()) >= 0.75 * len(paragraph.split())
+            else:
+                around = [paragraph.partition(p)[::2] for p in parts]
+                fits = all(re.search(r"(^|[.!?…:][\"')]*\s*[\"'(]*)$", before) and re.match(r"[\"')]*($|[.!?…]|\s*…)", after) for before, after in around)
+            if fits:
+                return False
+        at = text.find(parts[0], start + len(paragraph))
+    return True
+
+
 def library(db: str) -> str:
     """Every paragraph, footnote and verse, in plain() form, joined so a fragment can be looked up in one step."""
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
@@ -184,15 +210,17 @@ def check(question: str, kind: str, answer: str, text: str, size: str = "ordinar
         missing = [f for f in fragments(quote) if plain(f) not in text]
         if missing:
             broken.append(f'quote not word for word in the library: "{missing[0][:120]}"')
+        elif not verse and cut_short(quote, text):
+            broken.append(f'quote is only part of its paragraph: "{quote[:80]}"')
         if not credited:
             broken.append(f'quote with no credit line: "{quote[:80]}"')
     talks = sum(not verse for *_, verse in found)  # the quote counts are for quotes from talks, any length; verses come apart
     fewest = 0 if kind == "none" or size == "simple" else 2  # with nothing found, or one fact linked, quoting nothing is right
-    length = words(answer)
+    length = words(answer) - sum(words(quote) for quote, *_ in found)  # the answer's own words: a full quote costs it nothing
     if not fewest <= talks <= (8 if size != "deep" or length <= 1000 else talks):  # a deep answer may quote more past 1,000 words
         broken.append(f"{talks} quotes from talks (rule: {fewest} to 8{', more past 1,000 words' if size == 'deep' else ''})")
     if length > LONGEST.get(size, length):
-        broken.append(f"{length} words (rule: {'a' if size == 'simple' else 'an'} {size} answer is about {LONGEST[size] * 2 // 3}, at most {LONGEST[size]})")
+        broken.append(f"{length} of its own words (rule: {'a' if size == 'simple' else 'an'} {size} answer is about {LONGEST[size] * 2 // 3}, at most {LONGEST[size]})")
     opening = answer.strip().split("\n\n")[0]
     if kind != "none" and DISCLAIMER.search(opening):  # with nothing found, saying so first is the answer
         broken.append(f'opens with a disclaimer: "{opening[:120]}"')

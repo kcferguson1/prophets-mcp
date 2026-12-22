@@ -133,7 +133,7 @@ A talk by a living member of the First Presidency or the Quorum of the Twelve Ap
 _Avoid_: Recent talk, latest teaching, living prophets' talks (each names only one of the two parts)
 
 **Story**:
-An account of real people and events told in a talk or a chapter of Saints, often across several paragraphs; retold briefly in an answer, with its key line quoted.
+An account of real people and events told in a talk or a chapter of Saints, often across several paragraphs; retold briefly in an answer, with its key paragraph quoted.
 _Avoid_: Anecdote, example, illustration
 
 **Related passage**:

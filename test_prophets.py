@@ -701,9 +701,10 @@ for guide in (server.ANSWER, server.HOW_TO_ANSWER):  # #139: three sizes, the us
                                     "a new teaching, source or period, never to repeat a point", "More on this: up to five")), guide
     assert "about 1,000 words" not in guide and "two to four" not in guide and "offer more" not in guide
 assert "never as an opening disclaimer" in server.ANSWER
-for rule in ("Retell a story briefly (read around its ¶ with get_talk) and quote its key line", "Connect sources: related finds parallels to any passage above in other talks, sources and decades",
+for rule in ("Retell a story briefly (read around its ¶ with get_talk) and quote its key paragraph", "Connect sources: related finds parallels to any passage above in other talks, sources and decades",
              "Search before saying the sources don't cover something", "when Saints or an essay quotes someone, say whose words they are", "each as a block quote with its result's Credit line under it as is"):
-    assert rule in server.HOW_TO_ANSWER, rule  # main's wording kept: only the length, quote count and More on this changed
+    assert rule in server.HOW_TO_ANSWER, rule  # main's wording kept: only the length, quote size and count and More on this changed
+assert all(server.WHOLE in g and "not the quotes" in g for g in (server.ANSWER, server.HOW_TO_ANSWER))  # whole paragraphs, which cost the answer no length
 # Credit lines are written by the server (#49): month and year, the speaker in bold, the title in italics, and for the
 # Church's own publications the work alone.
 assert server.month_year("2021-09-14") == "September 2021" and server.month_year("2025-10") == "October 2025" and server.month_year("1990") == "1990"
@@ -1863,9 +1864,9 @@ fetch.get = real_get
 # Answer tests (#66): the checks on a saved answer, without asking Claude. A quote must be word for word in the library
 # (… marks words left out), credited, 2 to 8 of them (none needed in a simple answer), at most 450 words simple or 900 ordinary (#139); no opening disclaimer; "didn't find", not "isn't there".
 import evals  # noqa: E402
-lib = evals.plain("Faith is to hope for things which are not seen, but which are true.\nCome home! Come home! Ye who are weary, come home!")
+lib = "Faith is to hope for things which are not seen, but which are true.\nCome home! Come home! Ye who are weary, come home!"  # one paragraph a line
 filler = " ".join(["word"] * 300)
-good = (f"Faith looks forward to what is true. {filler}\n\n> “Faith is to hope for things … which are true.”\n>\n> — *Bible Dictionary*, Faith, 2025\n\n"
+good = (f"Faith looks forward to what is true. {filler}\n\n> “Faith is to hope for things … but which are true.”\n>\n> — *Bible Dictionary*, Faith, 2025\n\n"
         "> Come home! Come home! Ye who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026")
 assert evals.check("q", "bd", good, lib) == [], evals.check("q", "bd", good, lib)
 bad = good.replace("Ye who are weary", "You who are weary").replace("— **Clark", "**Clark")
@@ -1874,11 +1875,20 @@ assert [f.split(":")[0] for f in found] == ["quote not word for word in the libr
 assert '"Come home! Come home! You who are weary, come home"' in found[0], found
 assert evals.check("q", "bd", "The Bible Dictionary, our scripture, says it. " + good, lib) == ['may call the Bible Dictionary scripture: "The Bible Dictionary, our scripture, says it."']
 assert evals.check("q", "why", "Short.", lib) == ["0 quotes from talks (rule: 2 to 8)"]  # short is fine
-assert evals.words(good) == 339 and evals.words("Two [words](https://x.org/a b c).") == 2  # link addresses aren't words
-assert evals.check("q", "bd", good + " more" * 600, lib) == ["939 words (rule: an ordinary answer is about 600, at most 900)"]
+assert evals.words(good) == 340 and evals.words("Two [words](https://x.org/a b c).") == 2  # link addresses aren't words
+assert evals.check("q", "bd", good + " more" * 600, lib) == ["920 of its own words (rule: an ordinary answer is about 600, at most 900)"]
 assert evals.check("q", "bd", good + " more" * 550, lib) == []  # a little over 600 is fine
 assert evals.check("q", "bd", good + " more" * 2000, lib, "deep") == []  # no cap on a deep answer
-assert evals.check("q", "bd", good + " more" * 150, lib, "simple") == ["489 words (rule: a simple answer is about 300, at most 450)"]
+assert evals.check("q", "bd", good + " more" * 150, lib, "simple") == ["470 of its own words (rule: a simple answer is about 300, at most 450)"]
+# A talk's quote is its whole paragraph, or full sentences of one over 200 words, and costs the answer no length
+wide = evals.plain("President Smith said: “We live in their presence, they see us. " + "They love us still. " * 60 + "They know us, and they care.”")
+assert not evals.cut_short("Come home! Come home! Ye who are weary, come home!", lib) and evals.cut_short("Ye who are weary, come home!", lib)
+assert not evals.cut_short("Ye who are weary, come home!", lib + "\nHe said: Ye who are weary, come home!")  # whole in another talk
+assert not evals.cut_short("We live in their presence, they see us. … They know us, and they care.", wide) and evals.cut_short("in their presence, they see us", wide)
+piece = good.replace("Come home! Come home! Ye who", "Ye who")
+assert evals.check("q", "bd", piece, lib) == ['quote is only part of its paragraph: "Ye who are weary, come home!"']
+whole = f"\n\n> {wide}\n\n— **X**, *T*, General Conference, April 2026"
+assert evals.check("q", "bd", good + whole * 3, lib + "\n" + wide) == []
 one = "D&C 121:7 says peace.\n\n> Come home! Come home! Ye who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026"
 assert evals.check("q", "verse", one, lib, "simple") == [] and evals.check("q", "verse", one, lib) == ["1 quotes from talks (rule: 2 to 8)"]  # 1 is enough only when simple
 fact = "[Elder Clark G. Gilbert](https://www.churchofjesuschrist.org/study/general-conference/2026/04/15gilbert?lang=eng) gave it."

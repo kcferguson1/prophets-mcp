@@ -142,6 +142,10 @@ _Avoid_: Popularity, frequency, hits
 A citation of a whole chapter with no verses named, such as John 1. It does not count as citing any single verse.
 _Avoid_: Citation (when meaning a whole chapter)
 
+**Verse footnote**:
+A lettered note the Church attaches to a word of a verse by a marker, such as 1 Nephi 3:7c on "prepare". One note can hold several kinds: cross-references (`cross-ref`), Topical Guide topics (`tg`), Hebrew and Greek notes (`trn`), alternate wordings (`or`), explanations (`ie`) and Joseph Smith Translation notes (`jst`).
+_Avoid_: Footnote alone (a talk's note), study note
+
 **Cross-reference**:
 A link the Church made from one verse to another in a scripture footnote; a Church-made gospel parallel.
 _Avoid_: Citation (a talk pointing at a verse), footnote (the note that holds it)

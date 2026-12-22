@@ -76,11 +76,13 @@ QUESTIONS = [
         ('https://www.churchofjesuschrist.org/study/general-conference/2020/10/57holland?lang=eng',),
         ('https://www.churchofjesuschrist.org/study/manual/come-follow-me-for-home-and-church-book-of-mormon-2024/30?lang=eng',),
     ]),
+    # The verses footnote 7c (on "prepare") links: the Church's own cross-references for the verse's teaching (#124).
     (2, 'What other scriptures teach the same thing as 1 Nephi 3:7?', '1 Nephi 3:7', [
+        'Doctrine and Covenants 5:34',
         '1 Nephi 17:3',
-        '1 Nephi 4:6',
+        '1 Nephi 17:50',
         'Philippians 4:13',
-        'Luke 1:37',
+        'Genesis 18:14',
     ]),
     (2, 'How have prophets applied D&C 121:7-8 to personal trials?', 'D&C 121:7-8', [
         ('https://www.churchofjesuschrist.org/study/ensign/2009/09/lessons-from-liberty-jail?lang=eng', 'https://speeches.byu.edu/talks/jeffrey-r-holland/lessons-liberty-jail/'),

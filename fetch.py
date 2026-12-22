@@ -555,6 +555,13 @@ def connect(path=DB) -> sqlite3.Connection:
     con.execute("CREATE TABLE IF NOT EXISTS pages (url TEXT PRIMARY KEY, html BLOB)")
     # Talks saved by the current reader, with footnotes and citations. Lets the one-time re-read resume where it stopped.
     con.execute("CREATE TABLE IF NOT EXISTS reread (url TEXT PRIMARY KEY)")
+    # The scripture chapters' own footnotes (#124), keyed by chapter link and verse as the verses table stores them: one
+    # row per kind of note (cross-ref, tg, trn…), with the word its marker wraps.
+    con.execute("CREATE TABLE IF NOT EXISTS verse_footnotes (url TEXT, verse INTEGER, marker TEXT, kind TEXT, word TEXT, text TEXT)")
+    # One row per verse a verse footnote links; to_url and to_verse join the verses table. focus: the verse the Church names.
+    con.execute("CREATE TABLE IF NOT EXISTS cross_references (url TEXT, verse INTEGER, marker TEXT, kind TEXT, to_url TEXT, to_verse INTEGER, focus INTEGER)")
+    con.execute("CREATE INDEX IF NOT EXISTS verse_footnotes_verse ON verse_footnotes (url, verse)")
+    con.execute("CREATE INDEX IF NOT EXISTS cross_references_verse ON cross_references (url, verse)")
     # Each paragraph's and verse's meaning for search: 384 numbers, one signed byte each (see compact), keyed by its
     # table and row id.
     con.execute("CREATE TABLE IF NOT EXISTS meanings (tbl TEXT, id INTEGER, vector BLOB, PRIMARY KEY (tbl, id)) WITHOUT ROWID")
@@ -1151,7 +1158,69 @@ def scriptures(seen: set[str]):
             # note after JS—H 1:75). The Official Declarations number nothing, so every paragraph stays.
             verses = [(v, t[len(str(v)) + 1:]) for v, t in numbered] if numbered else found
             url = f"{CHURCH}/study{uri}?lang=eng"
-            yield uri, [(f"{book} {chapter}:{v}", t, volume, book, chapter, v, url, f"p{v}") for v, t in verses]
+            yield uri, [(f"{book} {chapter}:{v}", t, volume, book, chapter, v, url, f"p{v}") for v, t in verses], data["content"]["body"]
+
+
+VERSE_NOTE = re.compile(r'<li\b[^>]*\bdata-full-marker="(\d+)([a-z]+)"[^>]*>(.*?)</li>', re.S)  # "7c": verse 7, marker c
+NOTE_KIND = re.compile(r'<span\b[^>]*\bdata-note-category="([^"]+)"[^>]*>')  # cross-ref, tg, trn, or, ie, jst…
+NOTE_MARKER = re.compile(r'<a\b[^>]*\bhref="#note(\d+)_([a-z]+)"[^>]*>(.*?)</a>', re.S)  # wraps the word a note hangs on
+
+
+def note_text(fragment: str) -> str:
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", fragment)).split())  # unlike text_of, "<i>ready</i>;" stays "ready;"
+
+
+def verse_footnotes(body: str) -> tuple[list[tuple], list[tuple]]:
+    """A chapter page's verse footnotes: (verse, marker, kind, word, text) for each kind of note in each footnote, and
+    (verse, marker, kind, chapter link, verse or None for a whole chapter, focus) for each verse a note links. A link's
+    id names every verse to read ("p11-p13"), its #fragment the one the Church points at: that one is the focus."""
+    words = {(int(v), m): note_text(w) for v, m, w in NOTE_MARKER.findall(body)}
+    notes, links = [], []
+    for v, m, note in VERSE_NOTE.findall(body):
+        parts = NOTE_KIND.split(note)  # [before, kind, its text, kind, its text…]; a note can hold several kinds
+        for kind, part in zip(parts[1::2], parts[2::2]):
+            notes.append((int(v), m, kind, words.get((int(v), m)), note_text(part)))
+            for href in re.findall(r'href="([^"]*)"', part):
+                if hit := cited(html.unescape(href)):
+                    focus = re.search(r"#p(\d+)$", href)
+                    focus = int(focus[1]) if focus else None
+                    links += [(int(v), m, kind, hit[0], t, t == focus) for t in hit[1] or [focus]]
+    return notes, links
+
+
+def store_chapter(con, url: str, body: str) -> None:
+    """Save a chapter's verse footnotes, cross-references and page, replacing any from an earlier reading."""
+    notes, links = verse_footnotes(body)
+    con.execute("DELETE FROM verse_footnotes WHERE url = ?", (url,))
+    con.execute("DELETE FROM cross_references WHERE url = ?", (url,))
+    con.executemany("INSERT INTO verse_footnotes VALUES (?,?,?,?,?,?)", [(url, *n) for n in notes])
+    con.executemany("INSERT INTO cross_references VALUES (?,?,?,?,?,?,?)", [(url, *k) for k in links])
+    con.execute("INSERT OR REPLACE INTO pages VALUES (?,?)", (url, zlib.compress(body.encode())))
+
+
+def chapter_footnotes(con) -> bool:
+    """Read the footnotes of every chapter saved before they were kept, once (#124). A chapter's page in pages marks it
+    done, so a stopped update resumes where it left off. True unless a request failed: that chapter waits for the next
+    update while the rest go on; a chapter that's gone is skipped."""
+    todo = [u for (u,) in con.execute("SELECT DISTINCT url FROM verses WHERE url NOT IN (SELECT url FROM pages) ORDER BY url")]
+    if todo:
+        print(f"Reading {len(todo)} chapters again for their verse footnotes (once)")
+    failed = errors = 0
+    for url in todo:
+        try:
+            data = page(url.split("/study", 1)[1].split("?")[0])
+        except Exception as e:  # a request error: left without a page, so the next update tries it again
+            print(f"  ! couldn't read the footnotes of {url}: {e}", file=sys.stderr)
+            failed = errors = errors + 1
+            if errors == 5:
+                print("  ! stopped after 5 errors in a row; the next update goes on from here", file=sys.stderr)
+                return False
+            continue
+        errors = 0
+        if data:
+            with con:
+                store_chapter(con, url, data["content"]["body"])
+    return not failed
 
 
 def months(date: str) -> int:
@@ -1392,8 +1461,10 @@ def main():
         chapters = 0
         try:
             # Scripture text doesn't change, so a saved chapter is never fetched again.
-            for uri, rows in scriptures({uri for (uri,) in con.execute("SELECT uri FROM seen")}):
-                con.executemany("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", rows or [])
+            for uri, rows, body in scriptures({uri for (uri,) in con.execute("SELECT uri FROM seen")}):
+                con.executemany("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", rows)
+                if rows:  # with its footnotes, so a new library downloads each chapter only once
+                    store_chapter(con, rows[0][6], body)
                 con.execute("INSERT OR IGNORE INTO seen VALUES (?)", (uri,))
                 con.commit()
                 chapters += bool(rows)
@@ -1462,6 +1533,12 @@ def main():
                 con.commit()
         except Exception as e:  # network or page-layout error; rerunning resumes where it stopped
             print(f"  ! popular BYU speeches stopped: {e}", file=sys.stderr)
+            failed = True
+        print("Verse footnotes")
+        try:
+            failed |= not chapter_footnotes(con)
+        except Exception as e:  # a database error; rerunning resumes where it stopped
+            print(f"  ! verse footnotes stopped: {e}", file=sys.stderr)
             failed = True
         try:
             failed |= not reread(con)

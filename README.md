@@ -65,7 +65,7 @@ Do this **before** Step 4. When the server starts for the first time, it makes a
 
 #### Option A: Download the ready-made library (fastest, a few minutes) ⭐
 
-The whole library, already built: about 155 MB to download.
+The whole library, already built: about 183 MB to download.
 
 1. **Ask for access.** [Fill in the access request](https://github.com/kcferguson1/prophets-mcp/issues/new?template=access-request.yml) while signed in to the GitHub account you'll use. You agree to keep the copy to your own personal, noncommercial use. You're approved automatically, read-only, in a minute or two.
 2. **Accept the invitation.** GitHub emails you an invitation. Accept it within 7 days.
@@ -166,7 +166,7 @@ On the computer that has it:
 uv run fetch.py --snapshot
 ```
 
-This uploads a compressed copy (about 155 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
+This uploads a compressed copy (about 183 MB) to the private data repo. It keeps the 3 newest copies. A second copy made on the same day replaces that day's copy.
 
 The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never in this public one. To use a different repo, set `PROPHETS_DATA_REPO`.
 
@@ -192,6 +192,8 @@ The copies live in a **private** repo, `prophets-mcp/prophets-mcp-data`, never i
 | **Total** | **5,297** | |
 | Scripture verses | 42,033 | All the standard works |
 | Citations | 148,688 | Places where a paragraph points to a verse |
+| Verse footnotes | 47,192 | The Church's lettered notes on the words of 25,615 verses |
+| Cross-references | 46,647 | Places where a verse footnote points to another verse |
 
 Counts are from December 2026. They grow every week.
 
@@ -331,7 +333,7 @@ The server only talks to the Church and BYU websites (to download talks), GitHub
 No. It's unofficial. The talks belong to the Church and BYU. Their terms allow personal, noncommercial use, which is why everything stays on your own computer.
 
 **How much space does it take?**
-The library is about 395 MB, and the meaning model is 64 MB more. The ready-made download is about 155 MB, because it's compressed.
+The library is about 445 MB, and the meaning model is 64 MB more. The ready-made download is about 183 MB, because it's compressed.
 
 **Something looks wrong. What do I do?**
 Run `uv run test_prophets.py`. It checks the whole setup, including re-reading every saved page. Then look at `prophets-update.log`.
@@ -473,6 +475,21 @@ The standard works, verse by verse, from the Church's Gospel Library. Look one u
 
 Only the verses are kept: chapter headings, section introductions and signature lines are left out. Scripture text doesn't change, so it downloads once.
 
+The verses' own footnotes are kept too. A footnote is a small letter on a word of a verse, like the *c* on "prepare" in 1 Nephi 3:7. It can point to other verses (a cross-reference), to Topical Guide topics, to the Hebrew or Greek, to another way to say a word, to a short explanation, or to the Joseph Smith Translation. Each one is saved with its kind and the word it hangs on.
+
+| Kind | Notes |
+|---|---|
+| Cross-references (`cross-ref`) | 27,452 |
+| Topical Guide (`tg`) | 18,616 |
+| Hebrew and Greek (`trn`) | 2,504 |
+| Another wording (`or`) | 1,300 |
+| Explanation (`ie`) | 925 |
+| Joseph Smith Translation (`jst`) | 553 |
+| Bible Dictionary (`bd`) | 41 |
+| Triple Combination index (`triple-index`) | 5 |
+
+One footnote can hold more than one kind, so these add up to more than the 47,192 footnotes.
+
 ### Left out on purpose
 
 The sustaining of Church officers, solemn assemblies, auditing reports and statistical reports are procedure, not teaching. Magazine reprints and excerpts of conference talks are left out too, since the full talk is already there.
@@ -498,7 +515,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 | `uv run test_prophets.py` | Runs the self-check, including a re-read of every saved page. |
 | `uv run evals.py [n ...]` | Asks Claude Code 15 gospel questions (or the numbers given) with only this server, and checks each answer against the answer rules: exact quotes, credit lines, 2–8 quotes, about 1,000 words (it fails an answer only past 1,100), no opening disclaimer. Writes `evals-report-<time>.md`. It leaves out your own Claude settings and plugins, so they can't change the answers. Uses your Claude plan, about 200,000 tokens a question (mostly the same text read again), so run it after changing the answer rules, not every day. |
 | `uv run evals.py --grade <n> <file>` | Checks an answer you saved from another app, such as Muse, by the same answer rules, without asking Claude, so it costs nothing. Give a question number from the list, or your own question in quotes. A plain-text copy works too: a paragraph with a credit line (—) under it counts as a quote. |
-| `uv run yardstick.py` | The yardstick: checks where search puts each of the 64 must-finds (passages and verses a good search has to surface) for 13 study questions. No Claude call; takes about 10 seconds. |
+| `uv run yardstick.py` | The yardstick: checks where search puts each of the 65 must-finds (passages and verses a good search has to surface) for 13 study questions. No Claude call; takes about 10 seconds. |
 | `uv run yardstick.py --ask [job ...]` | Asks Claude all 25 yardstick questions, or only the five of each study job named (1 to 5). Grades the 12 questions whose right answer moves with the calendar, such as this week's lesson, and records each answer's tool calls, text and seconds. Saves it all in `yardstick-runs/`, which stays on your computer. A full run is about 5 million tokens, so keep it for milestones. |
 | `uv run yardstick.py --compare <old> <new> [job ...]` | Opens two saved runs' answers side by side without saying which is which, asks you which is better, and records your choices. |
 | `uv run server.py [--speaker slug]` | Starts the MCP server over stdio. |
@@ -510,12 +527,13 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 - **Search.** Two rankings are mixed. SQLite's full-text search (FTS5) ranks paragraphs by their words with BM25, a standard way to score a match. Porter stemming lets "repenting" find "repentance", and a matching title helps. Meaning search ranks paragraphs by how close their meaning is to the question. Reciprocal rank fusion (RRF) merges the two lists, so a paragraph high on both comes first. Quoted phrases and `cites` searches use words alone. Footnotes aren't searched, and at most two passages come from one talk.
 - **Meanings.** [`fastembed`](https://github.com/qdrant/fastembed) runs a small open model, [`bge-small-en-v1.5`](https://huggingface.co/BAAI/bge-small-en-v1.5), on your own computer. It turns each paragraph and verse into 384 numbers (an embedding), stored at one byte per number. The model (64 MB) downloads once into a `models` folder. Until it's there, search uses words alone.
 - **Footnotes and citations.** Church pages link each scripture to its exact verses. BYU speeches before 2010 type their references in parentheses, so those are read from the text and checked against the verses. A verse quoted without a reference isn't counted, and a whole-chapter citation doesn't count toward any one verse. Each talk's page is kept, compressed, so it can be re-read later without downloading it again ([ADR 0001](docs/adr/0001-keep-page-html-and-reread-talks.md)).
+- **Verse footnotes.** Each chapter page holds its verses' footnotes at the bottom. `fetch.py` saves each kind of note with the verse and the word it hangs on (`verse_footnotes`), and every verse a note points to (`cross_references`), with ranges spread out verse by verse in the same form as the `verses` table. A link like "D&C 76:24 (20–24)" names verse 24 and asks you to read 20 to 24, so verse 24 is marked as the one it points at. Each chapter's page is kept, compressed, like a talk's.
 - **Answers.** The server tells the AI app how to answer: start with the answer itself, write mostly in its own words with each point linked, quote two to eight passages exactly, as long as each needs, with their credit lines, aim for about 1,000 words, and retell stories briefly. It says to search before saying the sources don't cover something. Questions about Church policies, callings and ordinances count as gospel questions too: the app searches the General Handbook, reads the whole section, and gives its current wording.
 - **Weekly update.** A running server checks when it starts and then once a day. When the last full check is more than 7 days old, it runs `fetch.py` in the background. An operating-system lock makes sure only one update runs at a time.
 
 ### Upgrading an older install
 
-After a `git pull`, the next update catches up on its own. If your library is from before footnotes and citations were kept, the server downloads every saved talk once more in the background, and `whats_new` shows how far along it is. A few older talks' ¶ numbers may shift by one or two; talk IDs never change. If meanings are missing, the server fills them in on its own.
+After a `git pull`, the next update catches up on its own. If your library is from before footnotes and citations were kept, the server downloads every saved talk once more in the background, and `whats_new` shows how far along it is. A few older talks' ¶ numbers may shift by one or two; talk IDs never change. If your library is from before verse footnotes were kept, the next weekly update downloads the 1,584 chapters once more for them (about 15 minutes; it picks up where it stopped if cut short). Your verses, talks and citations stay as they are. If meanings are missing, the server fills them in on its own.
 
 ### Adding next year's Come, Follow Me manual
 

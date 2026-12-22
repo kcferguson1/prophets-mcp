@@ -206,8 +206,8 @@ The server gives your AI app these tools. You don't call them yourself; the app 
 
 | Tool | What it does |
 |---|---|
-| `search` | Finds paragraphs about a topic. Can narrow to certain speakers (by name or slug), dates or sources, or to paragraphs that cite one verse. |
-| `related` | Takes one paragraph and finds up to 6 paragraphs in other talks that say much the same thing. Or takes one verse, like `1 Nephi 3:7`, and gives two kinds of gospel parallel (verses that teach the same truth), each labelled. First come **cross-references**: every verse the Church links in that verse's footnotes, never cut short. Then come up to 5 **related verses**: verses the computer finds close in meaning, shown only when they are close enough and are not already a cross-reference or the verse just before or after. If your library doesn't have the footnotes yet, it says they come with the next weekly update. |
+| `search` | Finds paragraphs about a topic. Can narrow to certain speakers (by name or slug), dates or sources, or to paragraphs that cite one verse. Or, with `over_time`, gives a **trace**: one teaching followed through the decades (see below). |
+| `related` | Takes one paragraph and finds up to 6 paragraphs in other talks that say much the same thing. Or takes one verse, like `1 Nephi 3:7`, and gives two kinds of gospel parallel (verses that teach the same truth), each labelled. First come **cross-references**: every verse the Church links in that verse's footnotes, never cut short. Then come up to 5 **related verses**: verses the computer finds close in meaning, shown only when they are close enough and are not already a cross-reference or the verse just before or after. If your library doesn't have the footnotes yet, it says they come with the next weekly update. With `over_time`, it gives a trace that starts from the paragraph instead. |
 | `get_talk` | Reads a whole talk, paragraph by paragraph (¶1, ¶2…), with its footnotes. Can read parts of several talks at once: `general-conference/2026/04/15gilbert 3-6; general-conference/2025/10/47eyring 10-12`. One call gives about 5,000 words at most. |
 | `list_talks` | Lists talks by speaker (name or slug) or date. With a conference's month, lists its talks in the order given. |
 | `list_speakers` | Lists every speaker, with their calling, their slug and how many talks they have. |
@@ -223,6 +223,7 @@ A one-speaker server (`--speaker`) has `search`, `list_talks`, `whats_new`, `get
 - **Exact words:** put a phrase in double quotes: `"faith in Jesus Christ" repentance`. Capitals, punctuation and accents don't matter.
 - **Dates:** `from_date` and `to_date` take `2015`, `2015-04` or `2015-04-12`. Both ends are included.
 - **Sources:** `sources` takes any of these: General Conference; BYU Speeches; Church broadcast; Liahona; Ensign; New Era; For the Strength of Youth; Gospel Topics Essays; Saints; General Handbook; Bible Dictionary; Come, Follow Me; Teachings of Presidents of the Church; Jesus the Christ; Proclamations. (They're split by semicolons here because one name has a comma.)
+- **Over time:** `over_time` set to true gives a trace instead of a list. With `from_date` and `to_date`, it keeps whole decades: `1971` keeps all of the 1970s.
 - **Verses:** `cites` takes one reference (`Moroni 10:4`, `Moroni 10:3-5`, or `Alma 32` for a whole chapter). It keeps only paragraphs that cite it, each with a `Cites:` line saying where.
 
 **What a search result looks like:**
@@ -243,6 +244,18 @@ The `Credit:` line is ready-made (speaker, title, source, month and year, link),
 1. The First Presidency and the Quorum of the Twelve, and past Presidents of the Church in their Teachings books (living leaders first, then those who have died)
 2. Other Church leaders
 3. BYU faculty and staff, and the Church's own publications (the Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me)
+
+**Counts by decade.** A plain word search ends with one line that counts, by decade, the talks with a paragraph close in meaning to your words. A talk printed twice counts once, and the Church's own publications are left out, just as a trace leaves them out. It shows where a trace would find something.
+
+**A trace** follows one teaching through time, oldest first. (A decade is ten years, like the 1980s.)
+
+- Each decade gets at most 2 paragraphs, about 12 in all. Every decade with a close paragraph keeps one, so a trace from the 1830s to now can hold a few more. Each paragraph is shown in full with its credit line and footnotes.
+- Each speaker shows up once. If you trace just one speaker, they can show up in every decade.
+- The First Presidency and the Twelve come first. Other leaders get a seat only in a decade that would be empty without them.
+- The Church's own publications (Saints, the essays, the Handbook, the Bible Dictionary, Come, Follow Me) are left out unless you name them in `sources`.
+- A talk printed in two places counts once.
+- A paragraph must be close enough in meaning to take a seat, and must be at least 25 words long, so a heading or a single line can't take a seat. A decade with nothing close enough says so in one line. It is never filled with a weaker match. The line also says when the library holds few talks from then, or when the decade's close paragraphs are by speakers already shown in another decade.
+- A Teachings of Presidents of the Church chapter sits at the first year its president led the Church (Joseph Smith 1830, Russell M. Nelson 2018), not the year its book came out. The years come from each book's own timeline on the Church's website. A president with no Teachings book yet, like President Oaks, is shown by his own talks, at their own dates. *Jesus the Christ* sits at 1915.
 
 ## How it works
 

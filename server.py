@@ -38,6 +38,14 @@ MIN_MEANING = 0.70
 # The rule for bars (#110) gives no number here, its must-finds being cross-references; this one keeps 29 of 31 in the guard's sample.
 MIN_RELATED_VERSE = MIN_MEANING
 MAX_RELATED_VERSES = 5  # #107
+# A trace (#109, #131): one teaching followed through time, at most TRACE_PER_DECADE passages a decade, about TRACE_SEATS in all.
+# Its closeness bar: the one rule for bars (#110) gives no number, since with no bar the trace seats none of its must-finds,
+# so it was set by reading nine traces (#131): at 0.74, 86 of 114 seats good and 14 poor; 0.70 let in more poor than good.
+TRACE_BAR = 0.74
+TRACE_SEATS = 12
+TRACE_PER_DECADE = 2
+TRACE_POOL = 2000  # keyword-ranked rows blended into a trace's order; past these, meaning alone ranks
+TRACE_WORDS = 25  # a seat is a teaching in full: shorter paragraphs (a heading, a lead-in to a quote) score high on a few words
 MIN_WORDS = 8  # shorter paragraphs (headings, dates, "I am with you.") outrank real matches because BM25 favors short text
 FILLER = set(
     "a about am an and are as at be but by can could did do does for from has have he her his how i if in into is it its "
@@ -51,7 +59,10 @@ FILTERS = (
     "Optional filters: from_date and to_date (inclusive; 2015, 2015-04 or 2015-04-12) and sources, a list of any of these, separated here by semicolons: "
     + "; ".join(SOURCES) + ". "
     'Optional cites: one scripture reference ("Moroni 10:4", "Moroni 10:3-5", or "Alma 32" for the whole chapter) keeps '
-    "only paragraphs that cite it, each with a Cites line saying where; query can then be empty, for the newest first."
+    "only paragraphs that cite it, each with a Cites line saying where; query can then be empty, for the newest first. "
+    f"Optional over_time true traces the teaching through time instead: up to {TRACE_PER_DECADE} passages a decade, about "
+    f"{TRACE_SEATS} in all, oldest first, each speaker once, the First Presidency and the Twelve first, and a line for a decade "
+    "with nothing close enough; from_date and to_date keep whole decades."
 )
 WORDS_PER_CALL = 5000  # per get_talk call: nearly every conference talk and most BYU speeches fit whole
 HOUR = 3600
@@ -433,21 +444,32 @@ def meanings(con: sqlite3.Connection, table: str) -> tuple[np.ndarray, np.ndarra
     return _meanings[table][1:]
 
 
-def closest(con: sqlite3.Connection, table: str, query: str, where: list[str], params: list, pool: int) -> list[int]:
-    """Row ids of up to `pool` rows passing `where` whose meaning is closest to the query's, closest first. Empty
-    while meanings aren't ready (none filled in yet, or the model not downloaded), so search falls back to keywords."""
+def closeness_to(con: sqlite3.Connection, table: str, q: np.ndarray, where: list[str], params: list) -> tuple[np.ndarray, np.ndarray]:
+    """Every row id of a table with its meaning's closeness to the unit vector q, -1 for rows failing `where`."""
     ids, vectors = meanings(con, table)
-    if not len(ids):
-        return []
-    try:
-        q = fetch.embed([query], query=True)[0]
-    except Exception:
-        return []
     # A float copy of a slice at a time, never of every vector; / 127 undoes compact's scale, giving cosine similarity.
-    scores = np.concatenate([vectors[i:i + 8192].astype(np.float32) @ q for i in range(0, len(vectors), 8192)]) / 127
+    scores = np.concatenate([vectors[i:i + 8192].astype(np.float32) @ q for i in range(0, len(vectors), 8192)]) / 127 if len(ids) else np.empty(0)
     if where:
         allowed = [rowid for (rowid,) in con.execute(f"SELECT rowid FROM {table} WHERE {' AND '.join(where)}", params)]
         scores[~np.isin(ids, allowed)] = -1
+    return ids, scores
+
+
+def query_closeness(con: sqlite3.Connection, table: str, query: str, where: list[str], params: list) -> tuple[np.ndarray, np.ndarray] | None:
+    """closeness_to for a query in words; None while meanings aren't ready (none filled in yet, or the model not downloaded)."""
+    if not len(meanings(con, table)[0]):
+        return None
+    try:
+        q = fetch.embed([query], query=True)[0]
+    except Exception:
+        return None
+    return closeness_to(con, table, q, where, params)
+
+
+def closest(con: sqlite3.Connection, table: str, query: str, where: list[str], params: list, pool: int, scored=None) -> list[int]:
+    """Row ids of up to `pool` rows passing `where` whose meaning is closest to the query's, closest first (from
+    query_closeness, or its result given as scored). Empty while meanings aren't ready, so search falls back to keywords."""
+    ids, scores = scored or query_closeness(con, table, query, where, params) or (np.empty(0), np.empty(0))
     best = np.argsort(-scores)[:pool]
     return [int(ids[i]) for i in best if scores[i] >= MIN_MEANING]
 
@@ -475,7 +497,7 @@ def blend(con: sqlite3.Connection, table: str, columns: str, keyword: list[tuple
 
 def search_passages(
     con: sqlite3.Connection, query: str, speakers: list[str] | None, limit: int = 8, sources: list[str] | None = None,
-    from_date: str | None = None, to_date: str | None = None, cites: str | None = None,
+    from_date: str | None = None, to_date: str | None = None, cites: str | None = None, over_time: bool = False,
 ) -> str:
     speakers = speaker_slugs(con, speakers or [])
     if isinstance(speakers, str):
@@ -483,6 +505,19 @@ def search_passages(
     filters = talk_filters(con, speakers, sources, from_date, to_date)
     if isinstance(filters, str):
         return filters
+    if over_time:
+        if cites or not re.search(r"\w", query):
+            return "A trace (over_time) follows a teaching put in words: give query, without cites."
+        # The date range drops whole decades in trace_pool, since a Teachings chapter's stored date is its book's.
+        scored = query_closeness(con, "passages", query, *talk_filters(con, speakers, sources, None, None))
+        if scored is None:
+            return "Meanings aren't ready yet (the next update fills them in), so a trace can't be made now. Try search without over_time."
+        where, params = talk_filters(con, speakers, sources, None, None)
+        keyword = [r for (r,) in con.execute(
+            f"SELECT rowid FROM passages WHERE {' AND '.join(['passages MATCH ?', *where])} ORDER BY bm25(passages, 1.0, 1.0) LIMIT ?",
+            [match_query(query), *params, TRACE_POOL])]
+        by = f" by {speaker_name(con, speakers[0])}" if speakers and len(speakers) == 1 else ""
+        return trace(con, *scored, f'"{echoed(query)}"{by}', speakers, sources, from_date, to_date, keyword=keyword)
     phrases = [p for p in PHRASE.findall(query) if re.search(r"\w", p)]
     match = match_query(PHRASE.sub(" ", query))  # the words outside quotes, matched broadly
     # Each phrase is required; FTS5's own phrase match (stemmed) narrows the candidates, the exact check comes below.
@@ -522,8 +557,12 @@ def search_passages(
         # outnumber them; plain searches stop at a fixed pool.
         (*params, -1 if exact or cite else limit * POOL),
     )
+    spread_line = ""
     if not exact and not cite:  # a quoted phrase or cites asks for exact words or verses, which meaning would only blur
-        sense = closest(con, "passages", query, filters[0], filters[1], limit * POOL)
+        scored = query_closeness(con, "passages", query, *filters)
+        sense = closest(con, "passages", query, *filters, limit * POOL, scored) if scored else []
+        if scored:
+            spread_line = decade_counts(trace_pool(con, *scored, sources, None, None))
         rows = blend(con, "passages", "speaker, name, title, source, date, url, anchor, text", rows.fetchall(), sense)
     numbers = paragraph_numbers(con, set(cited)) if cite else {}
     per_talk: dict[str, int] = {}
@@ -576,7 +615,7 @@ def search_passages(
         out.append(passage_entry(len(out) + 1, row, n, notes, cites_line(book, chapter, found[row[6], n]) if cite else ""))
     results = "\n\n---\n\n".join(out)
     if not cite:
-        return results + HOW_TO_ANSWER if results else f'Nothing matched "{echoed(query)}". Try other words, or call list_talks.'
+        return results + (f"\n\n{spread_line}" if spread_line else "") + HOW_TO_ANSWER if results else f'Nothing matched "{echoed(query)}". Try other words, or call list_talks.'
     if not passages:
         return "\n".join([*progress, f"{talks(base)}{by} cite{'s' if base == 1 else ''} {shown_ref}, but none match the other filters."])
     narrow = "from_date/to_date or sources" if speakers and len(speakers) == 1 else "from_date/to_date, speakers or sources"
@@ -621,9 +660,163 @@ def passage_entry(i: int, row: tuple, n: int, notes: dict, extra: str = "") -> s
     return entry
 
 
-def related_passages(con: sqlite3.Connection, talk: str, paragraph: int, limit: int = 6, sources: list[str] | None = None) -> str:
+THIN = 100  # talks in a decade below which the collection is called thin there; the 1970s on hold hundreds each
+TEACHINGS = "Teachings of Presidents of the Church"
+# The first year each president with a Teachings book led the Church, where his chapters sit in a trace (#131): from each
+# book's Historical Summary on the Church's site (Nelson's book has none: its Life and Ministry). Brigham Young, John
+# Taylor and Wilford Woodruff led as President of the Twelve before being sustained (1847, 1880, 1889).
+LED_FROM = {"joseph-smith": 1830, "brigham-young": 1844, "john-taylor": 1877, "wilford-woodruff": 1887, "lorenzo-snow": 1898,
+            "joseph-f-smith": 1901, "heber-j-grant": 1918, "george-albert-smith": 1945, "david-o-mckay": 1951,
+            "joseph-fielding-smith": 1970, "harold-b-lee": 1972, "spencer-w-kimball": 1973, "ezra-taft-benson": 1985,
+            "howard-w-hunter": 1994, "gordon-b-hinckley": 1995, "thomas-s-monson": 2008, "russell-m-nelson": 2018}
+
+
+def year_taught(slug: str, source: str, date: str) -> int | None:
+    """The year a passage sits at in a trace: a Teachings chapter at the year its president first led the Church (its
+    book came out decades later), anything else at its own date; None when undated."""
+    if source == TEACHINGS:
+        return LED_FROM.get(slug)
+    return int(date[:4]) if date[:4].isdigit() else None
+
+
+def decade_span(from_date: str | None, to_date: str | None) -> tuple[int, int]:
+    """The decades a date range touches: the unit stays the decade, so 1971 keeps the whole 1970s."""
+    return int(from_date[:4]) // 10 * 10 if from_date else 0, int(to_date[:4]) // 10 * 10 if to_date else 9990
+
+
+def trace_pool(con: sqlite3.Connection, ids: np.ndarray, scores: np.ndarray, sources: list[str] | None,
+               from_date: str | None, to_date: str | None, skip: set[str] = frozenset(), keyword: list[int] = ()) -> list[dict]:
+    """The passages a trace draws from, best first: clearing TRACE_BAR, in the date range's decades, not fragments,
+    not the Church's own publications unless sources names them, not in a skipped talk; a reprint as its first printing.
+    Best is closest, or with a keyword ranking, best on both as search blends them."""
+    best = np.argsort(-scores)[:min(int((scores >= TRACE_BAR).sum()), 30000)]  # 30,000: under SQLite's limit on ? per query
+    score = {int(ids[i]): float(scores[i]) for i in best}
+    order = list(score)
+    if not order:
+        return []
+    if keyword:
+        clear = set(order)
+        order = [r for r in fused(list(keyword), order) if r in clear]
+    # Without the text, which only seats need (trace reads theirs); spaces count the words, as near as matters here
+    rows = {r[0]: r for r in con.execute(
+        f"SELECT rowid, speaker, name, title, source, date, url, anchor, '' FROM passages WHERE rowid IN ({','.join('?' * len(order))})"
+        f" AND length(text) - length(replace(text, ' ', '')) + 1 >= ?" + ("" if sources else " AND speaker <> ?"),
+        [*order, TRACE_WORDS, *([] if sources else [CHURCH_SLUG])])}
+    origin = con.execute(f"SELECT DISTINCT url, speaker, title, date FROM passages WHERE url IN ({','.join('?' * len(skip))})", list(skip)).fetchall() if skip else []
+    printing = first_printings(con, {r[6] for r in rows.values()} | set(skip), list({(r[6], r[1], r[3], r[5]) for r in rows.values()} | set(origin)))
+    skipped = {printing[u] for u in skip}
+    low, high = decade_span(from_date, to_date)
+    pool = []
+    for rowid in order:
+        if not (row := rows.get(rowid)):
+            continue
+        year = year_taught(row[1], row[4], row[5])
+        if year is None or not low <= year // 10 * 10 <= high or printing[row[6]] in skipped:
+            continue
+        pool.append({"row": row, "slug": row[1], "year": year, "decade": year // 10 * 10, "talk": printing[row[6]], "score": score[rowid]})
+    return pool
+
+
+def seated(pool: list[dict], one_speaker: bool) -> list[dict]:
+    """A trace's seats from its pool, closest first in each round: the First Presidency and the Twelve take each decade's
+    first seat, other speakers only a decade they'd leave empty, then the leaders a second seat while fewer than
+    TRACE_SEATS are taken. Each talk once; each speaker once, unless the trace follows one speaker."""
+    seats: list[dict] = []
+
+    def fill(top: bool, before: int, room: int):
+        for p in pool:
+            if len(seats) >= room:
+                return
+            if ((p["level"] == 0) != top or sum(s["decade"] == p["decade"] for s in seats) != before
+                    or any(s["talk"] == p["talk"] or (s["slug"] == p["slug"] and not one_speaker) for s in seats)):
+                continue
+            seats.append(p)
+
+    for p in pool:
+        p["level"] = level(p["slug"])
+    fill(True, 0, 9999)
+    fill(False, 0, 9999)
+    for second in range(1, TRACE_PER_DECADE):
+        fill(True, second, max(TRACE_SEATS, len(seats)))
+    return sorted(seats, key=lambda s: (s["year"], s["row"][5]))
+
+
+_talk_years: dict = {}  # (newest row id, [(speaker, source, year, talks)]): a full read takes a quarter second
+
+
+def talks_by_decade(con: sqlite3.Connection, speakers: list[str] | None, sources: list[str] | None) -> Counter:
+    """How many talks by these speakers in these sources the collection holds from each decade, a Teachings chapter at
+    its president's year."""
+    # shortcut: keyed on the newest row id, so an update that only deletes keeps old counts; upgrade if updates start pruning
+    stamp = con.execute("SELECT MAX(rowid) FROM passages").fetchone()[0]
+    if _talk_years.get("stamp") != stamp:
+        _talk_years.update(stamp=stamp, rows=con.execute("SELECT speaker, source, substr(date, 1, 4), COUNT(DISTINCT url) FROM passages GROUP BY 1, 2, 3").fetchall())
+    counts: Counter = Counter()
+    for slug, source, year, n in _talk_years["rows"]:
+        if (not speakers or slug in speakers) and (not sources or source in sources) and (y := year_taught(slug, source, year)) is not None:
+            counts[y // 10 * 10] += n
+    return counts
+
+
+def decade_counts(pool: list[dict]) -> str:
+    """The line of counts by decade under a plain search: the talks a trace would draw from (#131)."""
+    counts = Counter(d for d, _ in {(p["decade"], p["talk"]) for p in pool})
+    return ("Talks close to this, by decade (over_time traces them): " + " · ".join(f"{d}s {counts[d]}" for d in sorted(counts))) if counts else ""
+
+
+def trace(con: sqlite3.Connection, ids: np.ndarray, scores: np.ndarray, what: str, speakers: list[str] | None,
+          sources: list[str] | None, from_date: str | None, to_date: str | None, skip: set[str] = frozenset(), keyword: list[int] = ()) -> str:
+    """A trace (#131) from closeness scores: each decade from the range's start (or the first seat's) to its end (or
+    today's) under its heading, its seats in full, oldest first, or one line saying nothing there clears the bar."""
+    one = bool(speakers) and len(speakers) == 1
+    pool = trace_pool(con, ids, scores, sources, from_date, to_date, skip, keyword)
+    seats = seated(pool, one)
+    if not seats:
+        return f"Nothing in the collection is close enough to {what} to trace it. Try other words, or search without over_time."
+    low, high = decade_span(from_date, to_date)
+    low = low or seats[0]["decade"]
+    high = min(high, date.today().year // 10 * 10)
+    text = dict(con.execute(f"SELECT rowid, text FROM passages WHERE rowid IN ({','.join('?' * len(seats))})", [s["row"][0] for s in seats]))
+    for s in seats:
+        s["row"] = (*s["row"][:8], text[s["row"][0]])
+    rows = [s["row"] for s in seats]
+    numbers = paragraph_numbers(con, {r[6] for r in rows})
+    notes = footnotes(con, {r[6] for r in rows})
+    held = talks_by_decade(con, speakers, [SOURCE_NAMES[s.lower()] for s in sources or []])
+    out, i, none_from = [], 0, None
+    for decade in range(low, high + 10, 10):
+        if not held[decade] and not any(s["decade"] == decade for s in seats):  # a run of decades the collection lacks: one line
+            none_from = none_from or decade
+            if held[decade + 10] or decade == high:
+                span = f"{none_from}s" + (f"–{decade}s" if decade > none_from else "")
+                out.append(f"# {span}\nThe collection holds nothing from the {span}.")
+                none_from = None
+            continue
+        here = [s for s in seats if s["decade"] == decade]
+        if not here and (taken := list(dict.fromkeys(p["row"][2] for p in pool if p["decade"] == decade))):
+            out.append(f"# {decade}s\nNo seat from the {decade}s: its close passages are by speakers seated in another decade ({', '.join(taken[:3])}).")
+            continue
+        if not here:
+            thin = f"; the collection is thin there ({talks(held[decade])})" if held[decade] < THIN else ""
+            out.append(f"# {decade}s\nNothing from the {decade}s is close enough to take a seat{thin}.")
+            continue
+        entries = []
+        for s in here:
+            i += 1
+            r = s["row"]
+            gathered = f"Gathered in his Teachings book ({r[5]}), placed at {s['year']}, the first year he led the Church." if r[4] == TEACHINGS else ""
+            entries.append(passage_entry(i, r, numbers[r[0]], notes, gathered))
+        out.append(f"# {decade}s\n" + "\n\n---\n\n".join(entries))
+    rule = "" if one else ", each speaker once, the First Presidency and the Twelve first"
+    head = (f"A trace of {what}: {len(seats)} passages from the {low}s to the {high}s, oldest first; at most "
+            f"{TRACE_PER_DECADE} a decade{rule}. A decade with nothing close enough says so; search it with from_date and to_date for weaker matches.")
+    return head + "\n\n" + "\n\n".join(out) + HOW_TO_ANSWER
+
+
+def related_passages(con: sqlite3.Connection, talk: str, paragraph: int, limit: int = 6, sources: list[str] | None = None, over_time: bool = False) -> str:
     """Passages from other talks closest in meaning to one paragraph (#47): at most one per talk, the closest of each
-    kind of source first so parallels span sources, shown closest first. Uses the stored meanings, not the model."""
+    kind of source first so parallels span sources, shown closest first; or, over_time, a trace from it (#131).
+    Uses the stored meanings, not the model."""
     filters = talk_filters(con, None, sources, None, None)
     if isinstance(filters, str):
         return filters
@@ -639,13 +832,11 @@ def related_passages(con: sqlite3.Connection, talk: str, paragraph: int, limit: 
     where = np.nonzero(ids == at[0])[0] if len(ids) else []
     if not len(where):
         return "Meanings aren't ready yet (the next update fills them in), so parallels can't be found now. Try search instead."
-    q = vectors[where[0]].astype(np.float32) / 127
-    # A float copy of a slice at a time, as closest() does; / 127 again undoes the stored vectors' scale.
-    scores = np.concatenate([vectors[i:i + 8192].astype(np.float32) @ q for i in range(0, len(vectors), 8192)]) / 127
+    ids, scores = closeness_to(con, "passages", vectors[where[0]].astype(np.float32) / 127, *filters)
     scores[np.isin(ids, list(numbers))] = -1  # never the same talk
-    if filters[0]:
-        allowed = [r for (r,) in con.execute(f"SELECT rowid FROM passages WHERE {' AND '.join(filters[0])}", filters[1])]
-        scores[~np.isin(ids, allowed)] = -1
+    origin = con.execute("SELECT title, name FROM passages WHERE rowid = ?", (at[0],)).fetchone()
+    if over_time:
+        return trace(con, ids, scores, f'¶{paragraph} of "{origin[0]}" ({named(origin[1])})', None, sources, None, None, {url})
     order = [i for i in np.argsort(-scores)[:400] if scores[i] >= MIN_MEANING]
     score = {int(ids[i]): float(scores[i]) for i in order}
     best = list(score)
@@ -667,7 +858,6 @@ def related_passages(con: sqlite3.Connection, talk: str, paragraph: int, limit: 
             kinds.add(row[4])
     chosen += [row for row in candidates if row not in chosen][:limit - len(chosen)]
     chosen.sort(key=lambda row: -score[row[0]])
-    origin = con.execute("SELECT title, name FROM passages WHERE rowid = ?", (at[0],)).fetchone()
     if not chosen:
         return f'No passage in another talk is close in meaning to ¶{paragraph} of "{origin[0]}". Try search with its key words.'
     numbers = paragraph_numbers(con, {row[6] for row in chosen})
@@ -892,11 +1082,11 @@ def closeness(con: sqlite3.Connection, passages: list[int], verses: list[int]) -
     return {int(pids[i]): float(s) for i, s in zip(p, scores)}
 
 
-def first_printings(con: sqlite3.Connection, urls: set[str]) -> dict[str, str]:
+def first_printings(con: sqlite3.Connection, urls: set[str], rows: list[tuple] | None = None) -> dict[str, str]:
     """Each talk link mapped to its first printing's: one speaker's talk under the same title within REPRINT_YEARS years
     is the same talk printed again. Search drops a repeated paragraph by its text, but reprints are lightly edited, so
-    few of their paragraphs match word for word."""
-    rows = con.execute(f"SELECT DISTINCT url, speaker, title, date FROM passages WHERE url IN ({','.join('?' * len(urls))})", list(urls)).fetchall()
+    few of their paragraphs match word for word. rows, (url, speaker, title, date) already read, saves the query."""
+    rows = rows if rows is not None else con.execute(f"SELECT DISTINCT url, speaker, title, date FROM passages WHERE url IN ({','.join('?' * len(urls))})", list(urls)).fetchall()
     out: dict[str, str] = {}
     first: dict[tuple[str, str], tuple[str, str]] = {}
     for url, speaker, title, date in sorted(rows, key=lambda r: (r[3], r[0])):
@@ -1548,8 +1738,8 @@ def main():
         mcp = MCPServer(name, instructions=f"Searches the General Conference talks, devotionals, magazine articles and BYU speeches of {name}, {CALLINGS[speaker]}. {CITE} {scripture_note}")
 
         @mcp.tool(description=f"Search {name}'s General Conference talks, devotionals, magazine articles and BYU speeches. Returns passages in the speaker's own words, each with title, date and source link. {FILTERS} {CITE}")
-        def search(query: str = "", limit: int = 8, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None, cites: str | None = None) -> str:
-            return search_passages(con, query, [speaker], max(1, min(limit, 20)), sources, from_date, to_date, cites)
+        def search(query: str = "", limit: int = 8, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None, cites: str | None = None, over_time: bool = False) -> str:
+            return search_passages(con, query, [speaker], max(1, min(limit, 20)), sources, from_date, to_date, cites, over_time)
 
         @mcp.tool(description=f"List {name}'s talks and speeches, newest first, each with its talk ID for get_talk. Optional from_date and to_date (inclusive; 2026-10 is that month's General Conference) and sources narrow it.")
         def list_talks(from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None) -> str:
@@ -1566,17 +1756,17 @@ def main():
         mcp = MCPServer("The Prophets", instructions=f"{GOSPEL} {ANSWER} It searches {coverage}. {CITE} {scripture_note}")
 
         @mcp.tool(description=f"Use for any gospel question, before answering. Search {coverage}. Results come highest authority first. Optionally limit to speakers: a list of names (\"Dallin H. Oaks\") or slugs; no need to call list_speakers first. {FILTERS} {CITE}")
-        def search(query: str = "", speakers: list[str] | None = None, limit: int = 8, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None, cites: str | None = None) -> str:
-            return search_passages(con, query, speakers, max(1, min(limit, 20)), sources, from_date, to_date, cites)
+        def search(query: str = "", speakers: list[str] | None = None, limit: int = 8, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None, cites: str | None = None, over_time: bool = False) -> str:
+            return search_passages(con, query, speakers, max(1, min(limit, 20)), sources, from_date, to_date, cites, over_time)
 
-        @mcp.tool(description="Use to draw parallels for a gospel question. Given one passage (its Talk ID and ¶ number from search or get_talk), find up to 6 passages from other talks that say much the same thing in other words, across speakers, sources and decades: at most one per talk, the closest of each kind of source included, closest first. Optional sources narrows them, e.g. [\"Saints\"] for the history behind a teaching. "
+        @mcp.tool(description="Use to draw parallels for a gospel question. Given one passage (its Talk ID and ¶ number from search or get_talk), find up to 6 passages from other talks that say much the same thing in other words, across speakers, sources and decades: at most one per talk, the closest of each kind of source included, closest first. Optional sources narrows them, e.g. [\"Saints\"] for the history behind a teaching. With over_time true, a trace from the passage instead, as search's over_time gives. "
                                  "Or, instead of a passage, give reference, one verse like \"1 Nephi 3:7\", for its gospel parallels in scripture: first every cross-reference the Church put in its footnotes, then up to 5 related verses found by meaning, each kind labelled.")
-        def related(talk: str = "", paragraph: int | None = None, limit: int = 6, sources: list[str] | None = None, reference: str = "") -> str:
+        def related(talk: str = "", paragraph: int | None = None, limit: int = 6, sources: list[str] | None = None, reference: str = "", over_time: bool = False) -> str:
             if reference:
                 return verse_parallels(con, reference)
             if not talk or paragraph is None:
                 return 'Give a passage (its Talk ID and ¶ number) or a verse (reference, like "1 Nephi 3:7").'
-            return related_passages(con, talk, paragraph, max(1, min(limit, 12)), sources)
+            return related_passages(con, talk, paragraph, max(1, min(limit, 12)), sources, over_time)
 
         @mcp.tool(description=f"List every speaker with the slug to pass to search and how many talks each has: the leaders whose talks are all collected, with their callings; the First Presidency and the Twelve together, for their proclamations; the other General Conference speakers since {EVERYONE_SINCE}; Presidents of the Church with a Teachings of Presidents of the Church book; James E. Talmage, for Jesus the Christ; speakers of popular BYU speeches; and the Church itself, for its Gospel Topics essays, Saints, the General Handbook, the Bible Dictionary and Come, Follow Me.")
         def list_speakers() -> str:

@@ -132,6 +132,10 @@ _Avoid_: Similar passage, match, duplicate
 A link between two things in the collection that teach the same truth: passage to passage, verse to passage, verse to verse, or one teaching traced across speakers and decades. A related passage is one kind.
 _Avoid_: Connection, similarity, link (a Source link is a web address)
 
+**Trace**:
+One teaching followed through time: passages that teach the same truth, at most two a decade and each speaker once, shown oldest first, starting from a teaching put in words or from one passage. A Teachings of Presidents of the Church chapter sits at the first year its president led the Church. A decade with no passage close enough is said to be empty, never filled with a weaker one. It is one kind of gospel parallel.
+_Avoid_: Timeline, history, evolution (it suggests the doctrine changed)
+
 ### Scriptures
 
 **Standard works**:

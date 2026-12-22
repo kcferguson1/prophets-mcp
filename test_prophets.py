@@ -675,6 +675,56 @@ assert server.related_passages(rel, "t/A", 9) == "This talk has 2 paragraphs: as
 assert server.related_passages(rel, "t/Z", 1).startswith("No talk with the ID t/Z.")
 assert server.related_passages(rel, "t/A", 1, sources=["Conference"]).startswith("Unknown source: Conference.")
 server._meanings.clear()
+# The trace (#131): one teaching through time. At most 2 a decade, the First Presidency and the Twelve first, other
+# speakers only in a decade they'd leave empty; each speaker once, each talk once (a reprint the same talk); the Church's
+# own works only when named; a Teachings chapter at the first year its president led the Church; a decade with nothing
+# close enough says so; a run of decades the collection lacks is one line; a date range keeps whole decades.
+assert set(server.LED_FROM) == fetch.PRESIDENTS
+tr = connect(":memory:")
+words = " and the covenant gathering of scattered Israel goes on in every land and every nation as the prophets foretold long ago, a work of the latter days"
+for title, speaker, source, date, cos, url in [
+    ("Gathering", "russell-m-nelson", "General Conference", "2006-10", 0.95, "gc/2006/gathering"),
+    ("Gathering", "russell-m-nelson", "Ensign", "2007-07", 0.96, "ensign/2007/gathering"),  # its reprint: the same talk
+    ("Hope", "russell-m-nelson", "Church broadcast", "2018-06", 0.97, "b/2018/hope"),  # each speaker once
+    ("Witness", "neil-l-andersen", "General Conference", "2009-04", 0.90, "gc/2009/witness"),
+    ("Remnant", "dallin-h-oaks", "General Conference", "2004-10", 0.85, "gc/2004/remnant"),  # a third in the 2000s: no seat
+    ("Gather", "kevin-j-hathaway", "General Conference", "2003-04", 0.99, "gc/2003/gather"),  # not an apostle, decade full
+    ("Lands", "kevin-j-hathaway", "General Conference", "1995-04", 0.70, "gc/1995/lands"),  # below the bar
+    ("Zion", "kevin-j-hathaway", "BYU Speeches", "1985-03-01", 0.92, "byu/1985/zion"),  # the 1980s' only one: seated
+    ("Chapter 9: The Gathering", "spencer-w-kimball", "Teachings of Presidents of the Church", "2006", 0.93, "manual/teachings-spencer-w-kimball/chapter-9"),
+    ("Saints, Volume 1, Chapter 2", "church", "Saints", "2018-09", 0.99, "saints/1/2"),  # the Church's: only when named
+]:
+    tr.execute("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", (title, title + words, speaker, SPEAKERS.get(speaker, speaker.replace("-", " ").title()), source, date, f"https://www.churchofjesuschrist.org/study/{url}?lang=eng", "p1"))
+    tr.execute("INSERT INTO meanings VALUES ('passages', last_insert_rowid(), ?)", (meaning(cos),))
+server._meanings.clear()
+axis = np.zeros((1, fetch.DIMENSIONS), dtype=np.float32)
+axis[0, 0] = 1
+real_embed, fetch.embed = fetch.embed, lambda texts, query=False: axis
+try:
+    seats = lambda out: re.findall(r'^## \d+\. .+?, "(.+?)" ¶', out, re.M)
+    out = search_passages(tr, "the gathering of Israel", None, from_date="1971", over_time=True)
+    assert seats(out) == ["Chapter 9: The Gathering", "Zion", "Gathering", "Witness"], out  # Nelson once: his 2000s talk, best on both rankings
+    assert "Gathered in his Teachings book (2006), placed at 1973, the first year he led the Church." in out
+    assert "# 1990s\nNothing from the 1990s is close enough to take a seat; the collection is thin there (1 talk)." in out
+    assert "# 2010s\nNo seat from the 2010s: its close passages are by speakers seated in another decade (Russell M. Nelson)." in out
+    assert out.startswith('A trace of "the gathering of Israel": 4 passages from the 1970s to the 2020s, oldest first') and out.endswith(server.HOW_TO_ANSWER)
+    assert "# 2020s\nThe collection holds nothing from the 2020s." in out and "Saints, Volume" not in out
+    assert "Saints, Volume 1" in search_passages(tr, "gathering", None, sources=["Saints"], over_time=True)
+    assert seats(search_passages(tr, "gathering", None, from_date="2001", to_date="2009", over_time=True)) == ["Gathering", "Witness"]  # whole decades
+    # One speaker: the cap drops, so a leader is followed across his own decades; his reprint still counts once.
+    assert seats(search_passages(tr, "gathering", ["russell-m-nelson"], over_time=True)) == ["Gathering", "Hope"]
+    full = search_passages(tr, "gathering", None, over_time=True)  # no range: from the first seat's decade, a run of empty ones in one line
+    assert "# 1990s\nNothing" in full and full.index("# 1970s") < full.index("# 1980s"), full
+    # From one passage: never its own talk or a reprint of it.
+    assert "Gathering" not in seats(server.related_passages(tr, "gc/2006/gathering", 1, over_time=True))
+    assert "Hope" in seats(server.related_passages(tr, "gc/2006/gathering", 1, over_time=True))
+    assert search_passages(tr, "", None, over_time=True).startswith("A trace (over_time) follows a teaching put in words")
+    # Every plain search ends with the talks a trace would draw from, by decade: a reprint once, the Church's left out.
+    plain = search_passages(tr, "gathering", None)
+    assert "\n\nTalks close to this, by decade (over_time traces them): 1970s 1 · 1980s 1 · 2000s 4 · 2010s 1" + server.HOW_TO_ANSWER in plain, plain
+finally:
+    fetch.embed = real_embed
+    server._meanings.clear()
 # The answer shape: a literal credit-line example, exact words only, month-and-year dates.
 assert "every quote exact" in server.ANSWER and "Credit line" in server.ANSWER and "your own words" in server.ANSWER
 for guide in (server.ANSWER, server.HOW_TO_ANSWER):  # #139: three sizes, the user's wish first, then More on this
@@ -1901,6 +1951,7 @@ def yardstick_checks():
     for none in ("The collection has nothing on cryptocurrency.", "I didn’t find anything on it.", "No Church leader has spoken about cryptocurrency."):
         assert rule("nothing", none) == [], none
     assert rule("nothing", "I didn't find anything on it.") == [] and rule("nothing", "Leaders teach thrift.") == ["doesn't say it found nothing"]
+    assert set(yardstick.TRACED) <= {q for _, q, *_ in yardstick.QUESTIONS}
     assert len(yardstick.QUESTIONS) == 13 and len(yardstick.RULES) == 12 and [sum(q[0] == j for q in yardstick.QUESTIONS + yardstick.RULES) for j in range(1, 6)] == [5] * 5
     # #139: each question's size; three simple questions asked apart from the 25
     asked = {q for _, q, *_ in yardstick.QUESTIONS + yardstick.RULES}

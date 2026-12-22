@@ -12,7 +12,7 @@ How the must-finds are asked never changes, or scores stop comparing: each quest
 search_scriptures (verses); a verse-study question also goes to search with cites, and to related with that reference
 (#125; one verse only, so only 1 Nephi 3:7's question gets parallels; its cross-references are one call at any depth), and
 to get_verses for its study result's passages (#126, which moved no score; up to 5 verses, so not Alma 32 or Isaiah 53;
-one call at any depth).
+one call at any depth); a question in TRACED also goes to search with over_time, reported on its own line (#131).
 "Top 10" means a 10-result call returns it, "top 50" only a 50-result call.
 shortcut: the question's words are the only query, where Claude would rephrase and search several times, so this is a
 floor for an answer's must-finds; upgrade by looking for them in the tool text each saved run keeps."""
@@ -135,6 +135,11 @@ QUESTIONS = [
         ('https://speeches.byu.edu/talks/ronald-a-rasband/hurrah-for-israel/',),
     ]),
 ]
+
+
+# Questions also asked as a trace (#131): their own words to search with over_time and this from_date, as a cites question
+# names its reference. Reported beside plain search, never in the totals, so scores still compare with older runs.
+TRACED = {"Trace how prophets have taught about gathering Israel from 1971 to now.": "1971"}
 
 
 # (job, question, its rule in grade(), what a script can't judge and a person should read for)
@@ -403,6 +408,12 @@ def must_finds(con: sqlite3.Connection) -> str:
             detail.append(f"- {place}{f' ({via})' if via else ''}: {' / '.join(talk_id(u) for u in want) if isinstance(want, tuple) else want}")
         in50 = counts["top 10"] + counts["top 50"]
         table.append(f"| {job} | {question} | {counts['top 10']} | {in50} | {len(wanted)} |")
+        if question in TRACED:  # a trace shows about 12 passages: compare it with plain search's top 10
+            out = search_passages(con, question, None, from_date=TRACED[question], over_time=True)
+            seats = set(re.findall(r"^Talk ID: (.+)$", out, re.M))
+            hits = [want for want in wanted if isinstance(want, tuple) and {talk_id(u) for u in want} & seats]
+            table.append(f"| {job} | ↳ as a trace (over_time, {len(seats)} passages), not in the totals | {len(hits)} | | {len(wanted)} |")
+            detail.append(f"- as a trace ({len(seats)} passages): " + (", ".join(talk_id(want[0]) for want in hits) or "none of them"))
         t = totals.setdefault(job, [0, 0, 0])
         t[0], t[1], t[2] = t[0] + counts["top 10"], t[1] + in50, t[2] + len(wanted)
     for job, (a, b, c) in totals.items():

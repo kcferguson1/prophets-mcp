@@ -922,7 +922,7 @@ for ref, text, volume, book, ch, v in [
 ]:
     con.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", (ref, text, volume, book, ch, v, f"https://s/{book}/{ch}?lang=eng", f"p{v}"))
 four_five = lookup_verses(con, "moroni 10:4-5")
-assert four_five.startswith("## Moroni 10:4-5\nCredit: — **Moroni 10:4-5** · [Source](https://s/Moroni/10?lang=eng&id=p4#p4)") and "Behold" not in four_five and "5 By the power" in four_five, four_five
+assert four_five.startswith("## Moroni 10:4-5\nCredit: — **Moroni 10:4–5** · [Source](https://s/Moroni/10?lang=eng&id=p4#p4)") and "Behold" not in four_five and "5 By the power" in four_five, four_five
 whole = lookup_verses(con, "Moroni 10")  # no verse: the whole chapter
 assert whole.startswith("## Moroni 10:3-5\n") and all(f"\n{v} " in whole for v in (3, 4, 5)), whole
 assert "peace be unto thy soul" in lookup_verses(con, "D&C 121:7")
@@ -1902,6 +1902,7 @@ assert [(q, c, v) for q, c, v in evals.quotes(evals.pasted(copied))] == [
     ("Coming home is the point.", True, False), ("27 Wherefore, men are free.", True, True), ("17 I saw a pillar of light.", True, True)]
 assert evals.pasted(good) == good  # an answer that kept its > marks is left alone
 assert not evals.REFERENCE.match("— General Handbook, 18. Performing Priesthood Ordinances, December 2026")
+assert evals.REFERENCE.match("— Moroni 10:4–5 · Source")  # #133: a verse's Credit line in a plain-text copy
 three = good + verse * 3  # verses in a Scriptures section don't count toward the 2 to 8
 assert not [b for b in evals.check("q", "bd", three, lib + "\nWherefore, men are free.") if "quotes from talks" in b]
 assert evals.check("q", "none", "I didn't find anything on pickleball.", lib) == []

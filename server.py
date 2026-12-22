@@ -1178,7 +1178,7 @@ def main():
         def list_talks(from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None) -> str:
             return list_sources(con, speaker, sources, from_date, to_date)
 
-        @mcp.tool(description=f"Show which of {name}'s talks and articles the weekly update added in the last `days` days, and when the last update ran.")
+        @mcp.tool(description=f"Show {name}'s talks and articles taught or published lately that updates added in the last `days` days, and when the last update ran; older ones only now collected are counted.")
         def whats_new(days: int = 30) -> str:
             return recent_additions(con, speaker, max(1, min(days, 365)))
 
@@ -1210,7 +1210,7 @@ def main():
         def list_talks(speaker: str | None = None, from_date: str | None = None, to_date: str | None = None, sources: list[str] | None = None) -> str:
             return list_sources(con, speaker, sources, from_date, to_date)
 
-        @mcp.tool(description="Show which talks and articles the weekly update added in the last `days` days, and when the last update ran. Optionally limit to one speaker, by name or slug.")
+        @mcp.tool(description="Use for what's new from Church leaders. Show the talks and articles taught or published lately that updates added in the last `days` days, living prophets and apostles first, and when the last update ran; older ones only now collected are counted. After General Conference, it says when its talks are expected. Optionally limit to one speaker, by name or slug.")
         def whats_new(days: int = 30, speaker: str | None = None) -> str:
             return recent_additions(con, speaker, max(1, min(days, 365)))
 

@@ -150,7 +150,9 @@ The server tells your AI app to use it for every question about the Church's tea
 
 **It updates itself.** While your AI app is open, the server checks once a day. If it's been more than a week since the last full update, it downloads anything new in the background. You can keep asking questions while it works.
 
-- **See what's new:** ask *"What's new in the prophets MCP?"*
+**After General Conference it doesn't wait a week.** Conference is the weekend of the first Sunday of April and October. The talks' written text comes out a few days later, usually by the Wednesday. So from that Wednesday, the server updates the same day. If the text isn't out yet, it looks again once a day, a small check of only the conference's page, until the talks are in. After two weeks it stops looking daily, and the weekly update carries on. It never uses the videos' captions, only the Church's written text, so every quote is exact.
+
+- **See what's new:** ask *"What's new in the prophets MCP?"* It lists what was taught or published lately, newest first, with the living prophets and apostles at the top. Older talks the update only now collected are just counted, one line per source. The first line says when the last update finished. Right after a conference, it says when the talks are expected.
 - **Update right now:** run `uv run fetch.py`.
 - **Get new speakers or features:** run `git pull`. The next update catches up on its own.
 - **See what an update did:** open `prophets-update.log`. Lines that start with `!` are pages it couldn't read.
@@ -209,7 +211,7 @@ The server gives your AI app these tools. You don't call them yourself; the app 
 | `get_talk` | Reads a whole talk, paragraph by paragraph (¶1, ¶2…), with its footnotes. Can read parts of several talks at once: `general-conference/2026/04/15gilbert 3-6; general-conference/2025/10/47eyring 10-12`. One call gives about 5,000 words at most. |
 | `list_talks` | Lists talks by speaker (name or slug) or date. With a conference's month, lists its talks in the order given. |
 | `list_speakers` | Lists every speaker, with their calling, their slug and how many talks they have. |
-| `whats_new` | Lists what recent updates added, and when the last update finished. Can show just one speaker (name or slug). |
+| `whats_new` | Lists what recent updates added, by the date it was taught or published, living prophets and apostles first, and when the last update finished. Older talks only now collected are counted, not listed. Right after General Conference, it says when the talks' text is expected. Can show just one speaker (name or slug). |
 | `search_scriptures` | Finds verses about a topic in the standard works. |
 | `get_verses` | Gives the exact words of a reference like `Moroni 10:4-5` or `Alma 32`, and how many talks cite each verse. Takes several at once, split by semicolons: `Moroni 10:4-5; D&C 121:7-8`. One call gives about 5,000 words at most. |
 
@@ -511,6 +513,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 | `uv run fetch.py` | A full update: every source. |
 | `uv run fetch.py <slug> ...` | Only those roster speakers' conference talks and BYU speeches. |
 | `uv run fetch.py --meanings` | Only fills in missing meanings. |
+| `uv run fetch.py --conference` | Only the General Conference tables of contents and any talks on them not yet saved, then their meanings. The server runs this once a day after a conference until its talks are in: one request while the table isn't up, about 40 once it is. |
 | `uv run fetch.py --snapshot` | Uploads a compressed copy to the private data repo. |
 | `uv run fetch.py --restore [file]` | Downloads the newest copy, or uses a file you have. Never overwrites an existing `prophets.db`. |
 | `uv run test_prophets.py` | Runs the self-check, including a re-read of every saved page. |
@@ -532,6 +535,7 @@ The sustaining of Church officers, solemn assemblies, auditing reports and stati
 - **Verse footnotes.** Each chapter page holds its verses' footnotes at the bottom. `fetch.py` saves each kind of note with the verse and the word it hangs on (`verse_footnotes`), and every verse a note points to (`verse_links`), with ranges spread out verse by verse in the same form as the `verses` table. A link like "D&C 76:24 (20–24)" names verse 24 and asks you to read 20 to 24, so verse 24 is marked as the one it points at. Each chapter's page is kept, compressed, like a talk's.
 - **Answers.** The server tells the AI app how to answer: start with the answer itself, write mostly in its own words with each point linked, quote passages exactly, as long as each needs, with their credit lines, and retell stories briefly. The answer's size fits the question: about 300 words for a simple question (one fact, verse or quote), where one quote is enough; about 600 words and 2–8 quotes for most; and 1,000 words or more for a deep one that covers a lot of ground, with more than 8 quotes allowed once it passes 1,000 words. Asking for more or less always wins. A simple or ordinary answer ends with "More on this": up to five more good talks or verses it found but didn't use. It says to search before saying the sources don't cover something. Questions about Church policies, callings and ordinances count as gospel questions too: the app searches the General Handbook, reads the whole section, and gives its current wording.
 - **Weekly update.** A running server checks when it starts and then once a day. When the last full check is more than 7 days old, it runs `fetch.py` in the background. An operating-system lock makes sure only one update runs at a time.
+- **After General Conference.** If the library has no talks from the latest conference (dated by its month, like `2026-10`, even when its Saturday is 30 September), then from the Wednesday after it to 14 days after its Sunday: a full update if the last one finished before that Wednesday, otherwise `fetch.py --conference` at most once a day. The day of the last try is kept in `prophets.conference`, so a restarted server doesn't try again the same day. A computer asleep through those two weeks just gets the weekly update when it wakes.
 
 ### Upgrading an older install
 

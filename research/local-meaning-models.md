@@ -106,7 +106,7 @@ A cross-encoder reads the query and a passage together and outputs one relevance
 
 ## Licences
 
-- MIT: bge-small, bge-base. Apache-2.0: granite-small-r2, nomic-v1.5, mxbai-large, Qwen3-Embedding, ms-marco-MiniLM, jina-reranker-v1-turbo-en, bge-reranker-v2-m3.
+- MIT: bge-small, bge-base, bge-reranker-base. Apache-2.0: granite-small-r2, nomic-v1.5, mxbai-large, Qwen3-Embedding, ms-marco-MiniLM, jina-reranker-v1-turbo-en, bge-reranker-v2-m3.
 - **EmbeddingGemma: Gemma Terms of Use.** The terms allow use and redistribution under the agreement, bar the uses in the Gemma Prohibited Use Policy, require passing those restrictions on and including a notice when redistributing, and say Google may restrict use "remotely or otherwise" where it believes the agreement is broken. For one person's private study on their own machines this is no practical obstacle. It matters if the model file is ever bundled in the ready-made download (it isn't today: `models/` is fetched separately) or the server is hosted for a group.
 - `jina-reranker-v2-base-multilingual` and `jina-embeddings-v3` are CC BY-NC 4.0 (non-commercial) and were not considered.
 
@@ -184,7 +184,7 @@ uv run python bench.py rerank Xenova/ms-marco-MiniLM-L-6-v2   # each re-ranker
 ## Unconfirmed
 
 - The column mapping of the EmbeddingGemma paper's Table 7 (headers were garbled in the HTML; retrieval 55.7, bge-base 54.8, mxbai 55.4 are read from value order).
-- bge-reranker-v2-m3's published BEIR gains (shown only as images on its card).
+- bge-reranker-v2-m3's published BEIR gains (shown only as images on its card), and its pilot score (it did not finish).
 - Speeds and memory on the Mac mini; CoreML acceleration.
 - Whether a re-ranker still helps on top of EmbeddingGemma or granite, and why the bge-reranker-v2-m3 run left no result.
 - Whether the gains hold for short questions and for passage-to-passage parallels (no answer key yet).

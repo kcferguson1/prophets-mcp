@@ -149,3 +149,11 @@ _Avoid_: Citation (a talk pointing at a verse), footnote (the note that holds it
 **Related verse**:
 A verse that says much the same thing as another verse in other words, found by what it means; a machine-found gospel parallel, never one the Church made.
 _Avoid_: Cross-reference, similar verse, match
+
+**Study result**:
+What looking up one verse, or a range of up to five verses, returns for studying it: the verses, their cross-references and other Church-made links, their related verses, who has taught from them, and a few passages in full. A range is studied as one unit; a talk citing any verse in it counts once.
+_Avoid_: Verse report, summary, study guide (Come, Follow Me is a study guide)
+
+**Light study result**:
+The short form each reference gets when several are looked up together: the verses, their Church-made links, and their citation count.
+_Avoid_: Preview, summary

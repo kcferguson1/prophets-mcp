@@ -145,12 +145,41 @@ def fragments(quote: str) -> list[str]:
 
 
 TRIM_PAST = 200  # words; a longer paragraph may be trimmed to full sentences (server.WHOLE)
+TRIM_TO = 100  # the fewest words a trimmed one keeps (server.WHOLE)
+LEFT_OUT = re.compile(r"(…|\.\.\.|\[[^\]]*\])")
+LEAD_IN = re.compile(r"[:,]\s*[\"']+$|:\s*$")  # 'President Smith said: "', left off before the words quoted
+SENTENCE_START = re.compile(r"(^|[.!?…:][\"')\]]*\s*[\"'(\[]*|,\s*[\"']+)$")
+SENTENCE_END = re.compile(r"[\"')\]]*($|[.!?…]|\s*…)")
+
+
+def pieces(quote: str, paragraph: str) -> list[tuple[int, int]] | None:
+    """Where each unbroken piece of a quote sits in its paragraph; None when the paragraph doesn't hold them all. A … or
+    [ ] breaks the quote only when it stands for missing words, not when the paragraph has it too or it swaps a few words."""
+    edges = " \"'.,;:!?()"
+    whole = plain(quote).strip(edges)
+    if whole in paragraph:
+        at = paragraph.index(whole)
+        return [(at, at + len(whole))]
+    found, mark = [], ""
+    for part in LEFT_OUT.split(whole):
+        if LEFT_OUT.fullmatch(part):
+            mark = part
+        elif part := part.strip(edges):
+            at = paragraph.find(part, found[-1][1] if found else 0)
+            if at < 0:
+                return None
+            gap = paragraph[found[-1][1]:at] if found else ""
+            if found and (not (missing := words(gap)) or mark[0] == "[" and (missing <= 3 or mark in gap)):
+                found[-1] = (found[-1][0], at + len(part))
+            else:
+                found.append((at, at + len(part)))
+    return found
 
 
 def cut_short(quote: str, text: str) -> bool:
-    """Whether a talk's quote is only a piece of its paragraph: under three quarters of it (a lead-in like "President
-    Smith said:" may go), or, from a paragraph over TRIM_PAST words, cut inside a sentence. Another talk may quote the
-    same words, so one paragraph it fits is enough. `text` is library()'s: one paragraph a line."""
+    """Whether a talk's quote is only a piece of its paragraph: missing more than a lead-in, or, from a paragraph over
+    TRIM_PAST words, cut inside a sentence or under TRIM_TO words. Another talk may quote the same words, so one paragraph
+    it fits is enough. `text` is library()'s: one paragraph a line."""
     parts = fragments(quote)
     if not parts:
         return False
@@ -158,13 +187,13 @@ def cut_short(quote: str, text: str) -> bool:
     while at >= 0:
         start, end = text.rfind("\n", 0, at) + 1, text.find("\n", at)
         paragraph = text[start:end if end >= 0 else len(text)]
-        if all(p in paragraph for p in parts):
-            if len(paragraph.split()) <= TRIM_PAST:
-                fits = len(quote.split()) >= 0.75 * len(paragraph.split())
-            else:
-                around = [paragraph.partition(p)[::2] for p in parts]
-                fits = all(re.search(r"(^|[.!?…:][\"')]*\s*[\"'(]*)$", before) and re.match(r"[\"')]*($|[.!?…]|\s*…)", after) for before, after in around)
-            if fits:
+        if spans := pieces(quote, paragraph):
+            before, after = paragraph[:spans[0][0]], paragraph[spans[-1][1]:]
+            kept, total = sum(words(paragraph[a:b]) for a, b in spans), words(paragraph)
+            if len(spans) == 1 and not words(after) and (not words(before) or LEAD_IN.search(before) and kept >= total / 2):
+                return False
+            if total > TRIM_PAST and kept >= TRIM_TO and all(
+                    SENTENCE_START.search(paragraph[:a]) and SENTENCE_END.match(paragraph[b:]) for a, b in spans):
                 return False
         at = text.find(parts[0], start + len(paragraph))
     return True
@@ -189,6 +218,11 @@ NOT_THERE = re.compile(r"\b(isn't|is not|aren't|are not) (in|any)\b|\bthere (is|
 def words(answer: str) -> int:
     """The words a reader sees, not link addresses."""
     return len(re.findall(r"\w+", re.sub(r"\]\([^)]*\)", "]", answer)))
+
+
+def own_words(answer: str) -> int:
+    """An answer's length by the rules: its words without its quotes, so a full quote costs it nothing."""
+    return words(answer) - sum(words(quote) for quote, _ in blocks(answer))
 
 
 LONGEST = {"simple": 450, "ordinary": 900}  # about 300 and 600 words (#139); a deep answer has no cap
@@ -216,11 +250,11 @@ def check(question: str, kind: str, answer: str, text: str, size: str = "ordinar
             broken.append(f'quote with no credit line: "{quote[:80]}"')
     talks = sum(not verse for *_, verse in found)  # the quote counts are for quotes from talks, any length; verses come apart
     fewest = 0 if kind == "none" or size == "simple" else 2  # with nothing found, or one fact linked, quoting nothing is right
-    length = words(answer) - sum(words(quote) for quote, *_ in found)  # the answer's own words: a full quote costs it nothing
+    length = own_words(answer)
     if not fewest <= talks <= (8 if size != "deep" or length <= 1000 else talks):  # a deep answer may quote more past 1,000 words
         broken.append(f"{talks} quotes from talks (rule: {fewest} to 8{', more past 1,000 words' if size == 'deep' else ''})")
     if length > LONGEST.get(size, length):
-        broken.append(f"{length} of its own words (rule: {'a' if size == 'simple' else 'an'} {size} answer is about {LONGEST[size] * 2 // 3}, at most {LONGEST[size]})")
+        broken.append(f"{length} words (rule: {'a' if size == 'simple' else 'an'} {size} answer is about {LONGEST[size] * 2 // 3}, at most {LONGEST[size]}, quotes left out)")
     opening = answer.strip().split("\n\n")[0]
     if kind != "none" and DISCLAIMER.search(opening):  # with nothing found, saying so first is the answer
         broken.append(f'opens with a disclaimer: "{opening[:120]}"')
@@ -244,7 +278,7 @@ def main():
         with open(path, encoding="utf-8") as f:
             answer = pasted(f.read())
         broken = check(question, kind, answer, library(db), "deep" if question in DEEP else "ordinary")
-        print(f"{question}\n   {words(answer)} words" + ("\n   ok" if not broken else "".join(f"\n   ✗ {b}" for b in broken)))
+        print(f"{question}\n   {own_words(answer)} words, quotes left out" + ("\n   ok" if not broken else "".join(f"\n   ✗ {b}" for b in broken)))
         sys.exit(1 if broken else 0)
     picked = [int(a) for a in sys.argv[1:]] or list(range(1, len(QUESTIONS) + 1))
     if bad := [n for n in picked if not 1 <= n <= len(QUESTIONS)]:
@@ -260,7 +294,7 @@ def main():
         except Exception as e:  # one failed question shouldn't lose the others' results
             answer, broken, size = "", [f"no answer: {e}"], ""
         passed += not broken
-        length = f"{words(answer)} words, {size}"
+        length = f"{own_words(answer)} words, quotes left out, {size}"
         print(f"   {length}\n" + ("   ok" if not broken else "\n".join(f"   ✗ {b}" for b in broken)), flush=True)
         report += [f"## {n}. {question}", "", f"{length}.", "", "**Passed.**" if not broken else "\n".join(f"- ✗ {b}" for b in broken), "",
                    "<details><summary>Answer</summary>", "", answer, "", "</details>", ""]

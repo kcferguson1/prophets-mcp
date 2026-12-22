@@ -78,7 +78,7 @@ GOSPEL = (
 # How much of a passage to quote, wherever passages are returned: "as long as each needs" gave seven-word pieces.
 WHOLE = (
     "Quote a passage as its whole paragraph, never only a phrase or a sentence from it. Only a paragraph over about 200 words "
-    "may be trimmed, to full sentences, with each cut marked …."
+    "may be trimmed, to at least 100 words of full sentences, with each cut marked …."
 )
 # How long an answer is and how many passages it quotes (#139), in ANSWER and HOW_TO_ANSWER alike
 SIZES = (

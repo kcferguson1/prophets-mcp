@@ -1862,11 +1862,11 @@ sys.argv = real_argv
 fetch.get = real_get
 
 # Answer tests (#66): the checks on a saved answer, without asking Claude. A quote must be word for word in the library
-# (… marks words left out), credited, 2 to 8 of them (none needed in a simple answer), at most 450 words simple or 900 ordinary (#139); no opening disclaimer; "didn't find", not "isn't there".
+# (… marks words left out), credited, 2 to 8 of them (none needed in a simple answer), a whole paragraph each, at most 450 words simple or 900 ordinary without the quotes (#139); no opening disclaimer; "didn't find", not "isn't there".
 import evals  # noqa: E402
 lib = "Faith is to hope for things which are not seen, but which are true.\nCome home! Come home! Ye who are weary, come home!"  # one paragraph a line
 filler = " ".join(["word"] * 300)
-good = (f"Faith looks forward to what is true. {filler}\n\n> “Faith is to hope for things … but which are true.”\n>\n> — *Bible Dictionary*, Faith, 2025\n\n"
+good = (f"Faith looks forward to what is true. {filler}\n\n> “Faith is to hope for things which are not seen, but which are true.”\n>\n> — *Bible Dictionary*, Faith, 2025\n\n"
         "> Come home! Come home! Ye who are weary, come home!\n\n— **Clark G. Gilbert**, *Come Home*, General Conference, April 2026")
 assert evals.check("q", "bd", good, lib) == [], evals.check("q", "bd", good, lib)
 bad = good.replace("Ye who are weary", "You who are weary").replace("— **Clark", "**Clark")
@@ -1875,16 +1875,24 @@ assert [f.split(":")[0] for f in found] == ["quote not word for word in the libr
 assert '"Come home! Come home! You who are weary, come home"' in found[0], found
 assert evals.check("q", "bd", "The Bible Dictionary, our scripture, says it. " + good, lib) == ['may call the Bible Dictionary scripture: "The Bible Dictionary, our scripture, says it."']
 assert evals.check("q", "why", "Short.", lib) == ["0 quotes from talks (rule: 2 to 8)"]  # short is fine
-assert evals.words(good) == 340 and evals.words("Two [words](https://x.org/a b c).") == 2  # link addresses aren't words
-assert evals.check("q", "bd", good + " more" * 600, lib) == ["920 of its own words (rule: an ordinary answer is about 600, at most 900)"]
+assert evals.words(good) == 344 and evals.own_words(good) == 320 and evals.words("Two [words](https://x.org/a b c).") == 2  # link addresses aren't words
+assert evals.check("q", "bd", good + " more" * 600, lib) == ["920 words (rule: an ordinary answer is about 600, at most 900, quotes left out)"]
 assert evals.check("q", "bd", good + " more" * 550, lib) == []  # a little over 600 is fine
 assert evals.check("q", "bd", good + " more" * 2000, lib, "deep") == []  # no cap on a deep answer
-assert evals.check("q", "bd", good + " more" * 150, lib, "simple") == ["470 of its own words (rule: a simple answer is about 300, at most 450)"]
+assert evals.check("q", "bd", good + " more" * 150, lib, "simple") == ["470 words (rule: a simple answer is about 300, at most 450, quotes left out)"]
 # A talk's quote is its whole paragraph, or full sentences of one over 200 words, and costs the answer no length
 wide = evals.plain("President Smith said: “We live in their presence, they see us. " + "They love us still. " * 60 + "They know us, and they care.”")
 assert not evals.cut_short("Come home! Come home! Ye who are weary, come home!", lib) and evals.cut_short("Ye who are weary, come home!", lib)
 assert not evals.cut_short("Ye who are weary, come home!", lib + "\nHe said: Ye who are weary, come home!")  # whole in another talk
-assert not evals.cut_short("We live in their presence, they see us. … They know us, and they care.", wide) and evals.cut_short("in their presence, they see us", wide)
+loved = "They love us still. " * 30
+assert not evals.cut_short(f"We live in their presence, they see us. {loved}… They know us, and they care.", wide) and evals.cut_short("We live in their presence, they see us.", wide)  # under 100 words
+assert evals.cut_short(f"in their presence, they see us. {loved}", wide)  # starts inside a sentence
+marked = evals.plain("[Note, 1899:] Our kindred … see us, “[The Father] offers us nails, … even peace.” " + loved * 2)
+assert not evals.cut_short(marked, marked) and not evals.cut_short(marked[:90], marked[:90])  # the paragraph's own … and [ ] aren't cuts
+short = "They love us and see us. We hold them in our hearts and in memory, and they are near."
+assert evals.cut_short("They love us and see us. We hold them in our hearts and in memory", short) and evals.cut_short("They love us and see us. … and they are near.", short)
+assert not evals.cut_short("They love us and see us. We hold [our kindred] in our hearts and in memory, and they are near.", short)  # a word swapped for clearness
+assert not evals.cut_short("We live in their presence, they see us. " + "They love us still. " * 60 + "They know us, and they care.", wide) and evals.cut_short("in their presence, they see us", wide)
 piece = good.replace("Come home! Come home! Ye who", "Ye who")
 assert evals.check("q", "bd", piece, lib) == ['quote is only part of its paragraph: "Ye who are weary, come home!"']
 whole = f"\n\n> {wide}\n\n— **X**, *T*, General Conference, April 2026"
@@ -2084,7 +2092,7 @@ def yardstick_checks():
     before = {"when": "then", "day": "2026-12-16", "model": "m", "commit": "c", "must_finds": "| x |", "answers": [
         {"job": 2, "question": alma, "answer": f"Short [x]({CH}general-conference/2020/10/57holland?lang=eng).", "answer_rules_broken": ["old rule"], "calls": 3, "characters": 10, "seconds": 20.0, "returned": ""},
         {"job": 1, "question": "What have Church leaders said about cryptocurrency?", "answer": "I didn't find it.", "answer_rules_broken": [], "calls": 2, "characters": 5, "seconds": 10.0, "returned": ""},
-        {"job": 5, "question": "What stories have leaders told about forgiveness?", "answer": "> Not in the library at all here.\n\nSome words.", "answer_rules_broken": [], "calls": 2, "characters": 5, "seconds": 10.0, "returned": ""}]}
+        {"job": 5, "question": "What stories have leaders told about forgiveness?", "answer": "> Not in the library at all here.\n\nSome words." + " more" * 900, "answer_rules_broken": [], "calls": 2, "characters": 5, "seconds": 10.0, "returned": ""}]}
     (runs / "before.json").write_text(json.dumps(before))
     again = yardstick.rescore(str(runs / "before.json"), con, "words")
     assert again.endswith("before-rescored.json") and json.loads((runs / "before.json").read_text()) == before
@@ -2092,8 +2100,8 @@ def yardstick_checks():
     assert redone[alma]["size"] == "deep" and redone[alma]["words"] == 2 and redone[alma]["answer_rules_broken"] == ["0 quotes from talks (rule: 2 to 8, more past 1,000 words)"]
     assert (redone[alma]["must_finds_used"], redone[alma]["must_finds_listed"], redone[alma]["must_finds_of"]) == (1, 0, 5)
     again_report = Path(again).with_suffix(".md").read_text()
-    assert "Must-find talks in the answers: 1 used, 0 only listed under More on this, of 10" in again_report and "Length (median words): ordinary 7, deep 2" in again_report
-    assert "Kept every answer rule (exact quotes, credits, length and quotes for its size): 1 of 3 (answers with an inexact quote: 1, a quote with no credit: 1, too long: 0)" in again_report, again_report[:1200]
+    assert "Must-find talks in the answers: 1 used, 0 only listed under More on this, of 10" in again_report and "Length (median words, quotes left out): ordinary 453.5, deep 2" in again_report
+    assert "Kept every answer rule (exact quotes, credits, length and quotes for its size): 1 of 3 (answers with an inexact quote: 1, a quote with no credit: 1, too long: 1)" in again_report, again_report[:1200]
     # Must-finds: top 10 when a 10-result call returns it, top 50 when only a 50-result call does; one printing of a talk is enough
     real = yardstick.QUESTIONS, yardstick.searched
     con.execute("INSERT INTO verses VALUES ('Joel 1:2', 'words', 'V', 'Joel', 1, 2, 'u', 'p2')")

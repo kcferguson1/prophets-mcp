@@ -922,7 +922,7 @@ for ref, text, volume, book, ch, v in [
 ]:
     con.execute("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", (ref, text, volume, book, ch, v, f"https://s/{book}/{ch}?lang=eng", f"p{v}"))
 four_five = lookup_verses(con, "moroni 10:4-5")
-assert four_five.startswith("## Moroni 10:4-5\nSource: https://s/Moroni/10?lang=eng&id=p4#p4") and "Behold" not in four_five and "5 By the power" in four_five, four_five
+assert four_five.startswith("## Moroni 10:4-5\nCredit: — **Moroni 10:4-5** · [Source](https://s/Moroni/10?lang=eng&id=p4#p4)") and "Behold" not in four_five and "5 By the power" in four_five, four_five
 whole = lookup_verses(con, "Moroni 10")  # no verse: the whole chapter
 assert whole.startswith("## Moroni 10:3-5\n") and all(f"\n{v} " in whole for v in (3, 4, 5)), whole
 assert "peace be unto thy soul" in lookup_verses(con, "D&C 121:7")
@@ -933,7 +933,7 @@ assert "Give a reference" in lookup_verses(con, "Moroni")
 # Context: verses around the request, within the chapter; the heading names only what was asked, and the asked verses are bold.
 # One verse is a study result (#126): a bare library (no footnotes, meanings or citing talk) says so in each part.
 assert lookup_verses(con, "Moroni 10:4", context=1) == """## Moroni 10:4 (with 1 verse of context)
-Source: https://s/Moroni/10?lang=eng&id=p4#p4
+Credit: — **Moroni 10:4** · [Source](https://s/Moroni/10?lang=eng&id=p4#p4)
 
 3 Behold, I would exhort you.
 **4** Ask God with a sincere heart, with real intent, having faith in Christ.
@@ -957,7 +957,7 @@ assert lookup_verses(con, "Moroni 10:4-5", context=-1) == lookup_verses(con, "Mo
 # Several means fetch (#116): a light study result each, never a full one, with context as asked.
 several = server.lookup_references(con, "Moroni 10:4; Hezekiah 1:1; D&C 121:7;", context=1)
 assert several.split("\n\n---\n\n")[:2] == ["""## Moroni 10:4 (with 1 verse of context)
-Source: https://s/Moroni/10?lang=eng&id=p4#p4
+Credit: — **Moroni 10:4** · [Source](https://s/Moroni/10?lang=eng&id=p4#p4)
 
 3 Behold, I would exhort you.
 **4** Ask God with a sincere heart, with real intent, having faith in Christ.

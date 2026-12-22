@@ -207,7 +207,7 @@ def searched(con: sqlite3.Connection, question: str, cites: str | None, depth: i
 def parallels(text: str) -> tuple[list[str], list[str]]:
     """related's answer for a verse as (each verse its cross-references link, its related verses); "1 Kings 17:13 (11–13)"
     is three verses, "1 Nephi 17:3, 50" two, and a whole chapter stays "Alma 32"."""
-    links, _, close = text.partition("## Related verses")
+    links, _, close = text.partition("## Cross-references")[2].partition("## Related verses")
     verses = []
     for ref in re.findall(r"\[([^\]]+)\]\(", links):
         chapter, _, nums = ref.partition(":")

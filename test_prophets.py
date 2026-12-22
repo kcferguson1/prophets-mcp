@@ -1872,6 +1872,8 @@ def yardstick_checks():
     december = talk("liahona/2026/12/oaks-x", "dallin-h-oaks", "Liahona", "2026-12", added="2026-10-20")  # collected early
     recollected = talk("general-conference/2015/04/30x", "gary-e-stevenson", "General Conference", "2015-04")
     assert rule("added", december) == [] and rule("added", december + recollected) == ["names a talk taught or published before November 2026: general-conference/2015/04/30x"] and rule("added", "None.") == ["names no talk"]
+    talk("manual/come-follow-me-x-2027/03", "church", "Come, Follow Me", "2027-01-11")
+    assert rule("added", "[the 2027 manual](https://www.churchofjesuschrist.org/study/manual/come-follow-me-x-2027?lang=eng)") == []  # a book is as new as its newest part
     assert rule("lesson", f"This week: {week}") == [] == rule("lesson", "The lesson for December 14-20 is Malachi.") and rule("lesson", "Study Isaiah.") == ["doesn't use this week's lesson (December 14–20)"]
     holland = talk("general-conference/2015/10/40holland", "jeffrey-r-holland", "General Conference", "2015-10", cites=[("ot/mal/3", 10)])
     assert rule("living on chapters", new[0] + new[1]) == [] and rule("living on chapters", new[0] + holland + oaks_new) == ["1 talks by living apostles that cite a verse in this week's chapters (rule: at least 2)"]

@@ -81,6 +81,10 @@ def plain(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[*_]", "", text)).strip()
 
 
+# The line under a credit saying a passage's own … are not Claude's cuts (server.WHOLE); inside the quote block it isn't quoted text
+CUTS_NOTE = re.compile(r"\b(cuts?|marks?|ellips\w+|omissions?|omitted|left out|shorten\w*)\b", re.I)
+
+
 def blocks(answer: str) -> list[tuple[str, str]]:
     """(quote text, its credit line or "") for each block quote. A credit line starts with "—", inside the quote or just
     after it; with none, a verse's reference on a line above the quote, or at its top, is its credit (see VERSE_ABOVE)."""
@@ -96,7 +100,7 @@ def blocks(answer: str) -> list[tuple[str, str]]:
             line = lines[i].lstrip()[1:].strip()
             if line.startswith(("—", "-- ", "- —")):
                 credit = line
-            elif line:
+            elif line and not (block and credit and CUTS_NOTE.search(line) and words(line) <= 30):
                 block.append(line)
             i += 1
         after = next((l.strip() for l in lines[i:i + 2] if l.strip()), "")
@@ -147,6 +151,7 @@ def fragments(quote: str) -> list[str]:
 TRIM_PAST = 200  # words; a longer paragraph may be trimmed to full sentences (server.WHOLE)
 TRIM_TO = 100  # the fewest words a trimmed one keeps (server.WHOLE)
 EDGES = " \"'.,;:!?()"  # dropped from each end of a piece before it is looked up
+VERSE = "\x02"  # between verses in library(), a character no text holds
 LEFT_OUT = re.compile(r"(…|\.\.\.|\[[^\]]*\])")
 LEAD_IN = re.compile(r"[:,]\s*[\"']+$|:\s*$")  # 'President Smith said: "', left off before the words quoted
 SENTENCE_START = re.compile(r"(^|[.!?…:][\"')\]]*\s*[\"'(\[]*|,\s*[\"']+)$")
@@ -200,28 +205,38 @@ def cut_short(quote: str, text: str) -> bool:
 
 
 def cut_verse(quote: str, text: str) -> bool:
-    """Whether a quote takes only part of a verse: any piece of it, split at …, that doesn't start where a verse starts
-    and end where one ends. `text` is library()'s: each verse also has a line of its own."""
-    if words(quote) >= TRIM_TO:  # shortcut: the verse's own length isn't looked up, so a long cut of a 101-200 word verse passes
+    """Whether a quote takes only part of a verse: any piece of it, split at …, that doesn't start where a verse starts and
+    end where one ends. A verse over TRIM_PAST words may be cut when the quote keeps TRIM_TO. `text` is library()'s."""
+    chapters = [(c, c.replace(VERSE, " ")) for c in text[text.find("\n" + VERSE) + 1:].split("\n") if c.startswith(VERSE)]
+    enough = words(quote) >= TRIM_TO
+
+    def whole(piece: str) -> bool:
+        piece = plain(piece).strip(EDGES)
+        for marked, chapter in chapters:
+            found = [m.span() for m in re.finditer(re.escape(piece), chapter)] or pieces(piece, chapter) or []
+            for start, end in found if piece in chapter or len(found) == 1 else []:  # a chapter may repeat a verse's words
+                first = marked[marked.rfind(VERSE, 0, start) + 1:marked.find(VERSE, start)]
+                last = marked[marked.rfind(VERSE, 0, end) + 1:marked.find(VERSE, end)]
+                if ((marked[:start].rstrip(EDGES).endswith(VERSE) or enough and words(first) > TRIM_PAST)
+                        and (marked[end:].lstrip(EDGES).startswith(VERSE) or enough and words(last) > TRIM_PAST)):
+                    return True
         return False
-    text = f"\n{text}\n"
-    parts = [p.strip(EDGES).split() for p in re.split(r"…|\.\.\.", plain(quote))]
 
-    def edge(six: str, *shorter: str) -> bool:  # a verse under six words ("Jesus wept.") is a whole line by itself
-        return six in text or any(f"\n{s.strip(EDGES)}\n" in text for s in shorter)
-
-    return not all(edge("\n" + " ".join(p[:6]), *(" ".join(p[:n]) for n in range(2, 6)))
-                   and edge(" ".join(p[-6:]) + "\n", *(" ".join(p[-n:]) for n in range(2, 6))) for p in parts if p)
+    # whole as it stands first: a few verses have … of their own (D&C 135:5)
+    return not (whole(quote) or all(whole(p) for p in re.split(r"…|\.\.\.", quote) if p.strip(EDGES)))
 
 
 def library(db: str) -> str:
-    """Every paragraph, footnote and verse, in plain() form, joined so a fragment can be looked up in one step."""
+    """Every paragraph, footnote and chapter of scripture, in plain() form, one a line, so a fragment can be looked up in
+    one step. Each chapter comes again at the end with VERSE around its verses, for cut_verse."""
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    texts = [t for (t,) in con.execute("SELECT text FROM passages UNION ALL SELECT text FROM footnotes")]
-    # each chapter's verses joined, so a quote across verses ("… for thy good. The Son of Man …", D&C 122:7–8) is found
-    texts += [t for (t,) in con.execute("SELECT group_concat(text, ' ') FROM (SELECT url, text FROM verses ORDER BY url, rowid) GROUP BY url")]
-    lines = [plain(t) for t in texts] + [plain(t).strip(EDGES) for (t,) in con.execute("SELECT text FROM verses")]  # for cut_verse
+    lines = [plain(t) for (t,) in con.execute("SELECT text FROM passages UNION ALL SELECT text FROM footnotes")]
+    chapters: dict[str, list[str]] = {}
+    for url, verse in con.execute("SELECT url, text FROM verses ORDER BY url, rowid"):
+        chapters.setdefault(url, []).append(plain(verse))
     con.close()
+    # verses joined, so a quote across verses ("… for thy good. The Son of Man …", D&C 122:7–8) is found
+    lines += [" ".join(c) for c in chapters.values()] + [VERSE + VERSE.join(c) + VERSE for c in chapters.values()]
     return "\n".join(lines)
 
 

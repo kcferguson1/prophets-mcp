@@ -80,7 +80,7 @@ GOSPEL = (
 WHOLE = (
     "Quote a passage as its whole paragraph, never only a phrase or a sentence from it. Only a paragraph over about 200 words "
     "may be trimmed, to at least 100 words of full sentences, with each cut marked …. When the passage itself already has … in it, keep "
-    "each one, and say in a short line under the Credit line that the cuts are the source's own, and whose when it shows that."
+    "each one, and say in a short line under the Credit line that the cuts are in the passage itself, and whose when it shows that."
 )
 # How long an answer is and how many passages it quotes (#139), in ANSWER and HOW_TO_ANSWER alike
 SIZES = (

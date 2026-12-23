@@ -146,6 +146,7 @@ def fragments(quote: str) -> list[str]:
 
 TRIM_PAST = 200  # words; a longer paragraph may be trimmed to full sentences (server.WHOLE)
 TRIM_TO = 100  # the fewest words a trimmed one keeps (server.WHOLE)
+EDGES = " \"'.,;:!?()"  # dropped from each end of a piece before it is looked up
 LEFT_OUT = re.compile(r"(…|\.\.\.|\[[^\]]*\])")
 LEAD_IN = re.compile(r"[:,]\s*[\"']+$|:\s*$")  # 'President Smith said: "', left off before the words quoted
 SENTENCE_START = re.compile(r"(^|[.!?…:][\"')\]]*\s*[\"'(\[]*|,\s*[\"']+)$")
@@ -155,8 +156,7 @@ SENTENCE_END = re.compile(r"[\"')\]]*($|[.!?…]|\s*…)")
 def pieces(quote: str, paragraph: str) -> list[tuple[int, int]] | None:
     """Where each unbroken piece of a quote sits in its paragraph; None when the paragraph doesn't hold them all. A … or
     [ ] breaks the quote only when it stands for missing words, not when the paragraph has it too or it swaps a few words."""
-    edges = " \"'.,;:!?()"
-    whole = plain(quote).strip(edges)
+    whole = plain(quote).strip(EDGES)
     if whole in paragraph:
         at = paragraph.index(whole)
         return [(at, at + len(whole))]
@@ -164,7 +164,7 @@ def pieces(quote: str, paragraph: str) -> list[tuple[int, int]] | None:
     for part in LEFT_OUT.split(whole):
         if LEFT_OUT.fullmatch(part):
             mark = part
-        elif part := part.strip(edges):
+        elif part := part.strip(EDGES):
             at = paragraph.find(part, found[-1][1] if found else 0)
             if at < 0:
                 return None
@@ -199,14 +199,30 @@ def cut_short(quote: str, text: str) -> bool:
     return True
 
 
+def cut_verse(quote: str, text: str) -> bool:
+    """Whether a quote takes only part of a verse: any piece of it, split at …, that doesn't start where a verse starts
+    and end where one ends. `text` is library()'s: each verse also has a line of its own."""
+    if words(quote) >= TRIM_TO:  # shortcut: the verse's own length isn't looked up, so a long cut of a 101-200 word verse passes
+        return False
+    text = f"\n{text}\n"
+    parts = [p.strip(EDGES).split() for p in re.split(r"…|\.\.\.", plain(quote))]
+
+    def edge(six: str, *shorter: str) -> bool:  # a verse under six words ("Jesus wept.") is a whole line by itself
+        return six in text or any(f"\n{s.strip(EDGES)}\n" in text for s in shorter)
+
+    return not all(edge("\n" + " ".join(p[:6]), *(" ".join(p[:n]) for n in range(2, 6)))
+                   and edge(" ".join(p[-6:]) + "\n", *(" ".join(p[-n:]) for n in range(2, 6))) for p in parts if p)
+
+
 def library(db: str) -> str:
     """Every paragraph, footnote and verse, in plain() form, joined so a fragment can be looked up in one step."""
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     texts = [t for (t,) in con.execute("SELECT text FROM passages UNION ALL SELECT text FROM footnotes")]
     # each chapter's verses joined, so a quote across verses ("… for thy good. The Son of Man …", D&C 122:7–8) is found
     texts += [t for (t,) in con.execute("SELECT group_concat(text, ' ') FROM (SELECT url, text FROM verses ORDER BY url, rowid) GROUP BY url")]
+    lines = [plain(t) for t in texts] + [plain(t).strip(EDGES) for (t,) in con.execute("SELECT text FROM verses")]  # for cut_verse
     con.close()
-    return "\n".join(plain(t) for t in texts)
+    return "\n".join(lines)
 
 
 DISCLAIMER = re.compile(r"(sources|collection|library|tools|results)[^.]{0,60}\b(don't|do not|doesn't|does not|didn't|limited)\b"
@@ -244,6 +260,8 @@ def check(question: str, kind: str, answer: str, text: str, size: str = "ordinar
         missing = [f for f in fragments(quote) if plain(f) not in text]
         if missing:
             broken.append(f'quote not word for word in the library: "{missing[0][:120]}"')
+        elif verse and cut_verse(quote, text):
+            broken.append(f'quote is only part of its verse: "{quote[:80]}"')
         elif not verse and cut_short(quote, text):
             broken.append(f'quote is only part of its paragraph: "{quote[:80]}"')
         if not credited:

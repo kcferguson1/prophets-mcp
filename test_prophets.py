@@ -2187,19 +2187,31 @@ if os.path.exists(saved):
     assert not problems, f"{len(problems)} saved pages read wrong:\n" + "\n".join(problems)
     print(f"  checked {len(pages)} saved pages" + (f"; {len(missing)} have markers with no footnote:\n    " + "\n    ".join(missing) if missing else ""))
 
-# README: every #link in it, and every link into it from .github (the access-request workflow sends people to Step 3),
-# lands on a heading (GitHub's slug: lowercase, punctuation dropped, spaces to hyphens) or an <a id>.
+# README and docs/: every link and image in them that isn't a web address, and every link into the README from .github (the
+# access-request workflow sends people to the ready-made copy's steps), lands on a file, and its #part on a heading
+# (GitHub's slug: lowercase, punctuation dropped, spaces to hyphens) or an <a id>.
 HERE = os.path.dirname(os.path.abspath(__file__))
-readme = open(os.path.join(HERE, "README.md"), encoding="utf-8").read()
-prose = re.sub(r"^```.*?^```", "", readme, flags=re.S | re.M)  # a "## " line inside a code sample is not a heading
-targets = {re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", prose, re.M)}
-targets |= set(re.findall(r'<a id="([^"]+)"', readme))
-links = {("README.md", a) for a in re.findall(r"\]\(#([^)\s]+)\)", prose)}
+PAGES = ["README.md", *(f"docs/{f}" for f in sorted(os.listdir(os.path.join(HERE, "docs"))) if f.endswith(".md"))]
+targets, links = {}, set()
+for page in PAGES:
+    body = open(os.path.join(HERE, page), encoding="utf-8").read()
+    prose = re.sub(r"^ *```.*?^ *```", "", body, flags=re.S | re.M)  # a "## " line inside a code sample is not a heading
+    targets[page] = {re.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", prose, re.M)}
+    targets[page] |= set(re.findall(r'<a id="([^"]+)"', body))
+    links |= {(page, to) for to in re.findall(r"\]\(([^)\s]+)\)", prose) + re.findall(r'(?:href|src)="([^"]+)"', prose) if not re.match(r"https?:", to)}
+from_github = set()
 for folder, _, files in os.walk(os.path.join(HERE, ".github")):
     for f in files:
         path = os.path.join(folder, f)
-        links |= {(os.path.relpath(path, HERE), a) for a in re.findall(r"prophets-mcp/?#([\w-]+)", open(path, encoding="utf-8").read())}
-assert any(where != "README.md" for where, _ in links), "no .github link into the README found: the access-request workflow's Step 3 link moved?"
-broken = sorted(f"{where}: #{a}" for where, a in links if a not in targets)
-assert not broken, "README links that land on no heading or <a id>:\n" + "\n".join(broken)
+        from_github |= {(os.path.relpath(path, HERE), f"/README.md#{a}") for a in re.findall(r"prophets-mcp/?#([\w-]+)", open(path, encoding="utf-8").read())}
+assert from_github, "no .github link into the README found: did the access-request workflow's link move?"
+broken = []
+for page, to in sorted(links | from_github):
+    file, _, part = to.partition("#")
+    file = os.path.normpath(file.lstrip("/") if file.startswith("/") else os.path.join(os.path.dirname(page), file)) if file else page
+    if not os.path.exists(os.path.join(HERE, file)) or part and part not in targets.get(file, ()):
+        broken.append(f"{page}: {to}")
+assert not broken, "links in the README, docs/ or .github that land nowhere:\n" + "\n".join(broken)
+linked = {os.path.normpath(os.path.join(os.path.dirname(p), to.partition("#")[0])) for p, to in links if p == "README.md"}
+assert not (lost := set(PAGES[1:]) - linked), f"docs pages the README doesn't link to: {sorted(lost)}"
 print("ok")

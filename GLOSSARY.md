@@ -6,6 +6,10 @@ Cited search over the words of Church leaders and over the standard works, so ev
 
 ### Talks
 
+**Library**:
+Everything this project holds and searches: the talks, the standard works and their footnotes. Each computer keeps its own copy.
+_Avoid_: Collection, database (except for the file itself)
+
 **Talk**:
 One complete piece by one or more speakers: a General Conference talk, a devotional or broadcast, a magazine article, a BYU speech, a Gospel Topics essay, a chapter of Saints, a chapter of the General Handbook, Preach My Gospel or the For the Strength of Youth guide, an entry in the Bible Dictionary, a Topics and Questions page, a Come, Follow Me lesson, a Teachings of Presidents of the Church chapter, a chapter of Jesus the Christ, or a proclamation.
 _Avoid_: Article, speech, document (except when naming that specific kind)

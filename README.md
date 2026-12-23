@@ -13,7 +13,7 @@ with a link so you can check every quote.
 [![Speakers](https://img.shields.io/badge/speakers-237-47587d.svg)](docs/whats-inside.md#whos-included)
 [![Self-check](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/kcferguson1/prophets-mcp/actions/workflows/test.yml)
 
-*An unofficial, free study tool. Not made or endorsed by The Church of Jesus Christ of Latter-day Saints.*
+*An unofficial, free study tool. Not made or endorsed by The Church of Jesus Christ of Latter-day Saints or BYU.*
 
 </div>
 
@@ -21,7 +21,11 @@ with a link so you can check every quote.
 
 <img src="docs/images/demo.gif" width="100%" alt="Someone asks: Are our ancestors aware of us, and do they help us? The app searches the library, then answers with a full quote from James E. Faust and a link to his talk.">
 
-That's part of a real answer, replayed. Here's the quote again, with a link you can try:
+That's part of a real answer, replayed. Here it is as text, with a working link:
+
+Yes. Latter-day Saint leaders have taught that the righteous dead are near and aware of us, and that God can send them to help us. How often this happens, and how much any particular ancestor sees, hasn't been spelled out. …
+
+President Faust also offered this hope to parents of children who have strayed, framing it as his belief:
 
 > Perhaps in this life we are not given to fully understand how enduring the sealing cords of righteous parents are to their children. It may very well be that there are more helpful sources at work than we know. I believe there is a strong familial pull as the influence of beloved ancestors continues with us from the other side of the veil.
 >
@@ -29,7 +33,7 @@ That's part of a real answer, replayed. Here's the quote again, with a link you 
 
 ## Why use it
 
-AI apps often answer gospel questions from memory. Memory can mix up the words, or who said them. This gives your app a library to look things up in first.
+AI apps often answer gospel questions from memory. Memory can mix up the words, or who said them. This gives your app a library to check first.
 
 - **Real words.** Quotes come from the talks and scriptures themselves, not from the AI's memory.
 - **A link for every quote.** One click takes you to the talk or verse, so you can read what comes before and after.
@@ -78,7 +82,7 @@ uv sync
 
 If your Mac offers to install developer tools, say yes, then run these lines again.
 
-**3. Start your library** with President Oaks's talks. This takes about 3 minutes:
+**3. Start your library** with President Oaks's talks. This takes about 3 minutes, or a little longer the first time:
 
 ```bash
 uv run fetch.py dallin-h-oaks
@@ -91,15 +95,15 @@ uv run fetch.py dallin-h-oaks
 
 <br>
 
-Run this. It prints the settings with your own folder already filled in:
+Run this. It prints the settings with your own folders already filled in:
 
 ```bash
-printf '{\n  "mcpServers": {\n    "prophets": {\n      "command": "uv",\n      "args": ["run", "--directory", "%s", "server.py"]\n    }\n  }\n}\n' "$PWD"
+printf '{\n  "mcpServers": {\n    "prophets": {\n      "command": "%s",\n      "args": ["run", "--directory", "%s", "server.py"]\n    }\n  }\n}\n' "$(command -v uv)" "$PWD"
 ```
 
 Paste what it prints into your app's settings file:
 
-- **Claude Desktop:** open Settings → Developer → Edit Config.
+- **Claude Desktop:** open Settings → Developer → Edit Config. That shows you the file `claude_desktop_config.json`. Open it with TextEdit.
 - **Cursor:** open the file `~/.cursor/mcp.json`.
 
 If the file already lists other servers, add only the `"prophets"` part beside them. Then quit the app and open it again.
@@ -132,7 +136,7 @@ codex mcp add prophets -- uv run --directory "$PWD" server.py
 
 > *What has President Oaks taught about the love of God?*
 
-Now you can leave it alone. The rest of the library builds itself from the Church's website and BYU Speeches: scriptures first, then the other leaders, then everything else. That takes a few hours, and you can keep asking while it fills. If your Mac sleeps or shuts down, it picks up where it stopped.
+The rest of the library now builds itself from the Church's website and BYU Speeches, scriptures first. That takes a few hours, and you can keep asking while it fills. If your Mac shuts down partway, open your AI app again and it picks up where it stopped.
 
 <a id="setting-up-on-another-computer"></a>
 
@@ -168,7 +172,7 @@ Before April 2021, conference talks are mostly from the First Presidency and the
 MCP is a standard way to give an AI app a new tool, a bit like adding an app to a phone.
 
 **Is this from the Church?**
-No. It's unofficial. The words belong to the Church and BYU, whose terms allow personal, noncommercial use.
+No. The words belong to the Church and BYU, whose terms allow personal, noncommercial use.
 
 **Can it get a quote wrong?**
 The library hands over the exact words. Your AI app then writes the answer, and it can still shorten a quote or miss the point. That's why every quote should come with a link. Read the source before you teach from it.
@@ -191,4 +195,4 @@ About 600 MB once it's all there.
 
 If it helps your study, share it with someone who's preparing a lesson or a talk. A ⭐ helps others find it too.
 
-<sub>The code is [MIT licensed](LICENSE). Talks are © Intellectual Reserve, Inc. and Brigham Young University, for personal, noncommercial use, and are never stored in this repo. Get permission before hosting them publicly. This project isn't affiliated with or endorsed by The Church of Jesus Christ of Latter-day Saints or Brigham Young University.</sub>
+<sub>The code is [MIT licensed](LICENSE). Talks are © Intellectual Reserve, Inc. and Brigham Young University, for personal, noncommercial use, and are never stored in this repo. Get permission before hosting them publicly.</sub>

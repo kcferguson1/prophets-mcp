@@ -4,6 +4,18 @@
 
 The tools your AI app gets, how to search well, how the library stays current, and more answers to common questions.
 
+## More to ask
+
+- *"What were the main themes of the October 2026 general conference?"*
+- *"Which Book of Mormon verses talk about charity?"*
+- *"What other scriptures teach the same thing as 1 Nephi 3:7?"*
+- *"What does the General Handbook say about ministering?"*
+- *"What does the Bible Dictionary say about faith?"*
+- *"What does Preach My Gospel teach about the Restoration?"*
+- *"What's new in the prophets MCP?"*
+
+The server tells your AI app to use it for every question about the Church's teachings, scriptures, history, leaders or practices. It also tells the app to answer only from what it finds, and to say so when it finds nothing.
+
 ## Tools
 
 The server gives your AI app these tools. You don't call them yourself; the app does.
@@ -72,6 +84,8 @@ Only one update runs at a time. If you start a second one, it says so and stops.
 ### Copy the library to another computer
 
 If one of your computers already has the library, you can upload a copy and download it on the other one ([the ready-made copy](../README.md#setting-up-on-another-computer)).
+
+Did someone give you a copy as a file? Use it instead: `uv run fetch.py --restore prophets.db.gz` (a `.db` file works too). Either way, do it before you connect your app.
 
 On the computer that has it:
 

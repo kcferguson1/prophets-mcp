@@ -81,6 +81,10 @@ def plain(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[*_]", "", text)).strip()
 
 
+# The line under a credit saying a passage's own … are not Claude's cuts (server.WHOLE); inside the quote block it isn't quoted text
+CUTS_NOTE = re.compile(r"\b(cuts?|marks?|ellips\w+|omissions?|omitted|left out|shorten\w*)\b", re.I)
+
+
 def blocks(answer: str) -> list[tuple[str, str]]:
     """(quote text, its credit line or "") for each block quote. A credit line starts with "—", inside the quote or just
     after it; with none, a verse's reference on a line above the quote, or at its top, is its credit (see VERSE_ABOVE)."""
@@ -96,7 +100,7 @@ def blocks(answer: str) -> list[tuple[str, str]]:
             line = lines[i].lstrip()[1:].strip()
             if line.startswith(("—", "-- ", "- —")):
                 credit = line
-            elif line:
+            elif line and not (block and credit and CUTS_NOTE.search(line) and words(line) <= 30):
                 block.append(line)
             i += 1
         after = next((l.strip() for l in lines[i:i + 2] if l.strip()), "")
@@ -146,6 +150,8 @@ def fragments(quote: str) -> list[str]:
 
 TRIM_PAST = 200  # words; a longer paragraph may be trimmed to full sentences (server.WHOLE)
 TRIM_TO = 100  # the fewest words a trimmed one keeps (server.WHOLE)
+EDGES = " \"'.,;:!?()"  # dropped from each end of a piece before it is looked up
+VERSE = "\x02"  # between verses in library(), a character no text holds
 LEFT_OUT = re.compile(r"(…|\.\.\.|\[[^\]]*\])")
 LEAD_IN = re.compile(r"[:,]\s*[\"']+$|:\s*$")  # 'President Smith said: "', left off before the words quoted
 SENTENCE_START = re.compile(r"(^|[.!?…:][\"')\]]*\s*[\"'(\[]*|,\s*[\"']+)$")
@@ -155,8 +161,7 @@ SENTENCE_END = re.compile(r"[\"')\]]*($|[.!?…]|\s*…)")
 def pieces(quote: str, paragraph: str) -> list[tuple[int, int]] | None:
     """Where each unbroken piece of a quote sits in its paragraph; None when the paragraph doesn't hold them all. A … or
     [ ] breaks the quote only when it stands for missing words, not when the paragraph has it too or it swaps a few words."""
-    edges = " \"'.,;:!?()"
-    whole = plain(quote).strip(edges)
+    whole = plain(quote).strip(EDGES)
     if whole in paragraph:
         at = paragraph.index(whole)
         return [(at, at + len(whole))]
@@ -164,7 +169,7 @@ def pieces(quote: str, paragraph: str) -> list[tuple[int, int]] | None:
     for part in LEFT_OUT.split(whole):
         if LEFT_OUT.fullmatch(part):
             mark = part
-        elif part := part.strip(edges):
+        elif part := part.strip(EDGES):
             at = paragraph.find(part, found[-1][1] if found else 0)
             if at < 0:
                 return None
@@ -199,14 +204,40 @@ def cut_short(quote: str, text: str) -> bool:
     return True
 
 
+def cut_verse(quote: str, text: str) -> bool:
+    """Whether a quote takes only part of a verse: any piece of it, split at …, that doesn't start where a verse starts and
+    end where one ends. A verse over TRIM_PAST words may be cut when the quote keeps TRIM_TO. `text` is library()'s."""
+    chapters = [(c, c.replace(VERSE, " ")) for c in text[text.find("\n" + VERSE) + 1:].split("\n") if c.startswith(VERSE)]
+    enough = words(quote) >= TRIM_TO
+
+    def whole(piece: str) -> bool:
+        piece = plain(piece).strip(EDGES)
+        for marked, chapter in chapters:
+            found = [m.span() for m in re.finditer(re.escape(piece), chapter)] or pieces(piece, chapter) or []
+            for start, end in found if piece in chapter or len(found) == 1 else []:  # a chapter may repeat a verse's words
+                first = marked[marked.rfind(VERSE, 0, start) + 1:marked.find(VERSE, start)]
+                last = marked[marked.rfind(VERSE, 0, end) + 1:marked.find(VERSE, end)]
+                if ((marked[:start].rstrip(EDGES).endswith(VERSE) or enough and words(first) > TRIM_PAST)
+                        and (marked[end:].lstrip(EDGES).startswith(VERSE) or enough and words(last) > TRIM_PAST)):
+                    return True
+        return False
+
+    # whole as it stands first: a few verses have … of their own (D&C 135:5)
+    return not (whole(quote) or all(whole(p) for p in re.split(r"…|\.\.\.", quote) if p.strip(EDGES)))
+
+
 def library(db: str) -> str:
-    """Every paragraph, footnote and verse, in plain() form, joined so a fragment can be looked up in one step."""
+    """Every paragraph, footnote and chapter of scripture, in plain() form, one a line, so a fragment can be looked up in
+    one step. Each chapter comes again at the end with VERSE around its verses, for cut_verse."""
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    texts = [t for (t,) in con.execute("SELECT text FROM passages UNION ALL SELECT text FROM footnotes")]
-    # each chapter's verses joined, so a quote across verses ("… for thy good. The Son of Man …", D&C 122:7–8) is found
-    texts += [t for (t,) in con.execute("SELECT group_concat(text, ' ') FROM (SELECT url, text FROM verses ORDER BY url, rowid) GROUP BY url")]
+    lines = [plain(t) for (t,) in con.execute("SELECT text FROM passages UNION ALL SELECT text FROM footnotes")]
+    chapters: dict[str, list[str]] = {}
+    for url, verse in con.execute("SELECT url, text FROM verses ORDER BY url, rowid"):
+        chapters.setdefault(url, []).append(plain(verse))
     con.close()
-    return "\n".join(plain(t) for t in texts)
+    # verses joined, so a quote across verses ("… for thy good. The Son of Man …", D&C 122:7–8) is found
+    lines += [" ".join(c) for c in chapters.values()] + [VERSE + VERSE.join(c) + VERSE for c in chapters.values()]
+    return "\n".join(lines)
 
 
 DISCLAIMER = re.compile(r"(sources|collection|library|tools|results)[^.]{0,60}\b(don't|do not|doesn't|does not|didn't|limited)\b"
@@ -244,6 +275,8 @@ def check(question: str, kind: str, answer: str, text: str, size: str = "ordinar
         missing = [f for f in fragments(quote) if plain(f) not in text]
         if missing:
             broken.append(f'quote not word for word in the library: "{missing[0][:120]}"')
+        elif verse and cut_verse(quote, text):
+            broken.append(f'quote is only part of its verse: "{quote[:80]}"')
         elif not verse and cut_short(quote, text):
             broken.append(f'quote is only part of its paragraph: "{quote[:80]}"')
         if not credited:

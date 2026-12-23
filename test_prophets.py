@@ -704,6 +704,7 @@ assert "never as an opening disclaimer" in server.ANSWER
 for rule in ("Retell a story briefly (read around its ¶ with get_talk) and quote its key paragraph", "Connect sources: related finds parallels to any passage above in other talks, sources and decades",
              "Search before saying the sources don't cover something", "when Saints or an essay quotes someone, say whose words they are", "each as a block quote with its result's Credit line under it as is"):
     assert rule in server.HOW_TO_ANSWER, rule  # main's wording kept: only the length, quote size and count and More on this changed
+assert "Quote each verse whole" in server.QUOTE_VERSES and "the cuts are in the passage itself" in server.WHOLE
 assert all(server.WHOLE in g and "not the quotes" in g for g in (server.ANSWER, server.HOW_TO_ANSWER))  # whole paragraphs, which cost the answer no length
 # Credit lines are written by the server (#49): month and year, the speaker in bold, the title in italics, and for the
 # Church's own publications the work alone.
@@ -1908,7 +1909,7 @@ assert [b for b in evals.check("q", "bd", many, lib, "deep") if "quotes from tal
 assert evals.check("q", "bd", many + " more" * 700, lib, "deep") == []  # more quotes past 1,000 words
 verse = "\n\n> Wherefore, men are free.\n\n— [2 Nephi 2:27](https://www.churchofjesuschrist.org/study/scriptures/bofm/2-ne/2?lang=eng&id=p27#p27)"
 numbered = "\n\n> 27 Wherefore, men are free, 28 And now, my sons.\n\n— [2 Nephi 2:27–28](https://www.churchofjesuschrist.org/study/scriptures/bofm/2-ne/2?lang=eng&id=p27#p27)"
-assert evals.check("q", "bd", good + numbered, lib + "\nWherefore, men are free, And now, my sons.") == []  # verse numbers aren't the verse's words
+assert evals.check("q", "bd", good + numbered, lib + "\nWherefore, men are free, And now, my sons.\n\x02Wherefore, men are free,\x02And now, my sons.\x02") == []  # verse numbers aren't the verse's words
 assert evals.check("q", "bd", good + numbered.split("\n\n— ")[0] + "\n\n— **X**, *T*, General Conference, April 2026", lib + "\nWherefore, men are free, And now, my sons.")  # a talk quote keeps its numbers
 linked = good + " [link](https://www.churchofjesuschrist.org/study/general-conference/2026/04/15gilbert?lang=eng&id=p_vO6YV#p_vO6YV)" * 60
 assert evals.check("q", "bd", linked, lib) == [], evals.check("q", "bd", linked, lib)  # link addresses aren't words
@@ -1921,6 +1922,29 @@ assert [(q, c, v) for q, c, v in evals.quotes(evals.pasted(copied))] == [
 assert evals.pasted(good) == good  # an answer that kept its > marks is left alone
 assert not evals.REFERENCE.match("— General Handbook, 18. Performing Priesthood Ordinances, December 2026")
 assert evals.REFERENCE.match("— Moroni 10:4–5 · Source")  # #133: a verse's Credit line in a plain-text copy
+# A verse is quoted whole too, checked against the library's own form of each chapter
+with tempfile.TemporaryDirectory() as d:
+    with closing(sqlite3.connect(f"{d}/l.db")) as vc:
+        vc.executescript("CREATE TABLE passages (text); CREATE TABLE footnotes (text); CREATE TABLE verses (url, text)")
+        vc.execute("INSERT INTO passages VALUES ('He said, “Wherefore, men are free.” And we are.')")
+        vc.executemany("INSERT INTO verses VALUES (?, ?)", [("a", t) for t in (
+            "Wherefore, men are free.", "And it came to pass that they looked to him, and lived.", "And lo, And they looked to him, and wept.", "Jesus wept.", "They love him still. " * 30 + "Amen.", "He said to them … Go forth.", "And they looked to him.", "They went forth.")]
+            + [("b", "I beheld twelve others. And it came to pass that they looked to him, and I saw them not."), ("b", "So be it. " * 70 + "Amen.")])
+        vc.commit()
+    scripture = evals.library(f"{d}/l.db")
+free, looked = "Wherefore, men are free.", "And it came to pass that they looked to him, and lived."
+for whole_verses in (free, f"{free} {looked}", f"{free} … Jesus wept.", f"Wherefore, [all] men are free. {looked}", "Jesus wept. " + "They love him still. " * 30 + "Amen.",
+                     "He said to them … Go forth.", "And they looked to him."):  # a verse's own …; words the chapter also has inside another verse
+    assert not evals.cut_verse(whole_verses, scripture), whole_verses
+for part in ("…men are free.", "And it came to pass that they looked to him, and I saw them not.",  # begins like another verse
+             "Jesus wept. " + "They love him still. " * 28):  # over 100 words, but its verse isn't over 200
+    assert evals.cut_verse(part, scripture), part
+assert not evals.cut_verse("So be it. " * 40 + "…", scripture) and evals.cut_verse("So be it. " * 9 + "…", scripture)  # a verse over 200 words may be trimmed, to 100
+assert evals.check("q", "bd", good + verse, lib + "\n" + scripture) == []
+assert evals.check("q", "bd", good + verse.replace(free, "…men are free."), lib + "\n" + scripture) == ['quote is only part of its verse: "…men are free."']
+assert evals.cut_short(free, scripture)  # a verse taken alone from a talk's paragraph is still only part of it
+note = "> We love … them.\n>\n> — **X**, *T*, General Conference, April 2026"
+assert evals.blocks(note + "\n>\n> *(The cuts are in the talk itself.)*") == evals.blocks(note)  # not part of the quote
 three = good + verse * 3  # verses in a Scriptures section don't count toward the 2 to 8
 assert not [b for b in evals.check("q", "bd", three, lib + "\nWherefore, men are free.") if "quotes from talks" in b]
 assert evals.check("q", "none", "I didn't find anything on pickleball.", lib) == []
@@ -1933,7 +1957,7 @@ assert evals.check("q", "none", "There is no talk on pickleball.", lib) == ['say
 
 def verse_layout_and_cost():
     # Claude often names a verse on a bold line above the quote, with no credit under it and the verse numbers kept (#121)
-    lib = evals.plain("Wherefore, men are free, And now, my sons.\nCome home! Come home! Ye who are weary, come home!")
+    lib = "Wherefore, men are free, And now, my sons.\nCome home! Come home! Ye who are weary, come home!\n\x02Wherefore, men are free,\x02And now, my sons.\x02"
     above = "**[2 Nephi 2:27–28](https://www.churchofjesuschrist.org/study/scriptures/bofm/2-ne/2?lang=eng&id=p27#p27)**\n\n> 27 Wherefore, men are free, 28 And now, my sons."
     for layout in (above, "**2 Nephi 2:27-28**\n> 27 Wherefore, men are free, 28 And now, my sons.", "> **2 Nephi 2:27–28**\n>\n> 27 Wherefore, men are free, 28 And now, my sons."):
         assert evals.quotes(layout) == [("27 Wherefore, men are free, 28 And now, my sons.", True, True)], evals.quotes(layout)

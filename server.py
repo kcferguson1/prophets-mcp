@@ -63,7 +63,8 @@ CITE = (
 FOOTNOTE_WORDS = 60  # per footnote in search results; get_talk shows them whole
 QUOTE_VERSES = (
     "Quote verses exactly as returned, without their verse numbers, each quote with its Credit line under it, the reference "
-    "there changed to just the verses you quote."
+    "there changed to just the verses you quote. Quote each verse whole, never only part of it; only a verse over about 200 "
+    "words may be trimmed, to at least 100 words, with each cut marked …."
 )
 # Issue #32: Claude picks tools from these words, so they say when to use the server, not only what it holds.
 GOSPEL = (
@@ -78,7 +79,8 @@ GOSPEL = (
 # How much of a passage to quote, wherever passages are returned: "as long as each needs" gave seven-word pieces.
 WHOLE = (
     "Quote a passage as its whole paragraph, never only a phrase or a sentence from it. Only a paragraph over about 200 words "
-    "may be trimmed, to at least 100 words of full sentences, with each cut marked …."
+    "may be trimmed, to at least 100 words of full sentences, with each cut marked …. When the passage itself already has … in it, keep "
+    "each one, and say in a short line under the Credit line that the cuts are in the passage itself, and whose when it shows that."
 )
 # How long an answer is and how many passages it quotes (#139), in ANSWER and HOW_TO_ANSWER alike
 SIZES = (
@@ -102,7 +104,7 @@ ANSWER = (
     "own words, each point linked to the passages it rests on. " + WHOLE + " Retell a story in three to five sentences (read "
     "around it with get_talk) and quote its key paragraph rather than every paragraph. " + SIZES + " Before saying the sources don't cover something, search for it; if it still isn't found, say you didn't find it, "
     "not that it isn't there. Always: nothing from outside these tools; every claim linked to its source; every quote exact, with any words left out marked …, as a block quote with "
-    "the Credit line its result gives placed under it as is; verse text quoted from get_verses; and when Saints or an "
+    "the Credit line its result gives placed under it as is; verses quoted whole from get_verses; and when Saints or an "
     "essay quotes someone, say whose words they are; the Bible Dictionary and Topics and Questions are study aids, never scripture or doctrine; Come, Follow Me is a "
     "study guide that points to the scriptures and the prophets, not doctrine on its own."
 )
@@ -150,7 +152,7 @@ HOW_TO_ANSWER = (
     "quote with its result's Credit line under it as is. " + WHOLE + " Retell a story briefly (read around its ¶ with get_talk) and quote "
     "its key paragraph. Connect sources: related finds parallels to any passage above in other talks, sources and decades. "
     "Search before saying the sources don't cover something, and then say you didn't find it, not that it isn't there. "
-    "Mark any words left out of a quote or verse with …. Nothing from outside these tools; verses from get_verses; when Saints or an essay quotes someone, say whose words they "
+    "Mark any words left out of a quote or verse with …. Nothing from outside these tools; whole verses from get_verses; when Saints or an essay quotes someone, say whose words they "
     "are; the Bible Dictionary and Topics and Questions are study aids, never scripture or doctrine; Come, Follow Me is a study guide, not doctrine "
     "on its own. " + SIZES
 )

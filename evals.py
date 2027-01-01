@@ -35,9 +35,14 @@ QUESTIONS = [
     ("What have Church leaders said about cryptocurrency?", "none"),  # 0 mentions of crypto, bitcoin or blockchain on 2026-12-19; pickleball got one in 2023
 ]
 
-# Questions that cover a lot of ground get a deep answer's length (#139); the rest are ordinary
+# Questions that cover a lot of ground get a deep answer's length (#139), one fact a simple one's; the rest are ordinary
 DEEP = {"What have Church leaders taught about the Sabbath day over the decades?", "Why did the Church practice plural marriage, and why did it end?",
         "What were the main themes of the October 2025 general conference?"}
+SIMPLE = {"What does the General Handbook say about who can perform a baptism?"}
+
+
+def size(question: str) -> str:
+    return "simple" if question in SIMPLE else "deep" if question in DEEP else "ordinary"
 
 
 MODEL = "claude-opus-5-6"  # fixed, so two runs differ only by what changed in this repo
@@ -310,7 +315,7 @@ def main():
         question, kind = QUESTIONS[int(asked) - 1] if asked.isdigit() else (asked, "asked")
         with open(path, encoding="utf-8") as f:
             answer = pasted(f.read())
-        broken = check(question, kind, answer, library(db), "deep" if question in DEEP else "ordinary")
+        broken = check(question, kind, answer, library(db), size(question))
         print(f"{question}\n   {own_words(answer)} words, quotes left out" + ("\n   ok" if not broken else "".join(f"\n   ✗ {b}" for b in broken)))
         sys.exit(1 if broken else 0)
     picked = [int(a) for a in sys.argv[1:]] or list(range(1, len(QUESTIONS) + 1))
@@ -323,11 +328,11 @@ def main():
         print(f"{n}. {question}", flush=True)
         try:
             answer = ask(question)["answer"]
-            broken = check(question, kind, answer, text, size := "deep" if question in DEEP else "ordinary")
+            broken = check(question, kind, answer, text, size(question))
         except Exception as e:  # one failed question shouldn't lose the others' results
-            answer, broken, size = "", [f"no answer: {e}"], ""
+            answer, broken = "", [f"no answer: {e}"]
         passed += not broken
-        length = f"{own_words(answer)} words, quotes left out, {size}"
+        length = f"{own_words(answer)} words, quotes left out, {size(question)}"
         print(f"   {length}\n" + ("   ok" if not broken else "\n".join(f"   ✗ {b}" for b in broken)), flush=True)
         report += [f"## {n}. {question}", "", f"{length}.", "", "**Passed.**" if not broken else "\n".join(f"- ✗ {b}" for b in broken), "",
                    "<details><summary>Answer</summary>", "", answer, "", "</details>", ""]

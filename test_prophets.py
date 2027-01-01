@@ -1957,6 +1957,7 @@ copied = ("Faith looks forward.\n\nComing home is the point.\n— Clark G. Gilbe
           "Scriptures\n\n27 Wherefore, men are free.\n— 2 Nephi 2:27\n\n17 I saw a pillar of light.\n— Joseph Smith—History 1:17")
 assert [(q, c, v) for q, c, v in evals.quotes(evals.pasted(copied))] == [
     ("Coming home is the point.", True, False), ("27 Wherefore, men are free.", True, True), ("17 I saw a pillar of light.", True, True)]
+assert evals.quotes(evals.pasted(copied.replace("\n—", "\n\n—"))) == evals.quotes(evals.pasted(copied))  # or with a blank line above each credit
 assert evals.pasted(good) == good  # an answer that kept its > marks is left alone
 assert not evals.REFERENCE.match("— General Handbook, 18. Performing Priesthood Ordinances, December 2026")
 assert evals.REFERENCE.match("— Moroni 10:4–5 · Source")  # #133: a verse's Credit line in a plain-text copy

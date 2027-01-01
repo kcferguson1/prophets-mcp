@@ -131,12 +131,12 @@ VERSE_ABOVE = re.compile(r"^(?=[#*]|\[\*)[#*\[ ]+(?:(?:\d )?[A-Z][A-Za-z&.— ]*
 
 def pasted(answer: str) -> str:
     """An answer copied as plain text from another app, with its block quotes marked again: the copy drops the > marks,
-    so a paragraph whose next line is a credit (—) is a quote. An answer that still has > marks is returned as is."""
+    so a paragraph with a credit (—) under it, or one blank line below, is a quote. An answer that still has > marks is returned as is."""
     lines = answer.splitlines()
     if any(l.lstrip().startswith(">") for l in lines):
         return answer
     # shortcut: only the paragraph just above a credit becomes the quote; a quote of several paragraphs loses its first ones
-    return "\n".join("> " + l if l.strip() and not l.startswith("—") and i + 1 < len(lines) and lines[i + 1].startswith("—") else l
+    return "\n".join("> " + l if l.strip() and not l.startswith("—") and next((n for n in lines[i + 1:i + 3] if n.strip()), "").startswith("—") else l
                      for i, l in enumerate(lines))
 
 

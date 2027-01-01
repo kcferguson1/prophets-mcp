@@ -1617,18 +1617,27 @@ topics = ["faith", "hope", "charity", "mercy", "grace", "prayer", "temple", "sab
 with closing(connect(at_once)) as db, db:
     for t in topics:
         db.executemany("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", [
-            (f"{t} {n}", f"{t} " * 40, "dallin-h-oaks", "Dallin H. Oaks", "General Conference", "2020-04-04", f"https://x/{t}{n}", "p1") for n in range(60)])
+            (f"{t} {n}", f"{t} " * 40, "dallin-h-oaks", "Dallin H. Oaks", "General Conference", "2020-04", f"{fetch.CHURCH}/study/general-conference/2020/04/{t}-{n}?lang=eng", "p1") for n in range(60)])
+    db.executemany("INSERT INTO verses VALUES (?,?,?,?,?,?,?,?)", [
+        (f"Alma {n}:1", f"{t} " * 10, "Book of Mormon", "Alma", n, 1, f"https://x/alma/{n}", "p1") for n, t in enumerate(topics, 1)])
+calls = [call for n, t in enumerate(topics, 1) for call in [
+    ("search", {"query": t}), ("get_talk", {"talk": f"general-conference/2020/04/{t}-0"}), ("related", {"talk": f"general-conference/2020/04/{t}-0", "paragraph": 1}),
+    ("search_scriptures", {"query": t}), ("get_verses", {"reference": f"Alma {n}:1"})]] + [("list_talks", {}), ("list_speakers", {}), ("whats_new", {})]
 async def ask_together(mcp):
-    async def ask(topic):
+    assert {t.name for t in await mcp.list_tools()} == {name for name, _ in calls}, "every tool belongs in this test"
+    async def ask(call):
         try:
-            return str(await mcp.call_tool("search", {"query": topic}))
+            return str(await mcp.call_tool(*call))
         except Exception as e:
-            return repr(e.__cause__ or e)
-    alone = [await ask(t) for t in topics]
-    assert all(f"https://x/{t}" in a for t, a in zip(topics, alone)), alone
-    for _ in range(20):
-        together = await asyncio.gather(*map(ask, topics))
-        assert together == alone, [b[:200] for a, b in zip(alone, together) if a != b]
+            return f"failed: {e.__cause__ or e!r}"
+    alone = [await ask(c) for c in calls]
+    assert not [a for a in alone if a.startswith("failed")], alone
+    for n, t in enumerate(topics):
+        found, read, _, verses, verse = alone[n * 5:n * 5 + 5]
+        assert f"2020/04/{t}-" in found and f"{t} {t}" in read and f"{t} {t}" in verses and f"{t} {t}" in verse, t
+    for _ in range(10):
+        together = await asyncio.gather(*map(ask, calls))
+        assert together == alone, [(c, b[:200]) for c, a, b in zip(calls, alone, together) if a != b]
 with mock.patch.multiple(server, DB=at_once, connect=lambda: connect(at_once), keep_updated=lambda: None), \
         mock.patch.object(server.MCPServer, "run", lambda mcp: asyncio.run(ask_together(mcp))), mock.patch.object(sys, "argv", ["server.py"]):
     server.main()

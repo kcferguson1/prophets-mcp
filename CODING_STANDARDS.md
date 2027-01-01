@@ -7,4 +7,5 @@ Judgement calls for reviewing changes to this repo. The self-check (`uv run test
 - **Smallest complete change.** A change reaches every caller, test and doc it affects, and nothing past what was asked; anything else spotted goes in as a suggestion.
 - **One test per piece of risky logic**, as an assert in `test_prophets.py`: a parser, a branch, an upgrade step, a message a tool returns. Tests fake the network and never touch the real `prophets.db`.
 - **Updates never lose data.** A page or request that fails leaves what's already saved in place and is retried on a later update; one bad page never stops the rest of its source.
+- **Tool calls overlap.** Apps send several at the same instant, each in its own thread. Anything they share, such as a connection or a cache, gives each call the same answer it would get alone.
 - **Comments say why.** One line, for what the code can't show.

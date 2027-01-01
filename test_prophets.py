@@ -1,4 +1,5 @@
 """Self-check for the parser, author matching, search and update safety. Run: uv run test_prophets.py"""
+import asyncio
 import contextlib
 import io
 import json
@@ -8,10 +9,12 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import zlib
 from contextlib import closing
+from unittest import mock
 import datetime
 
 import numpy as np
@@ -1607,6 +1610,41 @@ forged = server.called('{"method":"tools/call","params":{"name":"x\\n2026-01-01 
 assert forged.isprintable() and forged.startswith("x\\n2026"), forged  # line breaks show as \n, never start a new line
 deep = b'{"a":' * 100_000 + b"1" + b"}" * 100_000  # too deep to read: logged as unloggable, still handed on whole
 assert echoed.post("/", content=deep, headers={"Authorization": "Bearer k"}).content == deep
+
+# Tool calls sent at the same instant each get their own answer: one connection shared by the threads mixed them up.
+at_once = os.path.join(tempfile.mkdtemp(), "at-once.db")
+topics = ["faith", "hope", "charity", "mercy", "grace", "prayer", "temple", "sabbath"]
+with closing(connect(at_once)) as db, db:
+    for t in topics:
+        db.executemany("INSERT INTO passages VALUES (?,?,?,?,?,?,?,?)", [
+            (f"{t} {n}", f"{t} " * 40, "dallin-h-oaks", "Dallin H. Oaks", "General Conference", "2020-04-04", f"https://x/{t}{n}", "p1") for n in range(60)])
+async def ask_together(mcp):
+    async def ask(topic):
+        try:
+            return str(await mcp.call_tool("search", {"query": topic}))
+        except Exception as e:
+            return repr(e.__cause__ or e)
+    alone = [await ask(t) for t in topics]
+    assert all(f"https://x/{t}" in a for t, a in zip(topics, alone)), alone
+    for _ in range(20):
+        together = await asyncio.gather(*map(ask, topics))
+        assert together == alone, [b[:200] for a, b in zip(alone, together) if a != b]
+with mock.patch.multiple(server, DB=at_once, connect=lambda: connect(at_once), keep_updated=lambda: None), \
+        mock.patch.object(server.MCPServer, "run", lambda mcp: asyncio.run(ask_together(mcp))), mock.patch.object(sys, "argv", ["server.py"]):
+    server.main()
+# A thread's connection closes as the thread ends, not at some later cleanup: a long-running server would run out of files.
+opened, real_connect = [], sqlite3.connect
+with mock.patch.object(server, "DB", at_once), mock.patch.object(sqlite3, "connect", lambda *a, **k: opened.append(real_connect(*a, **k)) or opened[-1]):
+    each = server.PerThread()
+    worker = threading.Thread(target=lambda: each.execute("SELECT 1").fetchone())
+    worker.start()
+    worker.join()
+assert len(opened) == 2 and each.execute("SELECT 1").fetchone() == (1,)  # this thread's stays open
+try:
+    opened[1].execute("SELECT 1")
+    raise AssertionError("the ended thread's connection is still open")
+except sqlite3.ProgrammingError as e:
+    assert "closed" in str(e), e
 
 # Apostles back to 2000 (#55). Speaker pages link with ?lang=eng now; a conference talk before a speaker's call (#132) isn't fetched.
 asked = []

@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import unicodedata
+import weakref
 from collections import Counter
 from contextlib import closing
 from datetime import date, datetime, timedelta
@@ -1565,10 +1566,13 @@ def update_if_stale(today: date | None = None):
 
 class PerThread(threading.local):
     """A database connection for each thread, opened when that thread first uses it. Tools run in threads, and calls made
-    at the same instant on one shared connection mixed up their rows: errors, or another search's answer."""
+    at the same instant on one shared connection mixed up their rows: errors, or another search's answer. Only execute
+    works on it: no cursor(), commit() or `with con:`."""
 
     def __init__(self):
-        self.execute = sqlite3.connect(DB).execute
+        con = sqlite3.connect(DB, check_same_thread=False)  # the close below may run in another thread
+        self.execute = lambda *args: con.execute(*args)
+        weakref.finalize(self.execute, con.close)  # as the thread ends; a dropped connection stays open until Python's cleanup
 
 
 def main():

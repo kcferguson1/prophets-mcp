@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import zlib
@@ -1631,6 +1632,19 @@ async def ask_together(mcp):
 with mock.patch.multiple(server, DB=at_once, connect=lambda: connect(at_once), keep_updated=lambda: None), \
         mock.patch.object(server.MCPServer, "run", lambda mcp: asyncio.run(ask_together(mcp))), mock.patch.object(sys, "argv", ["server.py"]):
     server.main()
+# A thread's connection closes as the thread ends, not at some later cleanup: a long-running server would run out of files.
+opened, real_connect = [], sqlite3.connect
+with mock.patch.object(server, "DB", at_once), mock.patch.object(sqlite3, "connect", lambda *a, **k: opened.append(real_connect(*a, **k)) or opened[-1]):
+    each = server.PerThread()
+    worker = threading.Thread(target=lambda: each.execute("SELECT 1").fetchone())
+    worker.start()
+    worker.join()
+assert len(opened) == 2 and each.execute("SELECT 1").fetchone() == (1,)  # this thread's stays open
+try:
+    opened[1].execute("SELECT 1")
+    raise AssertionError("the ended thread's connection is still open")
+except sqlite3.ProgrammingError as e:
+    assert "closed" in str(e), e
 
 # Apostles back to 2000 (#55). Speaker pages link with ?lang=eng now; a conference talk before a speaker's call (#132) isn't fetched.
 asked = []

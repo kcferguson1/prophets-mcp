@@ -2126,7 +2126,8 @@ def yardstick_checks():
     asked = {q for _, q, *_ in yardstick.QUESTIONS + yardstick.RULES}
     assert len(yardstick.DEEP) == 9 and yardstick.DEEP <= asked and len(yardstick.SIMPLE) == 3 and not set(yardstick.SIMPLE) & asked
     assert [yardstick.size(q) for q in ("Help me study Alma 32. Who has taught from it, and how?", "What stories have leaders told about forgiveness?", yardstick.SIMPLE[0])] == ["deep", "ordinary", "simple"]
-    assert evals.DEEP <= {q for q, _ in evals.QUESTIONS}
+    assert evals.DEEP | evals.SIMPLE <= {q for q, _ in evals.QUESTIONS}
+    assert [evals.size(evals.QUESTIONS[n - 1][0]) for n in (1, 2, 5)] == ["ordinary", "deep", "simple"]
     # Must-find talks used in the answer, and those only listed under More on this; a verse isn't a talk
     gc = lambda name: f"{CH}general-conference/2020/04/{name}?lang=eng"
     wanted = [(gc("a"),), (gc("b"), "https://speeches.byu.edu/talks/x/b/"), (gc("c"),), "Alma 32:21"]

@@ -1563,6 +1563,14 @@ def update_if_stale(today: date | None = None):
     log.close()  # the update has its own copy
 
 
+class PerThread(threading.local):
+    """A database connection for each thread, opened when that thread first uses it. Tools run in threads, and calls made
+    at the same instant on one shared connection mixed up their rows: errors, or another search's answer."""
+
+    def __init__(self):
+        self.execute = sqlite3.connect(DB).execute
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--speaker", help="e.g. dallin-h-oaks; leave out to cover everyone")
@@ -1572,7 +1580,8 @@ def main():
     if speaker and speaker not in SPEAKERS:
         sys.exit(f"Unknown speaker '{speaker}'. Choose from: {', '.join(SPEAKERS)}")
     threading.Thread(target=keep_updated, daemon=True).start()  # daemon: never keeps the server alive after the client quits
-    con = connect()  # creates an empty index on first run; the update fills it while the server answers
+    connect().close()  # creates an empty index on first run; the update fills it while the server answers
+    con = PerThread()
     scripture_note = f"It also looks up and searches the standard works (search_scriptures, get_verses). {QUOTE_VERSES}"
 
     if speaker:
